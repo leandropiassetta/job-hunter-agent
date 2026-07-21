@@ -257,6 +257,12 @@ A politica de navegacao definira estrategia de acesso, dominios aprovados, acoes
 
 Configuracao nao concede permissao por si so. Uma fonte tambem precisa estar aprovada no registro. Estado da sessao, decisoes e resultados pertencem ao historico operacional, nao ao arquivo de politica.
 
+### Configuracao de retencao
+
+A politica global definira ciclo de vida por classe de dado, simulacao, tamanho de lote, bloqueios, tombstones e reconciliacao de backups. Uma fonte podera impor prazo mais restritivo. Conflitos que nao possam ser resolvidos de modo deterministico serao bloqueados para revisao.
+
+Prazos reais ficarao em configuracao local ignorada pelo Git. O repositorio mantera apenas valores ilustrativos desabilitados. Alterar uma politica criara uma nova versao; execucoes anteriores permanecerao ligadas a versao efetivamente aplicada.
+
 ### Configuracao de confianca
 
 Faixas de confianca, pesos e regras de resolucao devem ser configuraveis e versionados. Uma classificacao inicial pode usar `HIGH`, `MEDIUM`, `LOW` e `UNKNOWN`, sempre acompanhada por motivos.
@@ -306,6 +312,12 @@ Envelope comum para qualquer decisao automatica. Registra decisao, resultado, mo
 `OperationalMemoryEpisode` preserva uma tentativa com contexto, estrategia, versao, decisoes, evidencias, resultado, falhas, recuperacoes, custo e confianca. O registro e imutavel; correcoes e novas tentativas geram novos episodios.
 
 `StrategyPerformance` e uma projecao reconstruivel por fonte, dominio, tipo de pagina, tarefa e versao da estrategia. Resume tentativas, sucessos, falhas classificadas, atualidade, custo e confianca sem substituir os episodios que sustentam as metricas.
+
+### RetentionPolicy, PurgeRun e PurgeTombstone
+
+`RetentionPolicy` define por classe de dado os prazos de uso ativo, arquivamento e expurgo, alem de bloqueios, tratamento de backup e versao aplicada. A politica efetiva pode ser restringida por uma fonte especifica.
+
+`PurgeRun` registra planejamento, simulacao, lotes, resultados e falhas de uma execucao. `PurgeTombstone` preserva somente identificador ou hash nao reversivel, classe, periodo, motivo, politica, executor e instante. Ele nao contem o payload eliminado.
 
 ### LearnedNavigationRule e ValidationRun
 
@@ -452,6 +464,21 @@ Uma recuperacao pode ser usada apenas na sessao atual quando verificavel. Para v
 Promocoes de regras serao versionadas e reversiveis. Resultados antigos permanecerao ligados a versao efetivamente usada.
 
 Quando todas as recuperacoes seguras falharem, sera criado um diagnostico com causa, evidencia, impacto, opcoes consideradas, solucao recomendada e resultado de eventual validacao em teste. Intervencao humana sera solicitada apenas quando nenhuma continuacao automatica permanecer segura e confiavel.
+
+### Retencao e expurgo
+
+Uma porta de retencao calculara a politica efetiva por classe de dado e fonte. O mecanismo de recuperacao consultara apenas memorias ativas; arquivamento e expurgo serao executados por jobs separados para que falhas de limpeza nao afetem a navegacao.
+
+O fluxo de expurgo sera:
+
+1. selecionar candidatos pelo relogio injetavel e pela versao da politica;
+2. excluir candidatos protegidos por referencias, regras ativas, revisoes ou incidentes;
+3. produzir e persistir uma simulacao;
+4. executar lotes idempotentes em transacoes curtas;
+5. gravar tombstones e metricas sem copiar o payload removido;
+6. reconciliar replicas e backups conforme sua politica de ciclo de vida.
+
+Integridade referencial sera verificada antes de cada lote. Conflitos de politica, dependencias desconhecidas ou falhas de reconciliacao interrompem somente o lote afetado e geram revisao, sem transformar uma exclusao parcial em sucesso.
 
 ### Monitoramento por fonte
 
