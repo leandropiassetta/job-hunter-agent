@@ -53,7 +53,7 @@
 - Consultar memorias de contexto equivalente antes de decisoes futuras e registrar quais episodios influenciaram a escolha.
 - Aprendizado continuo nao autoriza retreinamento, generalizacao global ou alteracao de regras persistentes sem validacao.
 - Aplicar retencao configuravel e versionada por classe de dado e restricoes da fonte.
-- Nunca expurgar registros referenciados por decisoes, regras ativas, revisoes, incidentes ou retencao manual.
+- Expurgar um episodio somente quando a verificacao completa retornar zero dependencias; dependencia conhecida ou desconhecida bloqueia a remocao.
 - Executar expurgo por simulacao e lotes idempotentes, preservando tombstone auditavel sem o payload removido.
 - Validar adaptacoes persistentes por replay, fixtures sanitizadas, shadow mode ou ambiente de teste antes da promocao.
 - Quando a recuperacao segura falhar, registrar causa, impacto, evidencias e proposta de solucao viavel.
