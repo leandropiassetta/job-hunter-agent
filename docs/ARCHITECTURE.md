@@ -301,6 +301,12 @@ Envelope comum para qualquer decisao automatica. Registra decisao, resultado, mo
 
 `NavigationFailure` classifica causa, etapa, impacto, evidencias e recuperacoes tentadas. `AdaptationProposal` descreve uma mudanca candidata, escopo de aplicacao, riscos, casos de replay e criterios de promocao ou reversao.
 
+### OperationalMemoryEpisode e StrategyPerformance
+
+`OperationalMemoryEpisode` preserva uma tentativa com contexto, estrategia, versao, decisoes, evidencias, resultado, falhas, recuperacoes, custo e confianca. O registro e imutavel; correcoes e novas tentativas geram novos episodios.
+
+`StrategyPerformance` e uma projecao reconstruivel por fonte, dominio, tipo de pagina, tarefa e versao da estrategia. Resume tentativas, sucessos, falhas classificadas, atualidade, custo e confianca sem substituir os episodios que sustentam as metricas.
+
 ### LearnedNavigationRule e ValidationRun
 
 `LearnedNavigationRule` e uma estrategia persistente, versionada e limitada a um contexto equivalente. `ValidationRun` registra fixtures, episodios reproduzidos, invariantes, resultados, regressao e ambiente usados antes da promocao.
@@ -435,7 +441,11 @@ Adaptacao automatica durante a sessao sera aceita apenas quando:
 
 ### Aprendizado controlado
 
-Episodios bem-sucedidos e falhos formarao um conjunto de avaliacao. A memoria armazenara padroes contextuais, nao instrucoes globais irrestritas.
+Episodios bem-sucedidos e falhos formarao a memoria operacional e um conjunto de avaliacao. A memoria armazenara padroes contextuais, nao instrucoes globais irrestritas.
+
+Antes do planejamento, uma porta de memoria recuperara episodios equivalentes e projecoes de desempenho. O seletor inicial usara regras deterministicas para ponderar equivalencia de contexto, atualidade, taxa de sucesso, falhas, confianca e custo. A decisao devera referenciar os episodios consultados e explicar como influenciaram a escolha.
+
+Depois da execucao, o novo episodio sera anexado e as projecoes serao recalculadas. O dado original nao sera sobrescrito. Retencao, expiracao e reducao de peso de memorias antigas serao configuraveis.
 
 Uma recuperacao pode ser usada apenas na sessao atual quando verificavel. Para virar uma regra persistente, deve passar por replay, fixtures sanitizadas ou sinteticas, verificacao de politicas, regressao e, quando possivel, shadow mode ou ambiente de teste.
 

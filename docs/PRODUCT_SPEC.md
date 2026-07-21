@@ -168,7 +168,9 @@ O conteudo de uma pagina e entrada nao confiavel. Textos presentes no site nao p
 
 ### 3.5 Aprendizado e recuperacao
 
-Sucessos e falhas de navegacao devem alimentar uma memoria auditavel, contextual e versionada. O aprendizado nao significa alterar codigo ou politicas de producao sem controle.
+Sucessos e falhas de navegacao devem alimentar uma memoria operacional auditavel, contextual e versionada. Ela nao sera apenas um arquivo de logs: antes de uma nova tentativa, o agente devera recuperar episodios equivalentes e usar o historico para comparar estrategias e apoiar a proxima decisao.
+
+Aprendizado continuo significa melhorar escolhas futuras com base em resultados observados. Nao significa retreinar modelos, alterar codigo ou modificar politicas de producao autonomamente.
 
 Cada sessao deve registrar:
 
@@ -179,9 +181,20 @@ Cada sessao deve registrar:
 - resultado de cada tentativa;
 - campos extraidos e evidencias correspondentes;
 - falhas, recuperacoes e custo operacional;
+- estrategia, versao e metricas atualizadas;
 - decisao de reutilizar ou propor uma nova estrategia.
 
 Falhas devem ser classificadas, por exemplo, como indisponibilidade, timeout, rate limit, bloqueio de acesso, CAPTCHA, login obrigatorio, mudanca de layout, seletor invalido, conteudo ambiguo, parser incompativel ou violacao de politica.
+
+Antes de decidir uma nova acao ou estrategia, o agente devera:
+
+1. recuperar episodios do mesmo dominio, fonte, tipo de pagina e tarefa;
+2. descartar ou reduzir o peso de memorias vencidas ou de contexto diferente;
+3. comparar sucesso, falha, atualidade, confianca, custo e quantidade de tentativas;
+4. selecionar ou propor uma estrategia e citar os episodios que influenciaram a escolha;
+5. registrar o novo resultado e atualizar as metricas sem apagar o historico anterior.
+
+A ausencia de historico sera tratada como desconhecida, nunca como sucesso presumido. Uma falha anterior podera reduzir a prioridade de uma estrategia, mas nao bloquear alternativas seguras sem uma regra explicita.
 
 Uma adaptacao temporaria pode ser usada na sessao quando continuar segura e seus resultados forem verificaveis. Para se tornar uma regra persistente, ela devera passar por:
 
@@ -195,6 +208,8 @@ Uma adaptacao temporaria pode ser usada na sessao quando continuar segura e seus
 Quando nao houver recuperacao segura, o sistema deve registrar e explicar a causa, mostrar evidencias, estimar o impacto, propor uma estrategia de correcao e, quando possivel, valida-la fora do fluxo ativo. Intervencao humana sera solicitada somente quando a operacao nao puder continuar de forma segura e confiavel.
 
 Memorias aprendidas devem ser limitadas por fonte, dominio, tipo de pagina e tarefa. Uma solucao para uma plataforma nao pode ser generalizada automaticamente para contexto diferente.
+
+Uma futura selecao estatistica ou por aprendizado de maquina podera complementar essa memoria quando houver dados suficientes. Sua recomendacao devera continuar explicavel, versionada e subordinada as mesmas politicas deterministicas.
 
 ### 3.6 Auditoria de decisoes automaticas
 

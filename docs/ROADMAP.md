@@ -104,6 +104,8 @@ A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execuc
 - introduzir Playwright como executor de navegador controlado;
 - usar IA para interpretar interfaces graficas e semanticas de paginas publicas permitidas;
 - limitar a navegacao a leitura, dominios aprovados, orcamentos e acoes deterministicas;
+- implementar memoria operacional de tentativas, estrategias, sucessos e falhas;
+- recuperar episodios equivalentes antes de cada nova decisao;
 - registrar observacao, alternativas, decisao, motivo, evidencias, regra, confianca e resultado;
 - adaptar a sessao a pequenas mudancas verificaveis de interface;
 - classificar falhas e propor correcoes antes de solicitar intervencao humana;
@@ -123,7 +125,7 @@ A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execuc
 
 - introduzir SQLAlchemy 2 e Alembic;
 - usar SQLite apenas no desenvolvimento inicial e testes;
-- persistir fontes, propostas, vagas, observacoes, evidencias, decisoes e estado de sincronizacao;
+- persistir fontes, propostas, vagas, observacoes, evidencias, decisoes, episodios operacionais, desempenho de estrategias e estado de sincronizacao;
 - adicionar logs estruturados e redacao de dados sensiveis;
 - executar coleta permitida, normalizacao, scoring e relatorio com ao menos uma fonte real aprovada;
 - preservar os dados originais e a versao das regras usada em cada decisao.
@@ -134,6 +136,8 @@ Criterios de aceite da fase:
 - nenhuma fonte descoberta e habilitada sem revisao de acesso;
 - ao menos uma fonte publica permitida produz vagas reais no pipeline;
 - toda decisao automatica possui motivo, evidencias, regras, confianca e origem;
+- uma nova decisao referencia memorias equivalentes que influenciaram sua estrategia;
+- sucessos e falhas alteram escolhas futuras sem apagar episodios anteriores;
 - conteudo de pagina nao consegue alterar politicas ou ampliar escopo;
 - CAPTCHA, login, escrita e dominio inesperado interrompem a sessao;
 - falha sem recuperacao gera causa, impacto, estrategia proposta e pedido humano apenas quando necessario;
