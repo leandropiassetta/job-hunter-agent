@@ -1,0 +1,49 @@
+# FICTIONAL EXAMPLE ONLY.
+# Create real candidate configuration under config/local/, which is ignored by Git.
+
+schema_version = 1
+profile_id = "fictional-example"
+profile_version = 1
+data_classification = "fictional_example"
+display_name = "Pessoa Exemplo"
+
+[location]
+country_code = "BR"
+state_code = "EX"
+city = "Cidade Exemplo"
+
+[preferences]
+remote_brazil = true
+accepted_location_group_ids = ["example-region"]
+other_locations_require_review = true
+preferred_job_languages = ["pt-BR"]
+other_job_languages_auto_exclude = false
+
+[language_proficiency]
+english = "unknown"
+
+[salary_expectation]
+configured = false
+
+# Salary expectations are personal data and belong only in the local profile.
+# Every range must define seniority, currency, period, contract type, and whether
+# values are gross or net. Example shape for a future validated local file:
+#
+# [[salary_expectation.ranges]]
+# seniority = "mid"
+# currency = "BRL"
+# period = "monthly"
+# contract_type = "CLT"
+# value_basis = "gross"
+# minimum = 0
+# maximum = 0
+
+[[skill_evidence]]
+skill = "Tecnologia Ficticia"
+evidence_type = "study"
+professionally_validated = false
+years_of_experience = 0
+
+[[role_preference]]
+role = "Funcao Ficticia"
+priority = "medium"

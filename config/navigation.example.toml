@@ -1,0 +1,135 @@
+# Non-executable example of the future AI navigation policy.
+# Navigation remains disabled until a dedicated implementation phase is approved.
+
+schema_version = 1
+policy_id = "public-read-navigation"
+revision = 1
+enabled = false
+planner = "not_selected"
+
+[access_strategy]
+order = [
+  "official_api_or_feed",
+  "permitted_ai_navigation",
+  "existing_generic_connector",
+  "dedicated_connector",
+  "manual_import",
+]
+prefer_official_structured_access = true
+dedicated_connector_requires_evidence = true
+
+[safety]
+read_only = true
+restrict_to_approved_domains = true
+allow_unexpected_domain_redirect = false
+page_content_is_untrusted = true
+page_instructions_cannot_change_policy = true
+stop_on_captcha = true
+stop_on_unapproved_login = true
+stop_on_write_action = true
+stop_on_file_upload = true
+stop_on_unsafe_download = true
+stop_below_confidence = true
+
+[safety.actions]
+allowed = ["navigate", "read", "follow_public_link", "scroll", "paginate", "go_back"]
+blocked = [
+  "login",
+  "enter_credentials",
+  "accept_terms",
+  "submit_form",
+  "apply_to_job",
+  "upload_file",
+  "download_executable",
+  "bypass_access_control",
+]
+
+[budget]
+maximum_actions_per_session = 50
+maximum_duration_seconds = 300
+maximum_retries_per_step = 2
+maximum_domain_changes = 0
+minimum_action_confidence = 0.80
+
+[adaptation]
+allow_safe_session_replanning = true
+prefer_semantic_roles = true
+prefer_visible_labels = true
+prefer_structured_data = true
+allow_selector_fallback = true
+require_domain_invariant = true
+require_job_identity_invariant = true
+require_provenance_for_extracted_fields = true
+persist_session_adaptation_automatically = false
+
+[decision_log]
+enabled = true
+record_observation_summary = true
+record_structural_fingerprint = true
+record_alternatives = true
+record_selected_action = true
+record_reason = true
+record_confidence = true
+record_policy_checks = true
+record_result = true
+record_failure = true
+redact_sensitive_data = true
+store_credentials = false
+store_cookies = false
+store_full_page_by_default = false
+
+[learning]
+enabled = false
+learn_from_success = true
+learn_from_failure = true
+scope_by_source = true
+scope_by_domain = true
+scope_by_page_type = true
+scope_by_task = true
+allow_global_generalization = false
+automatic_production_promotion = false
+require_versioned_memory = true
+
+[failure_handling]
+classifications = [
+  "UNAVAILABLE",
+  "TIMEOUT",
+  "RATE_LIMITED",
+  "ACCESS_DENIED",
+  "CAPTCHA",
+  "LOGIN_REQUIRED",
+  "LAYOUT_CHANGED",
+  "SELECTOR_FAILED",
+  "AMBIGUOUS_CONTENT",
+  "PARSER_INCOMPATIBLE",
+  "POLICY_BLOCKED",
+  "UNEXPECTED_DOMAIN",
+]
+record_attempted_recoveries = true
+require_explanation = true
+require_impact = true
+require_solution_proposal = true
+
+[validation]
+require_replay = true
+require_sanitized_or_synthetic_fixtures = true
+require_policy_checks = true
+require_invariant_checks = true
+require_regression_result = true
+prefer_shadow_mode = true
+prefer_test_environment = true
+promotion_is_versioned = true
+promotion_is_reversible = true
+
+[connector_promotion]
+enabled = false
+minimum_observed_sessions = 20
+minimum_repeated_failures = 3
+maximum_acceptable_failure_rate = 0.10
+consider_latency = true
+consider_ai_cost = true
+consider_request_volume = true
+consider_structured_data_availability = true
+consider_cross_source_reuse = true
+require_benefit_explanation = true
+require_contract_tests = true

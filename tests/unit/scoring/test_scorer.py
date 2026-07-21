@@ -1,0 +1,181 @@
+"""Regression tests for configurable and non-eliminatory scoring."""
+
+from datetime import datetime
+
+from job_hunter.application.mock_pipeline import MockPipelineResult
+from job_hunter.config.models import BusinessRules
+from job_hunter.domain.enums import Recommendation
+from job_hunter.domain.models import CandidateProfileVersion, JobPosting, Location
+from job_hunter.scoring.scorer import DeterministicScorer
+
+
+def _job(result: MockPipelineResult, group_key: str) -> JobPosting:
+    return next(item for item in result.jobs if item.group_key == group_key)
+
+
+def test_different_backend_stack_remains_recommended(
+    pipeline_result: MockPipelineResult,
+) -> None:
+    job = _job(pipeline_result, "mock-nimbus-dotnet-backend")
+    assert job.score is not None
+
+    assert job.score.active_for_application
+    assert job.score.recommended_despite_stack_difference
+    assert job.score.recommendation in {
+        Recommendation.HIGH_PRIORITY,
+        Recommendation.APPLY,
+        Recommendation.REVIEW,
+    }
+    assert job.score.transferability_score >= 60
+    assert any("C#/.NET" in gap for gap in job.score.technical_gaps)
+    assert "apis" in job.score.transferable_skills
+
+
+def test_other_job_language_is_not_an_automatic_exclusion(
+    pipeline_result: MockPipelineResult,
+) -> None:
+    job = _job(pipeline_result, "mock-nimbus-dotnet-backend")
+    assert job.score is not None
+
+    language_reason = next(
+        reason for reason in job.score.reasons if reason.rule_id == "language.other-eligible"
+    )
+    assert language_reason.impact == 0
+    assert job.score.active_for_application
+    assert job.score.recommendation is not Recommendation.CLOSED
+
+
+def test_remote_brazil_has_full_location_compatibility(
+    pipeline_result: MockPipelineResult,
+) -> None:
+    job = _job(pipeline_result, "mock-aurora-go-backend")
+    assert job.score is not None
+
+    assert job.location.state_code == "SP"
+    assert job.score.location_score == 100
+
+
+def test_configured_city_group_applies_to_hybrid_job(
+    pipeline_result: MockPipelineResult,
+) -> None:
+    job = _job(pipeline_result, "mock-lumen-frontend")
+    assert job.score is not None
+
+    assert job.location.city == "Sao Jose"
+    assert job.score.location_score == 90
+    assert job.score.recommended_despite_stack_difference
+
+
+def test_location_group_can_be_expanded_without_code_change(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+) -> None:
+    payload = rules.model_dump(mode="python")
+    payload["location_groups"][0]["cities"].append(
+        {"canonical_name": "Joinville", "aliases": ["joinville"]}
+    )
+    expanded_rules = BusinessRules.model_validate(payload)
+    source_job = _job(pipeline_result, "mock-lumen-frontend")
+    joinville_job = source_job.model_copy(
+        update={"location": Location(city="Joinville", state_code="SC", country_code="BR")}
+    )
+
+    evaluation = DeterministicScorer().score(
+        joinville_job,
+        candidate,
+        expanded_rules,
+        evaluated_at=reference_time,
+    )
+
+    assert evaluation.location_score == 90
+
+
+def test_old_open_job_keeps_application_eligibility(
+    pipeline_result: MockPipelineResult,
+) -> None:
+    job = _job(pipeline_result, "mock-orbita-ruby-backend")
+    assert job.score is not None
+
+    assert job.score.freshness_score == 0
+    assert job.score.active_for_application
+    assert job.score.recommendation is not Recommendation.CLOSED
+
+
+def test_closed_job_is_preserved_but_not_active(
+    pipeline_result: MockPipelineResult,
+) -> None:
+    job = _job(pipeline_result, "mock-zenite-python-closed")
+    assert job.score is not None
+
+    assert not job.score.active_for_application
+    assert job.score.priority_score == 0
+    assert job.score.recommendation is Recommendation.CLOSED
+    assert any(reason.rule_id == "availability.closed" for reason in job.score.reasons)
+
+
+def test_unknown_required_english_pauses_for_review(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+) -> None:
+    source_job = _job(pipeline_result, "mock-nimbus-dotnet-backend")
+    english_job = source_job.model_copy(
+        update={"requirements": [*source_job.requirements, "Advanced English required"]}
+    )
+
+    evaluation = DeterministicScorer().score(
+        english_job,
+        candidate,
+        rules,
+        evaluated_at=reference_time,
+    )
+
+    assert evaluation.human_review_required
+    assert any("English" in reason for reason in evaluation.review_reasons)
+    assert any(item.rule_id == "risk.mandatory-english-unknown" for item in evaluation.reasons)
+
+
+def test_salary_expectation_does_not_filter_job(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+) -> None:
+    profile_payload = candidate.model_dump(mode="python")
+    profile_payload["salary_expectation"] = {
+        "configured": True,
+        "ranges": [
+            {
+                "currency": "BRL",
+                "period": "monthly",
+                "minimum": 1000,
+                "maximum": 2000,
+                "contract_type": "full_time",
+                "value_basis": "gross",
+            }
+        ],
+    }
+    candidate_with_lower_expectation = CandidateProfileVersion.model_validate(profile_payload)
+    job = _job(pipeline_result, "mock-aurora-go-backend")
+
+    evaluation = DeterministicScorer().score(
+        job,
+        candidate_with_lower_expectation,
+        rules,
+        evaluated_at=reference_time,
+    )
+
+    assert evaluation.active_for_application
+    assert evaluation.recommendation is Recommendation.HIGH_PRIORITY
+
+
+def test_every_score_has_explainable_reasons(
+    pipeline_result: MockPipelineResult,
+) -> None:
+    for job in pipeline_result.jobs:
+        assert job.score is not None
+        assert job.score.reasons
+        assert all(reason.rule_id and reason.explanation for reason in job.score.reasons)

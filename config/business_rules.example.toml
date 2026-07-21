@@ -1,0 +1,240 @@
+# Non-executable example of the future business-rules schema.
+# Numeric values are proposed initial defaults and must remain configurable.
+
+schema_version = 1
+policy_id = "default-job-prioritization"
+revision = 1
+effective_from = "2026-01-01"
+
+[eligibility]
+different_primary_stack_auto_exclude = false
+different_job_language_auto_exclude = false
+missing_salary_auto_exclude = false
+salary_outside_expectation_auto_exclude = false
+old_but_open_job_auto_exclude = false
+closed_job_active_queue = false
+closed_job_preserve_history = true
+
+[explainability]
+record_rule_id = true
+record_rule_revision = true
+record_evidence = true
+record_score_impact = true
+record_direct_matches = true
+record_transferable_skills = true
+record_technical_gaps = true
+record_risks = true
+record_recommendation = true
+record_human_review_reasons = true
+
+[work_modes]
+remote_brazil_enabled = true
+remote_brazil_priority = "very_high"
+hybrid_in_accepted_groups_enabled = true
+onsite_in_accepted_groups_enabled = true
+other_locations_keep_eligible = true
+other_locations_require_review = true
+
+[[location_groups]]
+id = "greater-florianopolis"
+label = "Grande Florianopolis"
+country_code = "BR"
+state_code = "SC"
+priority = "high"
+
+[[location_groups.cities]]
+canonical_name = "Florianopolis"
+aliases = ["florianopolis", "floripa"]
+
+[[location_groups.cities]]
+canonical_name = "Palhoca"
+aliases = ["palhoca"]
+
+[[location_groups.cities]]
+canonical_name = "Sao Jose"
+aliases = ["sao jose", "sao jose sc"]
+
+[[location_groups.cities]]
+canonical_name = "Biguacu"
+aliases = ["biguacu"]
+
+[[location_groups.cities]]
+canonical_name = "Santo Amaro da Imperatriz"
+aliases = ["santo amaro da imperatriz", "st amaro da imperatriz"]
+
+[job_language]
+preferred = ["pt-BR", "pt"]
+preferred_priority_bonus = 5
+other_language_priority_bonus = 0
+unknown_language_priority_bonus = 0
+other_language_auto_exclude = false
+
+[[freshness_bands]]
+id = "very-high"
+minimum_days = 0
+maximum_days = 3
+priority = "very_high"
+score_adjustment = 20
+
+[[freshness_bands]]
+id = "high"
+minimum_days = 4
+maximum_days = 7
+priority = "high"
+score_adjustment = 15
+
+[[freshness_bands]]
+id = "medium"
+minimum_days = 8
+maximum_days = 14
+priority = "medium"
+score_adjustment = 10
+
+[[freshness_bands]]
+id = "low"
+minimum_days = 15
+maximum_days = 30
+priority = "low"
+score_adjustment = 5
+
+[[freshness_bands]]
+id = "very-low"
+minimum_days = 31
+priority = "very_low"
+score_adjustment = 0
+
+[scoring]
+minimum_score = 0
+maximum_score = 100
+record_all_applied_rules = true
+label_interview_indicator_as_heuristic = true
+unknown_data_requires_negative_score = false
+
+[scoring.dimension_weights]
+direct_fit = 40
+transferability = 30
+location_and_work_mode = 20
+freshness = 10
+
+[scoring.thresholds]
+high_priority = 75
+apply = 60
+review = 40
+
+[scoring.technology]
+direct_match_base_points = 30
+additional_match_points = 8
+maximum_direct_technology_points = 50
+different_stack_transferability_base = 40
+
+[scoring.technology.aliases]
+go = ["go", "golang"]
+python = ["python", "fastapi", "django", "flask"]
+java = ["java", "spring", "spring boot"]
+nodejs = ["node", "node.js", "nodejs", "typescript"]
+javascript = ["javascript", "react", "vue", "angular"]
+csharp = ["c#", "csharp", ".net", "dotnet"]
+kotlin = ["kotlin"]
+scala = ["scala"]
+rust = ["rust"]
+ruby = ["ruby", "rails"]
+php = ["php", "laravel"]
+elixir = ["elixir", "phoenix"]
+
+[[scoring.role_signals]]
+id = "software-engineering"
+terms = ["software engineer", "software developer", "engenharia de software", "desenvolvedor de software"]
+points = 35
+
+[[scoring.role_signals]]
+id = "backend"
+terms = ["backend", "back-end", "back end"]
+points = 40
+
+[[scoring.role_signals]]
+id = "full-stack"
+terms = ["full stack", "full-stack", "fullstack"]
+points = 32
+
+[[scoring.role_signals]]
+id = "frontend"
+terms = ["frontend", "front-end", "front end"]
+points = 22
+
+[[scoring.role_signals]]
+id = "platform"
+terms = ["platform engineer", "engenheiro de plataforma"]
+points = 30
+
+[[scoring.role_signals]]
+id = "systems"
+terms = ["systems engineer", "engenheiro de sistemas"]
+points = 28
+
+[[scoring.fundamental_signals]]
+id = "apis"
+terms = ["api", "apis", "rest", "restful"]
+points = 15
+
+[[scoring.fundamental_signals]]
+id = "microservices"
+terms = ["microservices", "microservicos", "microsservicos"]
+points = 15
+
+[[scoring.fundamental_signals]]
+id = "messaging"
+terms = ["messaging", "mensageria", "sqs", "pub/sub", "pubsub", "kafka", "rabbitmq"]
+points = 12
+
+[[scoring.fundamental_signals]]
+id = "distributed-systems"
+terms = ["distributed systems", "sistemas distribuidos"]
+points = 15
+
+[[scoring.fundamental_signals]]
+id = "databases"
+terms = ["postgresql", "postgres", "mysql", "database", "banco de dados", "sql"]
+points = 10
+
+[[scoring.fundamental_signals]]
+id = "cloud"
+terms = ["aws", "gcp", "cloud", "kubernetes", "docker"]
+points = 10
+
+[[scoring.fundamental_signals]]
+id = "testing"
+terms = ["automated tests", "testes automatizados", "unit tests", "integration tests"]
+points = 10
+
+[[scoring.fundamental_signals]]
+id = "observability"
+terms = ["observability", "observabilidade", "datadog", "monitoring", "monitoramento"]
+points = 8
+
+[scoring.stack_rules]
+proven_primary_stack_adjustment = 12
+transferable_backend_stack_adjustment = 3
+unproven_primary_language_adjustment = -6
+unproven_primary_language_auto_exclude = false
+
+[scoring.risk_rules]
+missing_required_engineering_fundamentals_adjustment = -20
+mandatory_relocation_adjustment = -25
+unknown_mandatory_english_adjustment = -6
+unknown_mandatory_english_requires_review = true
+
+[salary]
+candidate_expectation_type = "CANDIDATE_EXPECTATION"
+market_estimate_type = "MARKET_ESTIMATE"
+job_advertised_type = "JOB_ADVERTISED"
+keep_references_independent = true
+use_salary_as_automatic_exclusion = false
+critical_form_answer_requires_equivalent_approved_rule = true
+
+[[salary.market_sources]]
+id = "glassdoor"
+enabled = false
+access_mode = "manual_or_explicitly_permitted"
+require_source_url = true
+require_observed_at = true
+never_present_as_job_offer = true
