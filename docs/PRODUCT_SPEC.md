@@ -44,10 +44,12 @@ Esses componentes continuam dependentes de autorizacao explicita para um novo in
 7. Gerar relatorios Markdown e CSV para candidatura manual.
 8. Registrar pontos fortes, lacunas, riscos e motivos da recomendacao.
 9. Manter fonte, URL, datas e confianca de cada informacao consolidada.
-10. Descobrir e sugerir fontes ainda nao integradas.
-11. Monitorar fontes com agenda, estado e cache configuraveis.
-12. Coletar feedback para calibrar futuramente a probabilidade de entrevista.
-13. Apoiar candidaturas de forma controlada somente em fases posteriores.
+10. Pesquisar continuamente novas plataformas publicas e sugerir fontes ainda nao integradas.
+11. Selecionar a melhor estrategia permitida de acesso sem depender de conectores dedicados.
+12. Monitorar fontes com agenda, estado de sincronizacao e cache configuraveis.
+13. Aprender com sucessos e falhas de navegacao sem autoalterar politicas persistentes.
+14. Coletar feedback para calibrar futuramente a probabilidade de entrevista.
+15. Apoiar candidaturas de forma controlada somente em fases posteriores.
 
 ### 3.1 Consolidacao de informacoes publicas
 
@@ -77,7 +79,7 @@ O nivel de confianca nao representa certeza absoluta. Ele deve ser explicado e c
 
 ### 3.2 Descoberta de plataformas e conectores
 
-O sistema deve pesquisar periodicamente, por meios permitidos e configuraveis, novas plataformas de emprego, ATSs, feeds, APIs e paginas publicas de carreira ainda ausentes do registro de fontes.
+O sistema deve pesquisar continuamente, por execucoes agendadas, meios permitidos e estrategias configuraveis, novas plataformas de emprego, ATSs, feeds, APIs e paginas publicas de carreira ainda ausentes do registro de fontes. A descoberta nao pode depender apenas de uma lista previamente conhecida.
 
 Estrategias futuras de descoberta podem incluir:
 
@@ -108,7 +110,7 @@ O sistema deve distinguir tipo de conector e instancia de fonte. Por exemplo, um
 
 ### 3.3 Monitoramento e cache
 
-Cada fonte habilitada tera estrategia configuravel de consulta. APIs oficiais e feeds publicos devem ser preferidos quando existirem e forem permitidos.
+Cada fonte habilitada sera monitorada continuamente conforme uma estrategia configuravel de consulta. APIs oficiais e feeds publicos devem ser preferidos quando existirem e forem permitidos.
 
 A politica por fonte podera definir:
 
@@ -139,7 +141,7 @@ Credenciais, cookies e cabecalhos sensiveis nunca fazem parte da chave ou do con
 
 ### 3.4 Navegacao adaptativa por IA
 
-Quando nao houver API ou feed oficial permitido, o sistema podera usar navegacao generica assistida por IA para ler paginas publicas autorizadas. Um conector dedicado sera proposto quando trouxer ganho demonstravel de estabilidade, desempenho, volume, custo ou reutilizacao.
+Quando nao houver API ou feed oficial permitido, o sistema deve priorizar navegacao generica assistida por IA para interpretar interfaces graficas e semanticas de paginas publicas autorizadas. O navegador sera executado por Playwright sob uma politica deterministica. Um conector dedicado sera proposto quando trouxer ganho demonstravel de estabilidade, desempenho, confiabilidade, volume, custo ou reutilizacao.
 
 A selecao da estrategia de acesso deve considerar, nesta ordem:
 
@@ -190,9 +192,24 @@ Uma adaptacao temporaria pode ser usada na sessao quando continuar segura e seus
 5. registro de metricas e regressao;
 6. promocao versionada e reversivel.
 
-Quando nao houver recuperacao segura, o sistema deve explicar a causa, mostrar evidencias, estimar o impacto, propor uma solucao e, quando possivel, validar a proposta fora do fluxo ativo antes de recomendar sua implementacao.
+Quando nao houver recuperacao segura, o sistema deve registrar e explicar a causa, mostrar evidencias, estimar o impacto, propor uma estrategia de correcao e, quando possivel, valida-la fora do fluxo ativo. Intervencao humana sera solicitada somente quando a operacao nao puder continuar de forma segura e confiavel.
 
 Memorias aprendidas devem ser limitadas por fonte, dominio, tipo de pagina e tarefa. Uma solucao para uma plataforma nao pode ser generalizada automaticamente para contexto diferente.
+
+### 3.6 Auditoria de decisoes automaticas
+
+Toda decisao automatica, nao apenas decisoes de navegacao, deve produzir um registro auditavel contendo no minimo:
+
+- decisao tomada e resultado observado;
+- motivo e alternativas consideradas;
+- evidencias utilizadas e seus identificadores;
+- regras, politicas e versoes aplicadas;
+- nivel de confianca e motivos da classificacao;
+- origem, URL e datas das informacoes relevantes;
+- componente ou ator responsavel e instante da decisao;
+- indicacao de revisao humana, recuperacao ou proximo passo, quando aplicavel.
+
+O registro deve permitir reconstruir por que uma fonte foi sugerida, uma estrategia de acesso foi escolhida, uma informacao foi consolidada, uma vaga recebeu determinada pontuacao ou uma navegacao foi interrompida. Atualizacoes futuras nao podem apagar as evidencias nem a versao das regras usadas na decisao original.
 
 ## 4. Principios de decisao
 

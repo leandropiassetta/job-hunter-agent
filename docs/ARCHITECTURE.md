@@ -92,12 +92,17 @@ Conceitos planejados:
 - avaliacao e motivos de pontuacao;
 - possivel duplicidade;
 - transicao de status;
+- registro geral de decisao automatica;
 - solicitacao e decisao de revisao humana.
 
 ### Application
 
 Orquestrara casos de uso sem conhecer detalhes de HTTP ou SQL. Casos de uso previstos:
 
+- descobrir fontes e gerar propostas de integracao;
+- selecionar a estrategia permitida de acesso;
+- monitorar fontes habilitadas;
+- executar navegacao publica somente leitura;
 - coletar vagas;
 - normalizar observacoes;
 - deduplicar, consolidar e persistir;
@@ -152,7 +157,7 @@ Conectores genericos devem ser priorizados quando varias instancias compartilham
 
 Contera o planejador de navegacao, executor de ferramentas permitidas, avaliador de politicas, verificador de resultados e memoria de episodios. A camada sera independente de sites especificos.
 
-O planejador podera escolher a proxima acao com IA, mas o executor aplicara limites deterministas antes e depois de cada acao. A IA nao tera acesso direto e irrestrito ao navegador, credenciais ou sistema de arquivos.
+O planejador podera interpretar a interface grafica e semantica e escolher a proxima acao com IA. Playwright executara somente comandos aprovados pelo avaliador de politicas, com limites deterministas antes e depois de cada acao. A IA nao tera acesso direto e irrestrito ao navegador, credenciais ou sistema de arquivos.
 
 A navegacao sera somente leitura nesta etapa futura. Acoes como login, upload, preenchimento, envio, candidatura, aceite de termos ou mudanca de dados pertencem a outros fluxos e permanecem bloqueadas.
 
@@ -288,6 +293,10 @@ Identifica uma fonte cadastrada e sua politica de uso. Registra mecanismo de ace
 
 `NavigationSession` representa uma tentativa limitada por tarefa, fonte, dominio, politica, tempo e quantidade de acoes. `NavigationDecision` registra observacao, alternativas, acao escolhida, justificativa, confianca, verificacoes de politica e resultado.
 
+### DecisionAuditRecord
+
+Envelope comum para qualquer decisao automatica. Registra decisao, resultado, motivo, alternativas, evidencias, origens, regras e versoes, confianca, ator, instante e eventual necessidade de revisao. Registros especializados, como `NavigationDecision`, `ScoreEvaluation` e decisoes de consolidacao, devem poder ser projetados nesse envelope sem perder seus detalhes de dominio.
+
 ### NavigationFailure e AdaptationProposal
 
 `NavigationFailure` classifica causa, etapa, impacto, evidencias e recuperacoes tentadas. `AdaptationProposal` descreve uma mudanca candidata, escopo de aplicacao, riscos, casos de replay e criterios de promocao ou reversao.
@@ -359,9 +368,22 @@ Registra status anterior, novo status, data, ator e motivo. Uma vaga encerrada e
 
 ## 8. Descoberta, navegacao, monitoramento e cache
 
+### Sequencia do primeiro fluxo real
+
+A primeira entrega com fontes reais sera uma fatia vertical dividida em incrementos:
+
+1. descobrir e registrar plataformas candidatas;
+2. selecionar a estrategia permitida e reutilizar conectores existentes;
+3. navegar com Playwright e IA quando nao houver API ou feed permitido;
+4. adicionar cache, agenda e estado de sincronizacao por fonte;
+5. persistir evidencias e decisoes antes de considerar o fluxo operacional;
+6. executar normalizacao, scoring e relatorio sobre vagas reais permitidas.
+
+FastAPI nao participa desse caminho critico e sera adicionada depois que os casos de uso estiverem estabilizados.
+
 ### Descoberta configuravel
 
-Cada estrategia de descoberta implementara uma porta comum e retornara candidatos normalizados. Estrategias podem ser ativadas, pausadas e agendadas sem alterar o fluxo de coleta de vagas.
+Cada estrategia de descoberta implementara uma porta comum e retornara candidatos normalizados. O scheduler executara continuamente as estrategias habilitadas conforme frequencias configuraveis. Estrategias podem ser ativadas, pausadas e agendadas sem alterar o fluxo de coleta de vagas.
 
 O processo previsto e:
 
@@ -385,7 +407,7 @@ O sistema usara uma politica configuravel para escolher entre:
 4. conector dedicado;
 5. importacao manual.
 
-API e feed oficiais continuam preferidos por estabilidade e eficiencia. A navegacao por IA reduz a necessidade de criar conectores especificos para toda pagina. Um conector dedicado sera promovido quando metricas mostrarem volume recorrente, alto custo de navegacao, latencia, falhas repetidas, necessidade de dados estruturados ou reutilizacao em varias instancias.
+API e feed oficiais continuam preferidos por estabilidade e eficiencia. Na ausencia deles, a navegacao por IA e Playwright reduz a necessidade de criar conectores especificos para cada pagina. Um conector dedicado sera promovido quando metricas mostrarem volume recorrente, alto custo de navegacao, latencia, falhas repetidas, necessidade de dados estruturados ou reutilizacao em varias instancias.
 
 ### Navegacao adaptativa
 
@@ -419,11 +441,11 @@ Uma recuperacao pode ser usada apenas na sessao atual quando verificavel. Para v
 
 Promocoes de regras serao versionadas e reversiveis. Resultados antigos permanecerao ligados a versao efetivamente usada.
 
-Quando todas as recuperacoes seguras falharem, sera criado um diagnostico com causa, evidencia, impacto, opcoes consideradas, solucao recomendada e resultado de eventual validacao em teste.
+Quando todas as recuperacoes seguras falharem, sera criado um diagnostico com causa, evidencia, impacto, opcoes consideradas, solucao recomendada e resultado de eventual validacao em teste. Intervencao humana sera solicitada apenas quando nenhuma continuacao automatica permanecer segura e confiavel.
 
 ### Monitoramento por fonte
 
-Um agendador futuro consultara apenas instancias habilitadas. Ele aplicara politica individual de frequencia, limite, timeout, retry e backoff. A indisponibilidade de uma fonte abre falha apenas para aquela instancia.
+Um agendador monitorara continuamente apenas instancias habilitadas, conforme a frequencia configurada para cada uma. Ele aplicara politica individual de limite, timeout, retry e backoff. A indisponibilidade de uma fonte abre falha apenas para aquela instancia.
 
 APIs oficiais e feeds publicos tem precedencia. Consultas incrementais, cursores e filtros estaveis devem ser usados quando suportados para reduzir trafego e latencia.
 
@@ -446,6 +468,20 @@ Comportamentos previstos:
 - metricas de acerto, expiracao, revalidacao e economia de requisicoes.
 
 Cache reduz consultas repetidas, mas nao substitui persistencia de evidencias. Uma resposta cacheada reutiliza uma observacao remota existente; nao cria uma falsa confirmacao de atualidade.
+
+### Envelope de auditoria
+
+Toda decisao automatica sera registrada por um envelope comum com:
+
+- motivo, alternativas e resultado;
+- referencias para as evidencias utilizadas;
+- regras, politicas e versoes aplicadas;
+- nivel de confianca e justificativa;
+- origem, URL e datas das informacoes;
+- ator, componente e instante;
+- recuperacao, revisao humana ou proximo passo, quando aplicavel.
+
+O envelope nao substitui os modelos especificos de navegacao, scoring, descoberta ou consolidacao. Ele fornece uma visao transversal para depuracao e permite reconstruir a cadeia entre observacao, decisao e efeito.
 
 ## 9. Consolidacao e resolucao de conflitos
 

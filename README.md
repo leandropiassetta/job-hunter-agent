@@ -17,6 +17,18 @@ A Fase 2 entrega um pipeline deterministico inteiramente local e em memoria:
 
 Ainda nao estao implementados persistencia, deduplicacao heuristica, FastAPI, fontes reais, cache, descoberta de plataformas, navegacao por IA ou automacao de candidatura.
 
+## Proximo incremento
+
+A Fase 3 priorizara o primeiro resultado util com fontes reais permitidas:
+
+1. descoberta continua e propostas de novas plataformas;
+2. selecao de APIs, feeds, conectores reutilizaveis ou navegacao Playwright/IA;
+3. cache, scheduler e monitoramento por fonte;
+4. persistencia minima de evidencias e decisoes;
+5. coleta, scoring e relatorio ponta a ponta.
+
+FastAPI fica para depois da estabilizacao desses casos de uso.
+
 ## Principios
 
 - Regras e pesos configuraveis e versionados.
@@ -29,8 +41,9 @@ Ainda nao estao implementados persistencia, deduplicacao heuristica, FastAPI, fo
 - Conflitos entre fontes visiveis, sem sobrescrita silenciosa.
 - Descoberta de novas plataformas gera propostas para revisao, nao acesso automatico.
 - Monitoramento e cache configurados separadamente por fonte.
-- Navegacao por IA limitada por politica deterministica e registro de decisoes.
+- Navegacao por IA e Playwright limitada por politica deterministica e registro de decisoes.
 - Adaptacoes persistentes validadas por replay antes da promocao.
+- Toda decisao automatica registra motivo, evidencias, regras, confianca e origem.
 - Pretensao, estimativa de mercado e salario anunciado preservados separadamente.
 - Dados pessoais somente em arquivos locais fora do Git.
 - Coleta limitada a mecanismos permitidos pelas fontes.

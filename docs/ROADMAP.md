@@ -75,74 +75,110 @@ Criterios de aceite atendidos:
 - testes de contrato protegem a interface comum de coletores;
 - Ruff, MyPy e Pytest passam em Python 3.12 ou superior.
 
-## Fase 3 - Persistencia, deduplicacao e API
+## Fase 3 - Descoberta e primeiro fluxo real auditavel
 
-Objetivos previstos:
+**Objetivo:** encontrar vagas reais permitidas o mais cedo possivel, sem construir a API antes de validar o fluxo principal.
+
+A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execucoes com paginas reais permanecerao somente leitura e nao serao consideradas operacionais ate que a proveniencia e as decisoes possam ser persistidas.
+
+### Incremento 3.1 - Descoberta continua de fontes
+
+- implementar o registro de fontes conhecidas e candidatas;
+- executar estrategias permitidas e configuraveis de descoberta;
+- identificar plataformas, ATSs, APIs, feeds e paginas de carreira ainda nao registradas;
+- guardar origem, data, estrategia, evidencias e confianca da descoberta;
+- gerar propostas priorizadas sem habilitar automaticamente a nova fonte;
+- evitar propostas repetidas quando nao houver nova evidencia relevante.
+
+### Incremento 3.2 - Selecao de acesso e conectores inteligentes
+
+- avaliar termos e mecanismos de acesso antes de habilitar uma fonte;
+- implementar uma politica configuravel de selecao de estrategia;
+- priorizar API oficial ou feed permitido quando disponivel;
+- reutilizar conectores genericos de ATS e contratos versionados;
+- oferecer importacao manual de URLs como alternativa segura;
+- recomendar conectores dedicados apenas por ganho mensuravel de estabilidade, desempenho, confiabilidade ou reutilizacao.
+
+### Incremento 3.3 - Navegacao adaptativa com Playwright e IA
+
+- introduzir Playwright como executor de navegador controlado;
+- usar IA para interpretar interfaces graficas e semanticas de paginas publicas permitidas;
+- limitar a navegacao a leitura, dominios aprovados, orcamentos e acoes deterministicas;
+- registrar observacao, alternativas, decisao, motivo, evidencias, regra, confianca e resultado;
+- adaptar a sessao a pequenas mudancas verificaveis de interface;
+- classificar falhas e propor correcoes antes de solicitar intervencao humana;
+- construir replay com fixtures sanitizadas ou sinteticas;
+- validar regras persistentes em teste ou shadow mode antes da promocao.
+
+### Incremento 3.4 - Cache, agenda e monitoramento
+
+- introduzir uma porta de cache com backend local;
+- usar TTL, requisicoes condicionais e cursores quando permitidos;
+- adicionar scheduler configuravel por fonte;
+- registrar ultima tentativa, ultimo sucesso remoto, ultima mudanca, uso de cache, cursor e erro;
+- isolar falhas para que uma fonte nao interrompa as demais;
+- aplicar timeout, limites, retry, backoff e jitter por fonte.
+
+### Incremento 3.5 - Persistencia minima e fluxo ponta a ponta
 
 - introduzir SQLAlchemy 2 e Alembic;
 - usar SQLite apenas no desenvolvimento inicial e testes;
-- preparar PostgreSQL para producao;
-- persistir vagas, fontes, observacoes, evidencias, consolidacoes, avaliacoes e transicoes;
-- implementar hash e sinais de deduplicacao;
-- preservar varias fontes de uma mesma vaga;
-- versionar regras de consolidacao e avaliacoes de confianca;
-- persistir ultima tentativa, sucesso remoto, mudanca, erro e cursor por fonte;
-- introduzir uma porta de cache com backend local de desenvolvimento;
-- expor casos de uso estaveis por FastAPI;
-- adicionar logs estruturados e redacao de dados sensiveis.
+- persistir fontes, propostas, vagas, observacoes, evidencias, decisoes e estado de sincronizacao;
+- adicionar logs estruturados e redacao de dados sensiveis;
+- executar coleta permitida, normalizacao, scoring e relatorio com ao menos uma fonte real aprovada;
+- preservar os dados originais e a versao das regras usada em cada decisao.
 
-Criterios de aceite previstos:
+Criterios de aceite da fase:
 
-- primeira coleta e ultima verificacao preservadas;
-- valores originais e normalizados permanecem ligados;
-- novas consolidacoes nao apagam evidencias ou projecoes anteriores;
-- reavaliacoes nao apagam scores historicos;
-- possiveis duplicidades exigem revisao quando incertas;
-- transicoes de status sao auditaveis;
-- vagas encerradas ficam fora da fila ativa e dentro do historico;
-- cache hit nao altera a data do ultimo sucesso remoto.
-
-## Fase 4 - Primeiras fontes permitidas
-
-Objetivos previstos:
-
-- avaliar termos e mecanismos de acesso de cada fonte;
-- implementar estrategias permitidas de descoberta de plataformas;
-- gerar propostas priorizadas para fontes ainda nao integradas;
-- priorizar APIs, feeds e paginas publicas simples;
-- implementar poucos conectores independentes;
-- validar cada conector por testes de contrato;
-- oferecer importacao manual de URLs;
-- agendar coleta incremental com limites por fonte;
-- monitorar falhas e mudancas de formato por fonte;
-- provar que falha de um conector nao interrompe os demais;
-- provar que cache e requisicoes condicionais reduzem consultas repetidas;
-- provar que uma fonte descoberta nao e habilitada sem revisao.
-
-Fontes serao selecionadas por facilidade de acesso autorizado, qualidade dos dados e relevancia. A lista nominal de fontes nao representa autorizacao para scraping.
-
-## Fase 5 - Navegacao adaptativa e resiliencia
-
-Objetivos previstos:
-
-- implementar politica deterministica de acoes permitidas e bloqueadas;
-- usar IA para planejar leitura de paginas publicas permitidas;
-- registrar cada decisao, justificativa, confianca e resultado;
-- adaptar sessoes a pequenas mudancas de interface;
-- classificar e explicar falhas de navegacao;
-- armazenar memorias contextuais de sucesso e falha;
-- construir replay com fixtures sanitizadas ou sinteticas;
-- validar adaptacoes em teste ou shadow mode antes da promocao;
-- recomendar conectores quando metricas indicarem estabilidade ou desempenho.
-
-Criterios de aceite previstos:
-
+- uma nova plataforma relevante pode ser descoberta e sugerida com evidencias;
+- nenhuma fonte descoberta e habilitada sem revisao de acesso;
+- ao menos uma fonte publica permitida produz vagas reais no pipeline;
+- toda decisao automatica possui motivo, evidencias, regras, confianca e origem;
 - conteudo de pagina nao consegue alterar politicas ou ampliar escopo;
 - CAPTCHA, login, escrita e dominio inesperado interrompem a sessao;
-- recuperacao automatica conserva dominio, proveniencia e invariantes;
-- regra aprendida fica limitada ao contexto e possui versao reversivel;
-- falha sem recuperacao produz diagnostico e solucao proposta;
-- conector dedicado exige justificativa e testes de contrato.
+- falha sem recuperacao gera causa, impacto, estrategia proposta e pedido humano apenas quando necessario;
+- cache hit nao altera a data do ultimo sucesso remoto;
+- primeira coleta, ultima verificacao e estado por fonte permanecem rastreaveis;
+- o fluxo termina em relatorio Markdown e CSV usando o scoring deterministico existente.
+
+Ficam fora desta fase FastAPI, navegacao autenticada, escrita por navegador, envio de candidatura e expansao indiscriminada de fontes.
+
+## Fase 4 - Consolidacao operacional e robustez
+
+Objetivos previstos:
+
+- preparar PostgreSQL para producao;
+- implementar hash e sinais de deduplicacao;
+- preservar varias fontes de uma mesma vaga;
+- consolidar valores por campo sem apagar evidencias divergentes;
+- versionar regras de consolidacao e avaliacoes de confianca;
+- preservar scores, projecoes e transicoes historicas;
+- manter vagas encerradas fora da fila ativa e dentro do historico;
+- ampliar fontes com base em cobertura, qualidade e custo observados;
+- validar conectores por testes de contrato e falhas por testes de resiliencia;
+- medir latencia, sucesso, mudancas de formato, cache e custo por estrategia.
+
+Criterios de aceite previstos:
+
+- possiveis duplicidades exigem revisao quando incertas;
+- novas consolidacoes nao apagam evidencias anteriores;
+- reavaliacoes nao apagam scores historicos;
+- transicoes de status sao auditaveis;
+- conflitos criticos permanecem visiveis;
+- promocao de conector ou regra adaptativa possui evidencia operacional.
+
+## Fase 5 - API e operacao
+
+Objetivos previstos:
+
+- expor por FastAPI apenas casos de uso estabilizados nas fases anteriores;
+- consultar vagas, evidencias, scores, fontes e estado de sincronizacao;
+- apresentar filas de revisao de fontes, conflitos e falhas;
+- permitir transicoes manuais de status com trilha de auditoria;
+- disponibilizar health checks e diagnosticos operacionais sem expor segredos;
+- manter schemas HTTP independentes das entidades de dominio e persistencia.
+
+A API e uma interface de operacao do produto, nao uma dependencia para descobrir vagas.
 
 ## Fase 6 - Feedback e calibracao
 
