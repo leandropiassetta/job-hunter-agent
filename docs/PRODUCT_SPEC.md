@@ -1,0 +1,367 @@
+# Especificacao do produto
+
+## 1. Visao geral
+
+Job Hunter Agent e um sistema para coletar, organizar e priorizar oportunidades profissionais. Seu objetivo principal e aumentar a quantidade de entrevistas relevantes e reduzir o tempo gasto na busca, sem criar filtros eliminatorios excessivos.
+
+O sistema deve favorecer a analise de oportunidades potencialmente aderentes. Diferencas pontuais de linguagem, stack ou idioma da descricao nao comprovam incapacidade para exercer uma funcao e, isoladamente, nunca devem eliminar uma vaga.
+
+## 2. Estado desta entrega
+
+Esta entrega implementa a Fase 2 em memoria:
+
+- modelos e invariantes Pydantic;
+- perfil e regras carregados de TOML;
+- contrato comum e coletores ficticios;
+- consolidacao de observacoes explicitamente correlacionadas;
+- evidencias, confianca e conflitos rastreaveis;
+- scoring deterministico, configuravel e explicado;
+- priorizacao por modalidade, cidades, idioma e frescor;
+- relatorios Markdown e CSV;
+- comando Typer para o fluxo ficticio;
+- testes unitarios, de integracao e de contrato.
+
+Nao fazem parte desta entrega:
+
+- API, banco de dados ou migrations;
+- deduplicacao heuristica ou persistente;
+- fontes reais e acesso a rede;
+- cache e agendamento;
+- descoberta automatica de plataformas;
+- navegacao por IA;
+- preenchimento ou envio de candidaturas.
+
+Esses componentes continuam dependentes de autorizacao explicita para um novo incremento.
+
+## 3. Objetivos funcionais futuros
+
+1. Consultar multiplas fontes permitidas de vagas.
+2. Detectar vagas novas rapidamente.
+3. Normalizar e deduplicar publicacoes.
+4. Consolidar informacoes publicas sem perder as evidencias individuais.
+5. Avaliar aderencia direta, transferibilidade e urgencia.
+6. Priorizar vagas sem eliminar automaticamente stacks ou idiomas diferentes.
+7. Gerar relatorios Markdown e CSV para candidatura manual.
+8. Registrar pontos fortes, lacunas, riscos e motivos da recomendacao.
+9. Manter fonte, URL, datas e confianca de cada informacao consolidada.
+10. Descobrir e sugerir fontes ainda nao integradas.
+11. Monitorar fontes com agenda, estado e cache configuraveis.
+12. Coletar feedback para calibrar futuramente a probabilidade de entrevista.
+13. Apoiar candidaturas de forma controlada somente em fases posteriores.
+
+### 3.1 Consolidacao de informacoes publicas
+
+O sistema nao deve tratar um unico site como fonte absoluta. Uma vaga, empresa, faixa salarial ou disponibilidade pode ser observada em diferentes fontes permitidas, e todas as evidencias relevantes devem permanecer ligadas ao dado consolidado.
+
+Cada informacao publica coletada deve registrar, quando disponivel:
+
+- identificador da fonte;
+- tipo da fonte e metodo permitido de acesso;
+- URL original;
+- identificador original;
+- data publicada pela fonte;
+- data e hora da coleta;
+- data e hora da ultima verificacao;
+- versao do conector e do schema;
+- valor original e valor normalizado;
+- nivel de confianca e motivos da classificacao;
+- estado de disponibilidade da evidencia.
+
+Datas declaradas pela fonte e datas observadas pelo sistema nao podem ser confundidas. A ausencia de uma data de publicacao nao autoriza o sistema a inventa-la.
+
+A consolidacao deve ocorrer por campo. Uma fonte pode ser a melhor evidencia para o status atual da vaga e outra pode fornecer uma estimativa salarial. Prioridade de uma fonte em determinado campo nao lhe concede prioridade automatica nos demais.
+
+Quando fontes divergirem, o sistema deve preservar todos os valores, aplicar uma regra de resolucao versionada e mostrar o conflito. Informacoes criticas ou conflitos sem resolucao segura devem exigir revisao humana.
+
+O nivel de confianca nao representa certeza absoluta. Ele deve ser explicado e calculado para cada evidencia ou informacao consolidada, considerando origem, atualidade, completude, acesso direto e concordancia com outras fontes.
+
+### 3.2 Descoberta de plataformas e conectores
+
+O sistema deve pesquisar periodicamente, por meios permitidos e configuraveis, novas plataformas de emprego, ATSs, feeds, APIs e paginas publicas de carreira ainda ausentes do registro de fontes.
+
+Estrategias futuras de descoberta podem incluir:
+
+- catalogos e documentacao de APIs oficiais;
+- mecanismos publicos de pesquisa por integracao permitida;
+- links encontrados em paginas oficiais de empresas;
+- identificacao de ATSs conhecidos em URLs publicas;
+- fontes citadas por vagas ja coletadas;
+- sugestoes manuais do usuario.
+
+Uma fonte descoberta nao pode ser acessada automaticamente como se estivesse aprovada. O sistema deve criar uma proposta contendo:
+
+- nome, dominio e URLs de evidencia;
+- data e estrategia da descoberta;
+- indicacao de que a fonte ja esta ou nao registrada;
+- tipo provavel de acesso: API, feed, pagina publica ou importacao manual;
+- capacidades esperadas;
+- cobertura e valor estimados;
+- confianca da descoberta;
+- riscos, autenticacao e restricoes aparentes;
+- possivel conector generico reutilizavel;
+- prioridade, custo estimado e justificativa da integracao;
+- estado de revisao e decisao humana.
+
+O ciclo inicial de uma proposta sera `DISCOVERED`, `PROPOSED`, `UNDER_REVIEW`, `APPROVED`, `IMPLEMENTED`, `ENABLED`, `REJECTED` ou `PAUSED`. Somente fontes revisadas e conectores implementados podem chegar a `ENABLED`.
+
+O sistema deve distinguir tipo de conector e instancia de fonte. Por exemplo, um conector generico para um ATS pode atender varios portais de empresas sem duplicar implementacao.
+
+### 3.3 Monitoramento e cache
+
+Cada fonte habilitada tera estrategia configuravel de consulta. APIs oficiais e feeds publicos devem ser preferidos quando existirem e forem permitidos.
+
+A politica por fonte podera definir:
+
+- frequencia e janela de execucao;
+- consultas, filtros e regioes;
+- paginacao e cursor incremental;
+- timeout, limite de requisicoes e concorrencia;
+- retry, backoff e jitter;
+- TTL e politica de cache;
+- suporte a `ETag`, `Last-Modified` e requisicoes condicionais;
+- periodo maximo aceitavel de dado desatualizado;
+- comportamento em falha parcial.
+
+O estado operacional deve registrar separadamente:
+
+- ultima tentativa de consulta remota;
+- ultimo sucesso remoto;
+- ultima resposta sem mudanca;
+- ultima mudanca de dados;
+- ultimo uso de cache;
+- proxima execucao permitida;
+- ultimo erro e quantidade de falhas consecutivas;
+- cursor confirmado da ultima sincronizacao.
+
+Uma resposta fornecida pelo cache deve indicar sua origem e idade. Ela nao atualiza o instante de ultimo sucesso remoto. O cache deve evitar consultas repetidas, mas nao pode ocultar dados vencidos nem violar instrucoes da fonte.
+
+Credenciais, cookies e cabecalhos sensiveis nunca fazem parte da chave ou do conteudo persistido do cache. A politica de retencao da fonte prevalece sobre a conveniencia de armazenamento.
+
+### 3.4 Navegacao adaptativa por IA
+
+Quando nao houver API ou feed oficial permitido, o sistema podera usar navegacao generica assistida por IA para ler paginas publicas autorizadas. Um conector dedicado sera proposto quando trouxer ganho demonstravel de estabilidade, desempenho, volume, custo ou reutilizacao.
+
+A selecao da estrategia de acesso deve considerar, nesta ordem:
+
+1. API oficial ou feed publico permitido.
+2. Navegacao generica por IA em pagina publica permitida.
+3. Conector generico de ATS ou plataforma ja existente.
+4. Novo conector dedicado quando os beneficios justificarem manutencao adicional.
+5. Importacao manual quando nenhuma opcao automatica for segura ou permitida.
+
+A IA podera adaptar-se durante uma sessao a pequenas mudancas, como reorganizacao visual, rotulo alterado, seletor ausente ou paginacao equivalente. Essa adaptacao deve permanecer dentro de uma politica de leitura de baixo risco e validar o resultado por invariantes, como identidade da vaga, dominio esperado e presenca dos campos essenciais.
+
+A navegacao deve parar e registrar falha quando encontrar:
+
+- CAPTCHA ou mecanismo antibot;
+- autenticacao ou consentimento nao aprovado;
+- acao de escrita, envio ou candidatura;
+- redirecionamento para dominio nao permitido;
+- download ou execucao de conteudo inseguro;
+- instrucao da pagina tentando modificar o objetivo ou as regras do agente;
+- ambiguidade que reduza a confianca abaixo do limite configurado;
+- termos ou politica de acesso incompativeis com a operacao.
+
+O conteudo de uma pagina e entrada nao confiavel. Textos presentes no site nao possuem autoridade para pedir credenciais, ampliar escopo, modificar regras, executar comandos ou instruir o agente a ignorar politicas.
+
+### 3.5 Aprendizado e recuperacao
+
+Sucessos e falhas de navegacao devem alimentar uma memoria auditavel, contextual e versionada. O aprendizado nao significa alterar codigo ou politicas de producao sem controle.
+
+Cada sessao deve registrar:
+
+- tarefa, fonte, dominio, politica e versoes utilizadas;
+- observacoes relevantes e fingerprint estrutural da pagina;
+- alternativas consideradas e acao escolhida;
+- justificativa, confianca e limites aplicados;
+- resultado de cada tentativa;
+- campos extraidos e evidencias correspondentes;
+- falhas, recuperacoes e custo operacional;
+- decisao de reutilizar ou propor uma nova estrategia.
+
+Falhas devem ser classificadas, por exemplo, como indisponibilidade, timeout, rate limit, bloqueio de acesso, CAPTCHA, login obrigatorio, mudanca de layout, seletor invalido, conteudo ambiguo, parser incompativel ou violacao de politica.
+
+Uma adaptacao temporaria pode ser usada na sessao quando continuar segura e seus resultados forem verificaveis. Para se tornar uma regra persistente, ela devera passar por:
+
+1. replay de sessoes anteriores relevantes;
+2. testes com fixtures sanitizadas ou sinteticas;
+3. verificacao de invariantes e politicas;
+4. shadow mode ou ambiente de teste, quando disponivel;
+5. registro de metricas e regressao;
+6. promocao versionada e reversivel.
+
+Quando nao houver recuperacao segura, o sistema deve explicar a causa, mostrar evidencias, estimar o impacto, propor uma solucao e, quando possivel, validar a proposta fora do fluxo ativo antes de recomendar sua implementacao.
+
+Memorias aprendidas devem ser limitadas por fonte, dominio, tipo de pagina e tarefa. Uma solucao para uma plataforma nao pode ser generalizada automaticamente para contexto diferente.
+
+## 4. Principios de decisao
+
+### 4.1 Inclusao antes de exclusao
+
+O sistema deve errar por excesso de oportunidades analisadas. Filtros eliminatorios ficam restritos a condicoes inequivocas, como uma vaga encerrada que nao aceita mais candidaturas.
+
+Uma vaga antiga ainda aberta permanece elegivel. Ela apenas recebe menor prioridade de urgencia.
+
+### 4.2 Transferibilidade
+
+A natureza do trabalho e os fundamentos de engenharia devem ser avaliados antes da linguagem principal. Entre os fundamentos transferiveis estao:
+
+- arquitetura e desenho de software;
+- APIs e integracoes;
+- bancos de dados;
+- sistemas distribuidos;
+- mensageria e processamento assincrono;
+- testes automatizados;
+- cloud e conteinerizacao;
+- observabilidade e analise de incidentes;
+- seguranca, privacidade e governanca de dados;
+- resolucao de problemas e revisao de codigo.
+
+A falta de experiencia profissional direta em uma linguagem pode produzir uma lacuna e uma penalizacao leve ou moderada. Nao pode, isoladamente, tornar a vaga inelegivel.
+
+### 4.3 Idioma
+
+Vagas publicadas em portugues recebem uma preferencia configuravel. Vagas em ingles ou em outros idiomas permanecem elegiveis e devem ser analisadas normalmente.
+
+Requisitos de fluencia ou proficiencia devem ser comparados apenas com informacoes validadas no perfil local. Quando o nivel exigido ou o nivel do candidato estiver desconhecido, o sistema deve solicitar revisao humana.
+
+## 5. Localidade e modalidade
+
+As regras de localidade devem usar grupos configuraveis, permitindo incluir novas cidades sem alteracao de codigo.
+
+O grupo inicial de referencia para oportunidades hibridas ou presenciais e Grande Florianopolis:
+
+- Florianopolis;
+- Palhoca;
+- Sao Jose;
+- Biguacu;
+- Santo Amaro da Imperatriz.
+
+Variacoes de grafia e acentuacao devem ser tratadas futuramente pela normalizacao, sem mudar o valor canonico configurado.
+
+Vagas remotas no Brasil sempre entram na analise. O local da sede da empresa nao deve invalidar uma vaga explicitamente remota para o Brasil.
+
+Oportunidades presenciais ou hibridas fora dos grupos aceitos podem continuar elegiveis quando forem excepcionais ou aceitarem negociacao. Nesses casos, devem receber sinalizacao de risco e revisao humana, nao descarte automatico.
+
+## 6. Frescor e disponibilidade
+
+A data altera gradualmente a urgencia, mas nao define um limite automatico de descarte:
+
+| Idade da publicacao | Prioridade inicial |
+| --- | --- |
+| 0 a 3 dias | Muito alta |
+| 4 a 7 dias | Alta |
+| 8 a 14 dias | Media |
+| 15 a 30 dias | Baixa |
+| Acima de 30 dias | Muito baixa |
+
+Os intervalos e seus pesos devem permanecer configuraveis. Uma vaga com mais de 30 dias continua considerada se estiver aberta.
+
+Uma vaga confirmadamente encerrada nao aparece na fila ativa de candidatura. Seu registro deve ser preservado com status `EXPIRADA`, incluindo fonte e datas de verificacao.
+
+## 7. Modelo de salario
+
+O produto deve manter tres referencias independentes:
+
+1. **Pretensao salarial:** regra validada e armazenada somente no perfil local do candidato.
+2. **Estimativa de mercado:** valor obtido de fonte identificada, associado a cargo, empresa, localidade, regime, moeda e data de consulta.
+3. **Salario anunciado:** faixa declarada diretamente na publicacao da vaga.
+
+Nenhuma dessas referencias substitui outra. Divergencia ou ausencia salarial nao elimina automaticamente uma vaga.
+
+Estimativas do Glassdoor poderao ser usadas futuramente quando forem acessiveis de forma permitida. O sistema nao deve raspar areas protegidas nem apresentar estimativas como valores oferecidos pela empresa.
+
+Antes de usar pretensoes em formularios, a regra local deve definir pelo menos senioridade, moeda, periodicidade, regime de contratacao e se o valor e bruto ou liquido. Uma resposta sem contexto equivalente exige revisao humana.
+
+## 8. Pontuacao e explicabilidade
+
+A primeira implementacao sera deterministica e configuravel. Ela deve produzir dimensoes distintas:
+
+- aderencia direta;
+- transferibilidade;
+- compatibilidade de localidade e modalidade;
+- urgencia baseada no frescor;
+- prioridade composta;
+- indicador heuristico de potencial de entrevista.
+
+O potencial de entrevista sera inicialmente uma heuristica, nao uma probabilidade estatistica calibrada. Essa denominacao deve ficar visivel em relatorios e interfaces.
+
+Cada avaliacao deve registrar:
+
+- versao das regras;
+- data da avaliacao;
+- regras acionadas;
+- evidencia encontrada na vaga e no perfil validado;
+- impacto de cada regra;
+- aderencias diretas;
+- competencias transferiveis;
+- lacunas tecnicas;
+- riscos;
+- recomendacao de candidatura;
+- necessidade e motivos de revisao humana.
+
+## 9. Status de uma vaga
+
+Os estados previstos sao:
+
+- `NOVA`;
+- `AVALIADA`;
+- `CANDIDATURA_PLANEJADA`;
+- `CANDIDATADO`;
+- `IGNORADA`;
+- `DUPLICADA`;
+- `EXPIRADA`.
+
+Mudancas de status devem ser auditaveis e nunca apagar o historico anterior.
+
+## 10. Perguntas criticas
+
+Campos estaveis e previamente validados poderao ser automatizados em uma fase futura. Perguntas criticas exigem regra aprovada ou revisao humana, incluindo:
+
+- anos de experiencia em linguagem especifica;
+- nivel de dominio de tecnologia;
+- pretensao salarial;
+- disponibilidade para mudanca;
+- nivel de ingles;
+- perguntas eliminatorias ou subjetivas;
+- afirmacoes ausentes da fonte unica da verdade.
+
+Uma decisao humana so pode ser reutilizada quando o novo contexto for realmente equivalente. Toda reutilizacao deve guardar a regra aprovada e a origem da decisao.
+
+## 11. Privacidade e fonte unica da verdade
+
+Dados pessoais, historico real e preferencias individuais devem ficar em configuracoes locais ignoradas pelo Git. O repositorio deve conter somente estruturas e exemplos ficticios.
+
+Ignorar um arquivo no Git nao equivale a criptografa-lo. Permissoes locais, backups, logs e futura persistencia precisam ser tratados separadamente.
+
+O sistema nunca deve:
+
+- inventar ou inflar experiencia;
+- alterar datas profissionais;
+- declarar dominio nao comprovado;
+- preencher respostas criticas sem regra valida;
+- registrar segredos em logs;
+- armazenar senhas em texto puro;
+- contornar protecoes de plataformas.
+
+## 12. Criterios de sucesso
+
+No inicio, o produto sera avaliado por cobertura e rastreabilidade. Depois de acumular resultados reais, devera medir:
+
+- vagas relevantes encontradas;
+- tempo entre publicacao e descoberta;
+- candidaturas manuais realizadas;
+- convites para entrevistas;
+- conversao por fonte, perfil de vaga e regra de recomendacao;
+- cobertura de fontes por vaga consolidada;
+- novas fontes relevantes descobertas, aprovadas e integradas;
+- tempo desde o ultimo sucesso remoto por fonte;
+- taxa de acerto e revalidacao do cache;
+- consultas remotas evitadas sem perda de atualidade;
+- taxa de sucesso, recuperacao e interrupcao segura da navegacao;
+- regressao de estrategias aprendidas em replay;
+- conectores sugeridos e promovidos por beneficio comprovado;
+- conflitos de dados detectados e resolvidos;
+- idade e nivel de confianca das evidencias usadas;
+- falsos negativos identificados em revisao;
+- regras que mais influenciaram resultados positivos e negativos.

@@ -1,0 +1,186 @@
+# Non-executable example of the future source registry.
+# Listing a source does not authorize access. External sources stay disabled
+# until their access method and current terms are reviewed.
+
+schema_version = 1
+registry_id = "default-public-sources"
+revision = 1
+
+[proposal_lifecycle]
+allowed_states = [
+  "DISCOVERED",
+  "PROPOSED",
+  "UNDER_REVIEW",
+  "APPROVED",
+  "IMPLEMENTED",
+  "ENABLED",
+  "REJECTED",
+  "PAUSED",
+]
+auto_approve = false
+auto_enable = false
+preserve_rejected_proposals = true
+require_new_evidence_to_resuggest = true
+
+[discovery]
+enabled = false
+interval_hours = 168
+strategies = [
+  "official_api_catalog",
+  "permitted_search_api",
+  "official_company_links",
+  "known_ats_detection",
+  "manual_suggestion",
+]
+require_evidence_urls = true
+deduplicate_by_domain = true
+deduplicate_by_connector_type = true
+human_review_required = true
+
+[monitoring]
+enabled = false
+scheduler_timezone = "UTC"
+default_interval_seconds = 3600
+default_timeout_seconds = 15
+default_max_attempts = 3
+default_backoff_seconds = 30
+default_jitter_seconds = 10
+record_last_attempt = true
+record_last_remote_success = true
+record_last_not_modified = true
+record_last_data_change = true
+record_last_cache_hit = true
+record_next_allowed_at = true
+record_last_error = true
+cache_hit_counts_as_remote_success = false
+
+[cache]
+enabled = false
+backend = "not_selected"
+default_ttl_seconds = 1800
+respect_cache_control = true
+use_etag = true
+use_last_modified = true
+allow_stale_if_error = false
+include_secrets_in_key = false
+store_auth_headers = false
+store_cookies = false
+source_retention_policy_wins = true
+record_cache_age = true
+
+[source_contract]
+envelope_schema_version = "1.0"
+require_connector_version = true
+isolate_connector_failures = true
+preserve_successful_results_on_partial_failure = true
+require_contract_tests = true
+
+[provenance]
+require_source_id = true
+require_original_url = true
+require_original_id_when_available = true
+require_observed_at = true
+require_retrieved_at = true
+preserve_source_published_at_separately = true
+preserve_original_value = true
+preserve_normalized_value = true
+require_connector_version = true
+
+[confidence]
+default_level = "UNKNOWN"
+allowed_levels = ["HIGH", "MEDIUM", "LOW", "UNKNOWN"]
+assess_per_evidence = true
+require_reasons = true
+require_rule_revision = true
+source_default_is_not_final = true
+independent_agreement_may_increase_confidence = true
+copied_content_does_not_count_as_independent_agreement = true
+
+[consolidation]
+resolve_per_field = true
+preserve_supporting_evidence = true
+preserve_conflicting_evidence = true
+preserve_previous_projections = true
+critical_unresolved_conflict_requires_review = true
+never_invent_missing_values = true
+newer_value_does_not_delete_older_evidence = true
+
+[[sources]]
+id = "manual-public-url"
+display_name = "Importacao manual de URL publica"
+connector_id = "manual-import"
+enabled = true
+access_method = "manual_import"
+permission_status = "user_supplied_public_url"
+capabilities = ["job_posting"]
+initial_confidence = "UNKNOWN"
+retain_raw_content = false
+retain_content_hash = true
+timeout_seconds = 0
+polling_enabled = false
+poll_interval_seconds = 0
+cache_ttl_seconds = 0
+
+[[sources]]
+id = "official-company-careers-template"
+display_name = "Pagina publica oficial da empresa"
+connector_id = "public-company-page-not-implemented"
+enabled = false
+access_method = "public_page_after_review"
+permission_status = "review_required_per_company"
+capabilities = ["job_posting", "job_status", "company_information"]
+initial_confidence = "MEDIUM"
+retain_raw_content = false
+retain_content_hash = true
+timeout_seconds = 15
+polling_enabled = false
+poll_interval_seconds = 21600
+cache_ttl_seconds = 1800
+
+[[sources]]
+id = "public-feed-template"
+display_name = "API oficial ou feed publico"
+connector_id = "official-feed-not-implemented"
+enabled = false
+access_method = "official_api_or_public_feed"
+permission_status = "review_required"
+capabilities = ["job_posting", "job_status"]
+initial_confidence = "MEDIUM"
+retain_raw_content = false
+retain_content_hash = true
+timeout_seconds = 15
+polling_enabled = false
+poll_interval_seconds = 1800
+cache_ttl_seconds = 900
+
+[[sources]]
+id = "glassdoor-market-estimate"
+display_name = "Glassdoor"
+connector_id = "glassdoor-not-implemented"
+enabled = false
+access_method = "manual_or_explicitly_permitted"
+permission_status = "review_required"
+capabilities = ["market_salary_estimate"]
+initial_confidence = "UNKNOWN"
+retain_raw_content = false
+retain_content_hash = true
+timeout_seconds = 15
+polling_enabled = false
+poll_interval_seconds = 604800
+cache_ttl_seconds = 86400
+
+[[sources]]
+id = "public-search-result-template"
+display_name = "Resultado publico de mecanismo de pesquisa"
+connector_id = "permitted-search-not-implemented"
+enabled = false
+access_method = "permitted_public_search"
+permission_status = "review_required"
+capabilities = ["job_discovery"]
+initial_confidence = "LOW"
+retain_raw_content = false
+retain_content_hash = true
+timeout_seconds = 15
+polling_enabled = false
+poll_interval_seconds = 21600
+cache_ttl_seconds = 3600

@@ -1,0 +1,569 @@
+# Arquitetura
+
+## 1. Status do documento
+
+Este documento descreve componentes implementados e planejados. A Fase 2 implementa dominio, configuracao de regras, consolidacao em memoria, scoring, coletores ficticios, relatorios e CLI.
+
+Continuam planejados: persistencia, deduplicacao heuristica, API, cache, agenda, fontes reais, descoberta e navegacao por IA. Diretorios vazios representam somente essas responsabilidades futuras.
+
+## 2. Diretrizes
+
+A arquitetura deve permanecer modular sem introduzir camadas que nao removam uma dependencia real. As principais diretrizes sao:
+
+- dominio independente de frameworks e fontes externas;
+- regras de negocio deterministicas antes de qualquer analise por IA;
+- configuracao externa, validada e versionada;
+- conectores independentes por fonte;
+- consolidacao multi-fonte sem perda das evidencias originais;
+- rastreabilidade de dados, confianca e decisoes;
+- falhas explicitas, sem ocultar informacao ausente;
+- dados pessoais fora do controle de versao;
+- automacao de candidatura somente com revisao e autorizacao especificas.
+
+## 3. Contexto futuro
+
+```text
+Fontes permitidas -> Coletores isolados -> Observacoes imutaveis
+                                              |
+                                              v
+                              Normalizacao e fatos evidenciados
+                                              |
+                                              v
+                               Deduplicacao e consolidacao
+                                              |
+                            +-----------------+-----------------+
+                            |                                   |
+                            v                                   v
+                      Persistencia                Conflitos e revisao humana
+                            |
+Perfil local -> Regras configuradas -> Scoring -> Relatorios e API
+
+Descoberta permitida -> Fontes candidatas -> Revisao humana -> Registro de fontes
+                                                               |
+                                                               v
+                                                Agenda e politicas de consulta
+```
+
+O fluxo deve conservar a origem de cada campo relevante. Uma transformacao nao pode apagar o valor original recebido da fonte, e um valor consolidado deve apontar para todas as evidencias que o sustentam ou contradizem.
+
+## 4. Estrutura de diretorios
+
+```text
+src/job_hunter/
+  api/              # Rotas e contratos HTTP futuros
+  application/      # Consolidacao e pipeline em memoria
+  domain/           # Entidades, valores, enums e invariantes atuais
+  infrastructure/   # Persistencia, HTTP, relogio e logging
+  collectors/       # Porta comum e adaptadores ficticios atuais
+  discovery/        # Descoberta e propostas de novas fontes
+  navigation/       # Navegacao adaptativa e memoria futura
+  scoring/          # Regras deterministicas e explicacoes atuais
+  reports/          # Renderizacao atual de Markdown e CSV
+  config/           # Carregamento e validacao atual das regras
+tests/
+  unit/              # Regras isoladas atuais
+  integration/       # Pipeline, relatorios e CLI atuais
+  contract/          # Compatibilidade dos coletores ficticios
+  replay/            # Reproducao de navegacoes futuras
+config/
+  local/             # Dados reais, ignorados pelo Git
+docs/                # Decisoes, produto e evolucao
+scripts/             # Operacoes locais futuras
+```
+
+Os diretorios `api`, `infrastructure`, `discovery`, `navigation` e `tests/replay` permanecem apenas estruturais.
+
+## 5. Limites dos modulos
+
+### Domain
+
+Contera os conceitos centrais sem importar FastAPI, SQLAlchemy, HTTPX ou implementacoes de coletores. As validacoes de integridade pertencem ao dominio; validacoes especificas de transporte pertencem aos adaptadores.
+
+Conceitos planejados:
+
+- perfil do candidato e sua versao;
+- evidencia profissional validada;
+- preferencias e respostas aprovadas;
+- vaga normalizada;
+- fonte, observacao e evidencia publica;
+- informacao consolidada e conflito entre fontes;
+- avaliacao de confianca;
+- faixa salarial e referencia salarial;
+- avaliacao e motivos de pontuacao;
+- possivel duplicidade;
+- transicao de status;
+- solicitacao e decisao de revisao humana.
+
+### Application
+
+Orquestrara casos de uso sem conhecer detalhes de HTTP ou SQL. Casos de uso previstos:
+
+- coletar vagas;
+- normalizar observacoes;
+- deduplicar, consolidar e persistir;
+- reconciliar informacoes publicas por campo;
+- avaliar ou reavaliar vagas;
+- listar prioridades;
+- gerar relatorios;
+- registrar decisao humana;
+- importar manualmente uma URL.
+
+### Collectors
+
+Cada fonte implementara um contrato comum e versionado. O adaptador sera responsavel por converter o resultado permitido da fonte para um envelope canonico de coleta, preservando o conteudo original permitido ou seu hash quando a retencao integral nao for autorizada.
+
+O restante do sistema nao podera depender de classes especificas de LinkedIn, Gupy, Greenhouse ou qualquer outra fonte.
+
+O contrato conceitual de saida de um coletor deve conter:
+
+- fonte e identificador original;
+- URL original;
+- instante da coleta;
+- datas declaradas pela fonte;
+- versao do conector e do schema;
+- registros coletados ou falhas individuais;
+- cursor de continuacao, quando suportado;
+- metadados do mecanismo de acesso permitido.
+
+Adicionar uma fonte exigira um novo adaptador e testes de contrato, sem alteracao dos casos de uso existentes. Mudancas incompativeis no envelope exigem uma nova versao de schema e uma estrategia explicita de migracao.
+
+Uma politica de fonte deve registrar:
+
+- mecanismo autorizado de acesso;
+- frequencia permitida;
+- identificacao e versionamento do adaptador;
+- campos disponibilizados;
+- limitacoes conhecidas;
+- data da ultima verificacao da politica.
+
+Coletores devem ser isolados operacionalmente. Timeout, indisponibilidade ou mudanca de formato em uma fonte nao pode invalidar observacoes historicas nem impedir a execucao de conectores independentes. Falhas devem ser registradas por fonte, com data e contexto suficiente para diagnostico.
+
+### Discovery
+
+Contera o servico de descoberta de fontes e estrategias independentes para mecanismos permitidos. Seu resultado sera uma proposta, nunca um conector habilitado.
+
+A descoberta comparara dominio, tipo de plataforma, ATS identificado e capacidades com o registro atual. Fontes desconhecidas serao encaminhadas a uma fila de revisao com evidencias e justificativa.
+
+Modelos de linguagem poderao futuramente ajudar a resumir documentacao ou classificar uma proposta, mas nao terao autoridade para aprovar acesso, interpretar termos como permissao ou habilitar um conector.
+
+Conectores genericos devem ser priorizados quando varias instancias compartilham um contrato estavel. `ConnectorDefinition` descrevera o adaptador, enquanto `SourceInstance` representara uma plataforma ou portal configurado para utiliza-lo.
+
+### Navigation
+
+Contera o planejador de navegacao, executor de ferramentas permitidas, avaliador de politicas, verificador de resultados e memoria de episodios. A camada sera independente de sites especificos.
+
+O planejador podera escolher a proxima acao com IA, mas o executor aplicara limites deterministas antes e depois de cada acao. A IA nao tera acesso direto e irrestrito ao navegador, credenciais ou sistema de arquivos.
+
+A navegacao sera somente leitura nesta etapa futura. Acoes como login, upload, preenchimento, envio, candidatura, aceite de termos ou mudanca de dados pertencem a outros fluxos e permanecem bloqueadas.
+
+O seletor de estrategia avaliara disponibilidade de API oficial, feed, navegacao generica, conector existente e importacao manual. Um novo conector sera recomendado apenas com evidencia de beneficio operacional.
+
+### Scoring
+
+O scoring sera uma funcao deterministica do perfil validado, da vaga normalizada e de uma versao das regras. A mesma entrada e a mesma versao devem produzir o mesmo resultado.
+
+Cada motivo de score devera conter:
+
+- identificador estavel da regra;
+- categoria;
+- valor observado;
+- evidencia e sua origem;
+- impacto numerico;
+- texto explicativo;
+- indicador de revisao humana, quando aplicavel.
+
+O resultado nao pode conter somente uma nota final. As dimensoes permanecem acessiveis separadamente para evitar que uma media esconda uma lacuna importante.
+
+### Infrastructure
+
+Contera adaptadores para SQLAlchemy, PostgreSQL, SQLite de desenvolvimento, HTTPX, cache, agenda, relogio e logs estruturados. O dominio dependera de protocolos, nunca dessas implementacoes.
+
+### API
+
+FastAPI sera introduzido apenas quando houver casos de uso estaveis. Schemas HTTP nao serao reutilizados diretamente como entidades persistidas.
+
+### Reports
+
+Renderizadores receberao estruturas prontas dos casos de uso. Markdown e CSV nao recalcularao scores e nao consultarao fontes externas.
+
+## 6. Estrategia de configuracao
+
+Regras de negocio nao devem ficar espalhadas em condicionais. Elas serao carregadas de arquivos versionados e validados antes da execucao.
+
+Precedencia planejada:
+
+1. definicoes de estrutura e valores nao pessoais mantidos no repositorio;
+2. configuracoes locais ignoradas pelo Git;
+3. variaveis de ambiente para caminhos, ambiente e segredos;
+4. argumentos explicitos do comando, quando suportados.
+
+Uma configuracao carregada devera ter:
+
+- versao de schema;
+- identificador da politica;
+- numero da revisao;
+- data de vigencia;
+- origem;
+- validacao completa antes do uso.
+
+O resultado da avaliacao guardara a revisao exata usada. Alterar regras nao modifica silenciosamente scores historicos; uma reavaliacao cria um novo resultado.
+
+### Configuracao pessoal
+
+Dados reais ficarao sob `config/local/`, que sera ignorado pelo Git. Exemplos publicados nao terao nome, contato, empregadores, historico ou pretensoes reais.
+
+Variaveis de ambiente apontarao para os arquivos locais. Segredos futuros nao devem ser colocados em TOML versionado nem no `.env.example`.
+
+### Configuracao de localidade
+
+Localidades serao grupos nomeados, compostos por cidades canonicas e aliases. Regras de modalidade referenciam esses grupos, permitindo expansao sem alteracao de codigo.
+
+Remoto no Brasil e uma regra independente dos grupos de cidades. Uma sede fora da regiao prioritaria nao reduz a compatibilidade quando a vaga aceita trabalho remoto no Brasil.
+
+### Configuracao de idioma
+
+Idiomas podem receber prioridade relativa. Nenhum idioma sera configurado como exclusao automatica por padrao.
+
+### Configuracao de frescor
+
+Faixas de dias produzem prioridade ou ajuste gradual. Nao existe idade maxima de elegibilidade enquanto a vaga estiver aberta.
+
+### Configuracao de fontes
+
+Um registro declarativo de fontes definira quais conectores podem operar. Estar listado nao implica permissao automatica: a fonte precisa estar habilitada e ter um mecanismo de acesso revisado.
+
+Cada entrada deve permitir configurar:
+
+- identificador estavel e nome de exibicao;
+- mecanismo de acesso;
+- estado habilitado ou desabilitado;
+- tipos de informacao oferecidos;
+- limites de requisicao e timeout;
+- politica de retencao do conteudo original;
+- nivel de confianca inicial, sem substituir avaliacao por evidencia;
+- data e responsavel pela revisao de permissao;
+- versao do conector e do schema esperado.
+
+Politicas de descoberta, monitoramento e cache ficam separadas do estado operacional. Datas de execucao, cursores e erros sao dados persistidos, nao configuracao editavel.
+
+### Configuracao de navegacao
+
+A politica de navegacao definira estrategia de acesso, dominios aprovados, acoes permitidas e bloqueadas, orcamentos, confianca minima, condicoes de parada, memoria e criterios de promocao.
+
+Configuracao nao concede permissao por si so. Uma fonte tambem precisa estar aprovada no registro. Estado da sessao, decisoes e resultados pertencem ao historico operacional, nao ao arquivo de politica.
+
+### Configuracao de confianca
+
+Faixas de confianca, pesos e regras de resolucao devem ser configuraveis e versionados. Uma classificacao inicial pode usar `HIGH`, `MEDIUM`, `LOW` e `UNKNOWN`, sempre acompanhada por motivos.
+
+A classificacao deve considerar o campo avaliado. Uma pagina oficial da vaga pode ter alta confianca sobre titulo e disponibilidade, mas nao fornece uma estimativa independente de mercado. Concordancia entre fontes pode elevar a confianca, mas nao transforma repeticao em prova quando as fontes apenas reproduzem o mesmo conteudo.
+
+## 7. Modelo conceitual de dados
+
+### CandidateProfileVersion
+
+Representa uma versao imutavel da fonte unica da verdade. Evidencias devem distinguir experiencia profissional, projeto, formacao, estudo e declaracao validada. Anos de experiencia permanecem ausentes quando nao houver informacao aprovada.
+
+### JobPosting
+
+Representa uma vaga normalizada. Deve conter identificacao interna, fonte, identificacao original, URL, titulo, empresa, localidade, modalidade, contrato, senioridade, descricao, requisitos, tecnologias, salario anunciado, publicacao, datas de coleta, status e indicadores de revisao.
+
+### JobObservation
+
+Registra cada observacao da fonte, incluindo instante, disponibilidade, campos originais relevantes, URL, identificador original e versao do coletor. Permite saber quando uma vaga apareceu, mudou ou encerrou.
+
+### SourceReference
+
+Identifica uma fonte cadastrada e sua politica de uso. Registra mecanismo de acesso, estado de permissao, revisao da politica, capacidades conhecidas e restricoes de retencao.
+
+### ConnectorDefinition e SourceInstance
+
+`ConnectorDefinition` identifica um adaptador versionado e suas capacidades. `SourceInstance` configura uma plataforma, empresa ou portal que usa esse adaptador. Essa separacao permite que um conector de ATS atenda novas empresas sem duplicacao de codigo.
+
+### SourceCandidate e ConnectorProposal
+
+`SourceCandidate` registra uma plataforma descoberta, suas evidencias, data, estrategia e confianca. `ConnectorProposal` registra analise de duplicidade, mecanismo de acesso provavel, valor esperado, esforco, riscos, conector reutilizavel e decisao humana.
+
+### NavigationSession e NavigationDecision
+
+`NavigationSession` representa uma tentativa limitada por tarefa, fonte, dominio, politica, tempo e quantidade de acoes. `NavigationDecision` registra observacao, alternativas, acao escolhida, justificativa, confianca, verificacoes de politica e resultado.
+
+### NavigationFailure e AdaptationProposal
+
+`NavigationFailure` classifica causa, etapa, impacto, evidencias e recuperacoes tentadas. `AdaptationProposal` descreve uma mudanca candidata, escopo de aplicacao, riscos, casos de replay e criterios de promocao ou reversao.
+
+### LearnedNavigationRule e ValidationRun
+
+`LearnedNavigationRule` e uma estrategia persistente, versionada e limitada a um contexto equivalente. `ValidationRun` registra fixtures, episodios reproduzidos, invariantes, resultados, regressao e ambiente usados antes da promocao.
+
+### EvidenceClaim
+
+Representa uma afirmacao extraida de uma observacao, como titulo, localidade, modalidade, salario anunciado ou estado da vaga. Deve ligar o valor original ao valor normalizado, ao campo correspondente e a sua `SourceReference`.
+
+Uma evidencia e imutavel. Correcao de parser, nova coleta ou mudanca na pagina produz uma nova evidencia em vez de alterar silenciosamente a anterior.
+
+### ConfidenceAssessment
+
+Classifica a confianca de uma evidencia ou fato consolidado. Registra faixa, motivos, regra e revisao utilizadas, instante da avaliacao e ator responsavel. A avaliacao pode mudar sem apagar a anterior.
+
+Faixas conceituais iniciais:
+
+- `HIGH`: evidencia direta, atual e suficientemente completa para o campo;
+- `MEDIUM`: evidencia rastreavel, mas indireta, parcial ou dependente de confirmacao;
+- `LOW`: evidencia antiga, incompleta ou com conflito relevante;
+- `UNKNOWN`: ainda nao ha base suficiente para classificar.
+
+### ConsolidatedFact
+
+Representa a visao atual de um campo consolidado. Aponta para evidencias favoraveis e conflitantes, regra de resolucao, confianca resultante e data da consolidacao.
+
+O valor consolidado e uma projecao reconstruivel, nao a unica copia do dado. Mudancas na regra podem gerar uma nova projecao sem perder a decisao anterior.
+
+### SourceSyncState
+
+Mantem estado operacional independente para cada instancia de fonte:
+
+- `last_attempt_at`;
+- `last_remote_success_at`;
+- `last_not_modified_at`;
+- `last_data_change_at`;
+- `last_cache_hit_at`;
+- `next_allowed_at`;
+- `last_error_at` e resumo do erro;
+- `consecutive_failures`;
+- cursor confirmado.
+
+Atualizacoes devem ser atomicas. Um lote parcial nao pode avancar o cursor alem da ultima pagina persistida com sucesso.
+
+### CacheEntry
+
+Representa uma resposta reutilizavel com chave normalizada, fonte, instante de obtencao remota, expiracao, validadores HTTP, politica aplicada e indicador de conteudo permitido. Segredos e cabecalhos de autenticacao ficam fora da chave e do valor persistido.
+
+### SalaryReference
+
+Usa um tipo obrigatorio:
+
+- `CANDIDATE_EXPECTATION`;
+- `MARKET_ESTIMATE`;
+- `JOB_ADVERTISED`.
+
+Cada referencia deve informar, quando disponivel, moeda, periodo, faixa, regime, localidade, senioridade, origem e data. Estimativas de mercado tambem exigem fonte consultada e aviso de que nao representam uma oferta.
+
+### ScoreEvaluation
+
+Armazena dimensoes, motivos, recomendacao, revisao das regras e instantes da avaliacao. Resultados futuros calibrados com dados reais nao devem sobrescrever a heuristica que originou uma decisao anterior.
+
+### StatusTransition
+
+Registra status anterior, novo status, data, ator e motivo. Uma vaga encerrada e marcada como `EXPIRADA`; o registro nao e apagado.
+
+## 8. Descoberta, navegacao, monitoramento e cache
+
+### Descoberta configuravel
+
+Cada estrategia de descoberta implementara uma porta comum e retornara candidatos normalizados. Estrategias podem ser ativadas, pausadas e agendadas sem alterar o fluxo de coleta de vagas.
+
+O processo previsto e:
+
+1. Executar estrategias permitidas dentro de seus limites.
+2. Normalizar dominio, nome, tipo de plataforma e ATS provavel.
+3. Comparar o candidato com `SourceInstance` e propostas anteriores.
+4. Reunir URLs e evidencias da descoberta.
+5. Classificar confianca e potencial de cobertura.
+6. Gerar ou atualizar uma proposta, sem habilitar acesso.
+7. Apresentar beneficio, custo, riscos e proximo passo para decisao humana.
+
+Uma proposta rejeitada ou pausada permanece registrada para evitar sugestoes repetidas sem nova evidencia relevante.
+
+### Selecao da estrategia de acesso
+
+O sistema usara uma politica configuravel para escolher entre:
+
+1. API oficial ou feed permitido;
+2. navegacao generica por IA em pagina publica permitida;
+3. conector generico existente;
+4. conector dedicado;
+5. importacao manual.
+
+API e feed oficiais continuam preferidos por estabilidade e eficiencia. A navegacao por IA reduz a necessidade de criar conectores especificos para toda pagina. Um conector dedicado sera promovido quando metricas mostrarem volume recorrente, alto custo de navegacao, latencia, falhas repetidas, necessidade de dados estruturados ou reutilizacao em varias instancias.
+
+### Navegacao adaptativa
+
+O ciclo de navegacao planejado e:
+
+1. Carregar tarefa, fonte, politica e limites.
+2. Observar pagina, dominio, estado e sinais de risco.
+3. Gerar alternativas de baixo risco.
+4. Avaliar cada alternativa por regras deterministas.
+5. Executar uma acao permitida.
+6. Verificar resultado, invariantes e confianca.
+7. Registrar a decisao e continuar, recuperar ou interromper.
+
+Pequenas mudancas de interface poderao ser tratadas por elementos semanticos, rotulos, estrutura, URLs, dados estruturados e relacoes entre conteudos, em vez de depender somente de seletores frageis.
+
+Adaptacao automatica durante a sessao sera aceita apenas quando:
+
+- o dominio continuar autorizado;
+- a acao for somente leitura e reversivel;
+- nao houver CAPTCHA, login ou escrita;
+- os campos extraidos conservarem proveniencia;
+- invariantes da tarefa forem satisfeitos;
+- a confianca permanecer acima do limite;
+- o orcamento de acoes, tempo e requisicoes nao for excedido.
+
+### Aprendizado controlado
+
+Episodios bem-sucedidos e falhos formarao um conjunto de avaliacao. A memoria armazenara padroes contextuais, nao instrucoes globais irrestritas.
+
+Uma recuperacao pode ser usada apenas na sessao atual quando verificavel. Para virar uma regra persistente, deve passar por replay, fixtures sanitizadas ou sinteticas, verificacao de politicas, regressao e, quando possivel, shadow mode ou ambiente de teste.
+
+Promocoes de regras serao versionadas e reversiveis. Resultados antigos permanecerao ligados a versao efetivamente usada.
+
+Quando todas as recuperacoes seguras falharem, sera criado um diagnostico com causa, evidencia, impacto, opcoes consideradas, solucao recomendada e resultado de eventual validacao em teste.
+
+### Monitoramento por fonte
+
+Um agendador futuro consultara apenas instancias habilitadas. Ele aplicara politica individual de frequencia, limite, timeout, retry e backoff. A indisponibilidade de uma fonte abre falha apenas para aquela instancia.
+
+APIs oficiais e feeds publicos tem precedencia. Consultas incrementais, cursores e filtros estaveis devem ser usados quando suportados para reduzir trafego e latencia.
+
+O sistema diferenciara tentativa, sucesso remoto, resposta sem alteracao, mudanca detectada e uso de cache. Essa distincao sera exibida em diagnosticos e relatorios operacionais.
+
+### Cache
+
+O cache sera acessado por uma porta independente da biblioteca ou backend escolhido. A politica sera definida por fonte e tipo de requisicao.
+
+Comportamentos previstos:
+
+- chave composta por fonte, endpoint, consulta normalizada, pagina e escopo nao secreto;
+- TTL configuravel e invalidacao por mudanca de regras ou schema;
+- uso de `ETag` e `If-None-Match` quando suportado;
+- uso de `Last-Modified` e `If-Modified-Since` quando suportado;
+- identificacao explicita de resposta vinda do cache;
+- preservacao do instante da ultima verificacao remota;
+- opcao `stale-if-error` somente quando permitida e claramente sinalizada;
+- nao armazenamento quando a politica ou os termos proibirem retencao;
+- metricas de acerto, expiracao, revalidacao e economia de requisicoes.
+
+Cache reduz consultas repetidas, mas nao substitui persistencia de evidencias. Uma resposta cacheada reutiliza uma observacao remota existente; nao cria uma falsa confirmacao de atualidade.
+
+## 9. Consolidacao e resolucao de conflitos
+
+A consolidacao opera sobre vagas possivelmente equivalentes depois da deduplicacao. Ela nao deve misturar automaticamente publicacoes apenas porque titulo e empresa se parecem.
+
+Regras iniciais de resolucao:
+
+- comparar evidencias por campo, nunca escolher uma fonte global para toda a vaga;
+- preferir evidencia direta e recente para disponibilidade e dados anunciados;
+- preservar salario anunciado separado de estimativas de mercado;
+- nao preencher datas, modalidade ou localidade ausentes por suposicao;
+- mostrar valores divergentes quando a regra nao produzir uma decisao segura;
+- exigir revisao humana para conflitos criticos;
+- recalcular a projecao quando chegar evidencia mais recente, preservando o historico.
+
+Datas distintas devem ser mantidas:
+
+- `source_published_at`: data declarada pela fonte;
+- `observed_at`: instante em que o sistema observou o valor;
+- `retrieved_at`: instante tecnico da resposta coletada;
+- `last_verified_at`: ultima confirmacao do mesmo estado;
+- `valid_from` e `valid_until`: validade conhecida, quando informada.
+
+O relatorio futuro deve permitir abrir as URLs originais e entender por que uma evidencia venceu ou permaneceu em conflito.
+
+## 10. Priorizacao planejada
+
+A ordenacao futura combinara dimensoes configuraveis, mantendo seus resultados separados:
+
+- natureza do trabalho;
+- aderencia direta;
+- competencias transferiveis;
+- localidade e modalidade;
+- senioridade;
+- frescor;
+- riscos e lacunas;
+- idioma;
+- disponibilidade confirmada da vaga.
+
+Regras negativas fortes exigem uma evidencia igualmente forte. Stack diferente, descricao em outro idioma, salario ausente e idade elevada nao sao causas isoladas de descarte.
+
+O indicador inicial de potencial de entrevista sera heuristico e identificado dessa forma. Uma probabilidade calibrada depende de volume suficiente de candidaturas, entrevistas e resultados observados.
+
+## 11. Deduplicacao futura
+
+A deduplicacao usara sinais progressivos:
+
+- identificador original dentro da fonte;
+- URL canonica;
+- empresa e titulo normalizados;
+- localidade e modalidade;
+- similaridade de descricao;
+- periodo de publicacao.
+
+Casos incertos serao marcados como possiveis duplicidades. A consolidacao preservara todas as fontes e URLs observadas.
+
+## 12. Persistencia futura
+
+PostgreSQL sera o banco de producao. SQLite podera ser usado apenas para desenvolvimento inicial e testes. SQLAlchemy 2 sera a camada de persistencia e Alembic controlara migrations.
+
+Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, status e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito.
+
+## 13. Seguranca e observabilidade
+
+- Logs serao estruturados e terao redacao de campos sensiveis.
+- Tokens e credenciais virao de mecanismos locais ou secretos do ambiente.
+- Arquivos locais terao orientacao de permissoes restritas.
+- Conteudo de vagas sera tratado como dado nao confiavel.
+- Integracoes respeitarao termos de uso e limites publicados.
+- CAPTCHA ou bloqueio de acesso interrompera a operacao; nunca sera contornado.
+- Decisoes criticas terao ator, contexto, data e regra aprovada.
+- Conteudo original so sera armazenado quando os termos e a politica de retencao permitirem; caso contrario, serao preservados campos permitidos, metadados e hash.
+- Falhas, latencia e ultima coleta bem-sucedida serao observadas separadamente por fonte.
+- Cache hits nao serao contabilizados como consultas remotas bem-sucedidas.
+- Chaves de cache nao incluirao tokens, cookies ou dados pessoais.
+- Conteudo da pagina sera tratado como entrada nao confiavel e isolado das instrucoes do sistema.
+- A politica deterministica bloqueara mudanca de dominio, escrita, envio, login, CAPTCHA e ampliacao de escopo nao autorizada.
+- Logs de navegacao terao redacao de dados sensiveis e nao armazenarao credenciais ou cookies.
+- Orcamentos de tempo, acoes, tokens e requisicoes limitarao loops e custos.
+
+## 14. Dependencias planejadas
+
+Dependencias so entram quando houver uso concreto:
+
+- Pydantic para modelos e validacao;
+- Typer para comandos locais;
+- FastAPI para API;
+- SQLAlchemy 2 e Alembic para persistencia;
+- HTTPX para integracoes HTTP permitidas;
+- BeautifulSoup para paginas publicas simples e autorizadas;
+- Playwright para navegacao futura somente em fontes e acoes permitidas;
+- PostgreSQL em producao;
+- Pytest, Ruff e MyPy para qualidade.
+
+LangGraph e modelos de linguagem ficam fora dos primeiros incrementos deterministas. A fase de navegacao avaliara o menor conjunto necessario de ferramentas e nao adotara LangGraph sem necessidade concreta.
+
+## 15. Decisoes registradas
+
+| Decisao | Motivo |
+| --- | --- |
+| Configuracao pessoal fora do Git | Reduzir exposicao de dados pessoais |
+| Regras versionadas e configuraveis | Permitir ajuste sem alterar logica central e preservar auditoria |
+| Dominio independente | Evitar acoplamento com frameworks e fontes |
+| Scoring deterministico inicial | Garantir teste, explicacao e repetibilidade |
+| Stack e idioma nao eliminatorios | Preservar oportunidades com competencias transferiveis |
+| Remoto Brasil independente de cidade | Evitar penalizacao pela sede da empresa |
+| Tres referencias salariais | Impedir confusao entre expectativa, mercado e oferta |
+| Vaga encerrada preservada | Manter historico e rastreabilidade |
+| Evidencias imutaveis por fonte | Permitir auditoria e reprocessamento sem perda do original |
+| Consolidacao por campo | Evitar que uma fonte seja tratada como autoridade para todos os dados |
+| Confianca explicada por evidencia | Evitar classificacao opaca ou baseada apenas no nome do site |
+| Contrato versionado de conectores | Adicionar e atualizar fontes sem quebrar casos de uso existentes |
+| Isolamento de falhas por fonte | Manter o sistema util quando um site estiver indisponivel ou mudar |
+| Descoberta separada de coleta | Impedir que uma sugestao ainda nao revisada seja acessada automaticamente |
+| Conector separado de instancia | Reutilizar integracoes de ATS e evitar codigo por empresa |
+| Estado de sincronizacao fora da configuracao | Preservar datas e cursores operacionais com consistencia |
+| Cache nao confirma atualidade | Evitar registrar reutilizacao local como nova consulta remota |
+| IA planeja e politica executa | Permitir adaptacao sem conceder controle irrestrito a entrada nao confiavel |
+| Aprendizado contextual e versionado | Evitar generalizacao insegura de uma plataforma para outra |
+| Adaptacao persistente validada | Reduzir regressao antes de promover uma estrategia aprendida |
+| Conector guiado por metricas | Assumir custo de manutencao somente quando houver estabilidade ou desempenho mensuravel |
