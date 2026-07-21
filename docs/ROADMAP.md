@@ -126,6 +126,8 @@ A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execuc
 - introduzir SQLAlchemy 2 e Alembic;
 - usar SQLite apenas no desenvolvimento inicial e testes;
 - persistir fontes, propostas, vagas, observacoes, evidencias, decisoes, episodios operacionais, desempenho de estrategias e estado de sincronizacao;
+- implementar politica versionada de retencao, arquivamento e expurgo por classe de dado;
+- executar simulacao e expurgo idempotente com protecao de referencias e tombstones;
 - adicionar logs estruturados e redacao de dados sensiveis;
 - executar coleta permitida, normalizacao, scoring e relatorio com ao menos uma fonte real aprovada;
 - preservar os dados originais e a versao das regras usada em cada decisao.
@@ -138,6 +140,8 @@ Criterios de aceite da fase:
 - toda decisao automatica possui motivo, evidencias, regras, confianca e origem;
 - uma nova decisao referencia memorias equivalentes que influenciaram sua estrategia;
 - sucessos e falhas alteram escolhas futuras sem apagar episodios anteriores;
+- memoria expirada deixa de influenciar decisoes antes do expurgo fisico;
+- registros protegidos nao sao removidos e todo expurgo concluido gera tombstone sem payload;
 - conteudo de pagina nao consegue alterar politicas ou ampliar escopo;
 - CAPTCHA, login, escrita e dominio inesperado interrompem a sessao;
 - falha sem recuperacao gera causa, impacto, estrategia proposta e pedido humano apenas quando necessario;

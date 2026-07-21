@@ -211,7 +211,38 @@ Memorias aprendidas devem ser limitadas por fonte, dominio, tipo de pagina e tar
 
 Uma futura selecao estatistica ou por aprendizado de maquina podera complementar essa memoria quando houver dados suficientes. Sua recomendacao devera continuar explicavel, versionada e subordinada as mesmas politicas deterministicas.
 
-### 3.6 Auditoria de decisoes automaticas
+### 3.6 Retencao e expurgo do historico
+
+O historico tera uma politica de retencao configuravel e versionada por classe de dado. Idade para recuperacao, arquivamento e expurgo fisico sao conceitos diferentes:
+
+- memoria ativa pode influenciar novas decisoes;
+- memoria expirada deixa de ser recuperada para decisao;
+- memoria arquivada permanece disponivel apenas para auditoria autorizada;
+- memoria expurgada tem seu conteudo removido de forma irreversivel.
+
+A politica deve considerar separadamente episodios operacionais, payloads de navegacao, evidencias, decisoes auditaveis, logs, cache e registros minimos de expurgo. Restricoes de retencao da fonte, privacidade e solicitacoes validas de exclusao prevalecem sobre conveniencia operacional. Conflitos entre obrigacoes de preservar e excluir devem bloquear o expurgo automatico e gerar revisao humana.
+
+Um registro nao podera ser expurgado enquanto estiver:
+
+- referenciado por decisao ainda auditavel;
+- sustentando uma regra aprendida ativa;
+- ligado a revisao, incidente ou investigacao aberta;
+- protegido por retencao manual ou politica aplicavel;
+- aguardando propagacao do expurgo para replicas ou backups controlados.
+
+Cada execucao de expurgo devera:
+
+1. gerar plano em modo de simulacao com classes, intervalos, quantidades e motivos;
+2. validar referencias e bloqueios antes da remocao;
+3. operar em lotes idempotentes e registrar falhas parciais;
+4. remover ou anonimizar o conteudo conforme a politica aplicavel;
+5. criar um registro minimo de expurgo sem o payload eliminado;
+6. registrar politica, versao, executor, instante, motivo, quantidade e hash de verificacao;
+7. produzir metricas e permitir reconciliacao com backups e replicas.
+
+O registro minimo de expurgo serve para provar que a operacao ocorreu, mas nao pode permitir reconstruir o conteudo removido. O proprio registro tera uma classe e prazo de retencao configuraveis.
+
+### 3.7 Auditoria de decisoes automaticas
 
 Toda decisao automatica, nao apenas decisoes de navegacao, deve produzir um registro auditavel contendo no minimo:
 

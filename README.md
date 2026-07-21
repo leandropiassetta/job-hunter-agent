@@ -44,6 +44,7 @@ FastAPI fica para depois da estabilizacao desses casos de uso.
 - Navegacao por IA e Playwright limitada por politica deterministica e registro de decisoes.
 - Adaptacoes persistentes validadas por replay antes da promocao.
 - Memoria operacional usa tentativas, estrategias, sucessos e falhas em decisoes futuras.
+- Retencao e expurgo configuraveis, auditaveis e protegidos por referencias ativas.
 - Toda decisao automatica registra motivo, evidencias, regras, confianca e origem.
 - Pretensao, estimativa de mercado e salario anunciado preservados separadamente.
 - Dados pessoais somente em arquivos locais fora do Git.
@@ -65,6 +66,7 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 - `config/business_rules.example.toml`: regras e prioridades iniciais configuraveis.
 - `config/sources.example.toml`: registro e politicas conceituais das fontes permitidas.
 - `config/navigation.example.toml`: limites conceituais da navegacao adaptativa.
+- `config/retention.example.toml`: ciclo de vida e expurgo auditavel por classe de dado.
 - `.env.example`: caminhos e valores nao sensiveis.
 
 Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio, exceto o marcador `.gitkeep`, e ignorado pelo Git.
@@ -83,7 +85,9 @@ O exemplo de fontes define proveniencia obrigatoria, avaliacao de confianca por 
 
 O exemplo de navegacao define estrategia de acesso, acoes permitidas, condicoes de parada, orcamento, confianca, memoria, tratamento de falhas, replay e criterios de promocao de conectores. A navegacao permanece desabilitada.
 
-Os pesos de `business_rules.example.toml` alimentam o scoring atual. Os arquivos de fontes e navegacao continuam apenas declarativos e desabilitados.
+O exemplo de retencao separa memoria ativa, arquivo e expurgo. Seus prazos sao ilustrativos, a politica permanece desabilitada e deve ser revisada antes do uso operacional.
+
+Os pesos de `business_rules.example.toml` alimentam o scoring atual. Os arquivos de fontes, navegacao e retencao continuam apenas declarativos e desabilitados.
 
 ## Execucao local
 
