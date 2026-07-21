@@ -78,6 +78,23 @@ store_credentials = false
 store_cookies = false
 store_full_page_by_default = false
 
+[operational_memory]
+enabled = false
+record_every_attempt = true
+retrieve_before_decision = true
+append_only_episodes = true
+require_strategy_version = true
+require_episode_references_in_decisions = true
+selection_mode = "deterministic"
+equivalence_fields = ["source", "domain", "page_type", "task"]
+performance_metrics = ["attempts", "successes", "failures", "recency", "confidence", "cost"]
+maximum_equivalent_episodes = 20
+maximum_age_days = 90
+reduce_weight_with_age = true
+redact_sensitive_data = true
+store_credentials = false
+store_cookies = false
+
 [learning]
 enabled = false
 learn_from_success = true

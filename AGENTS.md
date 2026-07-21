@@ -49,7 +49,9 @@
 - Permitir adaptacao automatica apenas para leitura e navegacao de baixo risco dentro de dominios, acoes e orcamentos aprovados.
 - Interromper diante de CAPTCHA, login nao aprovado, escrita, envio, download inseguro, mudanca de dominio inesperada ou baixa confianca.
 - Registrar observacao, decisao, alternativas, acao, resultado, confianca e politica aplicada em cada passo relevante de navegacao.
-- Aprender com sucessos e falhas por memorias versionadas e limitadas ao contexto; nao autoalterar regras persistentes sem validacao.
+- Manter memoria operacional versionada de tentativas, estrategias, sucessos, falhas, recuperacoes, custo e confianca.
+- Consultar memorias de contexto equivalente antes de decisoes futuras e registrar quais episodios influenciaram a escolha.
+- Aprendizado continuo nao autoriza retreinamento, generalizacao global ou alteracao de regras persistentes sem validacao.
 - Validar adaptacoes persistentes por replay, fixtures sanitizadas, shadow mode ou ambiente de teste antes da promocao.
 - Quando a recuperacao segura falhar, registrar causa, impacto, evidencias e proposta de solucao viavel.
 - Nao contornar CAPTCHA, autenticacao, limites de acesso ou termos de uso.

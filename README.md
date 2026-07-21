@@ -43,6 +43,7 @@ FastAPI fica para depois da estabilizacao desses casos de uso.
 - Monitoramento e cache configurados separadamente por fonte.
 - Navegacao por IA e Playwright limitada por politica deterministica e registro de decisoes.
 - Adaptacoes persistentes validadas por replay antes da promocao.
+- Memoria operacional usa tentativas, estrategias, sucessos e falhas em decisoes futuras.
 - Toda decisao automatica registra motivo, evidencias, regras, confianca e origem.
 - Pretensao, estimativa de mercado e salario anunciado preservados separadamente.
 - Dados pessoais somente em arquivos locais fora do Git.
