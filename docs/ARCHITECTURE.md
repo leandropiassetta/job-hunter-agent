@@ -317,6 +317,8 @@ Envelope comum para qualquer decisao automatica. Registra decisao, resultado, mo
 
 `RetentionPolicy` define por classe de dado os prazos de uso ativo, arquivamento e expurgo, alem de bloqueios, tratamento de backup e versao aplicada. A politica efetiva pode ser restringida por uma fonte especifica.
 
+`PurgeEligibility` representa o resultado deterministico da verificacao de dependencias. Um episodio sera elegivel somente quando a lista de dependencias estiver vazia e a verificacao estiver completa; estado desconhecido equivale a bloqueio.
+
 `PurgeRun` registra planejamento, simulacao, lotes, resultados e falhas de uma execucao. `PurgeTombstone` preserva somente identificador ou hash nao reversivel, classe, periodo, motivo, politica, executor e instante. Ele nao contem o payload eliminado.
 
 ### LearnedNavigationRule e ValidationRun
@@ -472,13 +474,13 @@ Uma porta de retencao calculara a politica efetiva por classe de dado e fonte. O
 O fluxo de expurgo sera:
 
 1. selecionar candidatos pelo relogio injetavel e pela versao da politica;
-2. excluir candidatos protegidos por referencias, regras ativas, revisoes ou incidentes;
+2. construir o grafo de dependencias e aceitar apenas candidatos sem nenhuma dependencia;
 3. produzir e persistir uma simulacao;
 4. executar lotes idempotentes em transacoes curtas;
 5. gravar tombstones e metricas sem copiar o payload removido;
 6. reconciliar replicas e backups conforme sua politica de ciclo de vida.
 
-Integridade referencial sera verificada antes de cada lote. Conflitos de politica, dependencias desconhecidas ou falhas de reconciliacao interrompem somente o lote afetado e geram revisao, sem transformar uma exclusao parcial em sucesso.
+Integridade referencial sera verificada novamente antes de cada lote para evitar corrida entre simulacao e exclusao. Conflitos de politica, dependencias desconhecidas ou falhas de reconciliacao interrompem somente o lote afetado e geram revisao, sem transformar uma exclusao parcial em sucesso.
 
 ### Monitoramento por fonte
 

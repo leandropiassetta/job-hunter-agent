@@ -141,7 +141,7 @@ Criterios de aceite da fase:
 - uma nova decisao referencia memorias equivalentes que influenciaram sua estrategia;
 - sucessos e falhas alteram escolhas futuras sem apagar episodios anteriores;
 - memoria expirada deixa de influenciar decisoes antes do expurgo fisico;
-- registros protegidos nao sao removidos e todo expurgo concluido gera tombstone sem payload;
+- somente episodios com zero dependencias sao removidos e todo expurgo concluido gera tombstone sem payload;
 - conteudo de pagina nao consegue alterar politicas ou ampliar escopo;
 - CAPTCHA, login, escrita e dominio inesperado interrompem a sessao;
 - falha sem recuperacao gera causa, impacto, estrategia proposta e pedido humano apenas quando necessario;
