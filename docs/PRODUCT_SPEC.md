@@ -20,7 +20,7 @@ Mocks, repositorios em memoria e adaptadores locais continuarao validos para tes
 
 ## 2. Estado desta entrega
 
-O codigo executavel implementa a Fase 2 e os Incrementos 3.1 e 3.2 em memoria. A revisao arquitetural seguinte esta formalizada em ADRs e reorganiza os proximos incrementos:
+O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 em memoria. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -39,9 +39,11 @@ O codigo executavel implementa a Fase 2 e os Incrementos 3.1 e 3.2 em memoria. A
 - modelos exploratorios separados de matching e candidatura, ainda sem contrato de persistencia;
 - matches e candidaturas isolados por `user_id`;
 - portas e repositorios tipados em memoria;
+- `User`, curriculos e preferencias privados versionados;
+- importacao local idempotente com origem e hashes independentes por secao;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento funcional sera Profile, com `User`, `ResumeVersion` e `PreferenceVersion`. Ainda nao fazem parte desta entrega:
+O proximo incremento sera PostgreSQL, migrations e Unit of Work. Ainda nao fazem parte desta entrega:
 
 - API, banco de dados ou migrations;
 - deduplicacao heuristica de vagas ou persistente;

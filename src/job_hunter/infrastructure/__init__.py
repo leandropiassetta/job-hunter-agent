@@ -6,10 +6,12 @@ from job_hunter.infrastructure.memory_repositories import (
     InMemorySourceSyncStateRepository,
     InMemoryUserJobMatchRepository,
 )
+from job_hunter.infrastructure.profile_memory_repository import InMemoryProfileRepository
 
 __all__ = [
     "InMemoryApplicationRepository",
     "InMemoryJobCatalogRepository",
+    "InMemoryProfileRepository",
     "InMemorySourceSyncStateRepository",
     "InMemoryUserJobMatchRepository",
 ]

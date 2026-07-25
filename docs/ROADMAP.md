@@ -68,7 +68,7 @@ Esses incrementos permanecem validos como fundacao e testes. Sua ativacao operac
 
 ### Etapa 2 - Profile
 
-**Status:** proxima.
+**Status:** concluida.
 
 Escopo:
 
@@ -97,6 +97,8 @@ Criterios de aceite:
 - Ruff, MyPy e Pytest passam.
 
 ### Etapa 3 - PostgreSQL, migrations e Unit of Work
+
+**Status:** proxima.
 
 Escopo:
 

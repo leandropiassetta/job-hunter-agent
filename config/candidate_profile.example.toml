@@ -1,5 +1,7 @@
 # FICTIONAL EXAMPLE ONLY.
 # Create real candidate configuration under config/local/, which is ignored by Git.
+# This legacy shape feeds the current mock scoring pipeline. New versioned profile
+# imports use config/profile_import.example.toml.
 
 schema_version = 1
 profile_id = "fictional-example"

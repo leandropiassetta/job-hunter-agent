@@ -48,6 +48,12 @@ class EvidenceType(StrEnum):
     VALIDATED_STATEMENT = "validated_statement"
 
 
+class ProfileSourceKind(StrEnum):
+    LOCAL_FILE = "local_file"
+    MANUAL_ENTRY = "manual_entry"
+    MIGRATION = "migration"
+
+
 class ConfidenceLevel(StrEnum):
     HIGH = "HIGH"
     MEDIUM = "MEDIUM"

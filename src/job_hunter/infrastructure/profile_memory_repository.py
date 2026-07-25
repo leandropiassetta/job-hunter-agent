@@ -1,0 +1,129 @@
+"""In-memory adapter for private versioned profiles."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from job_hunter.domain.models import DomainModel
+from job_hunter.domain.profile import PreferenceVersion, ResumeVersion, User
+
+
+def _copy[ModelT: DomainModel](model: ModelT) -> ModelT:
+    return model.model_copy(deep=True)
+
+
+class InMemoryProfileRepository:
+    def __init__(self) -> None:
+        self._users: dict[UUID, User] = {}
+        self._resume_versions: dict[UUID, ResumeVersion] = {}
+        self._resume_ids_by_number: dict[tuple[UUID, int], UUID] = {}
+        self._preference_versions: dict[UUID, PreferenceVersion] = {}
+        self._preference_ids_by_number: dict[tuple[UUID, int], UUID] = {}
+
+    def save_user(self, user: User) -> None:
+        existing = self._users.get(user.user_id)
+        if existing is None:
+            if user.revision != 0:
+                raise ValueError("a new user must begin at revision zero")
+        elif existing != user:
+            if user.created_at != existing.created_at:
+                raise ValueError("user creation time cannot be changed")
+            if user.revision != existing.revision + 1:
+                raise ValueError("user revision must advance exactly once")
+
+        self._validate_active_references(user)
+        self._users[user.user_id] = _copy(user)
+
+    def get_user(self, user_id: UUID) -> User | None:
+        user = self._users.get(user_id)
+        return _copy(user) if user is not None else None
+
+    def save_resume_version(self, version: ResumeVersion) -> None:
+        user = self._require_user(version.user_id)
+        if version.created_at < user.created_at:
+            raise ValueError("resume version cannot precede user creation")
+
+        existing = self._resume_versions.get(version.resume_version_id)
+        if existing is not None:
+            if existing != version:
+                raise ValueError("resume version identifiers are immutable")
+            return
+
+        number_key = (version.user_id, version.version_number)
+        if number_key in self._resume_ids_by_number:
+            raise ValueError("resume version number already exists for this user")
+        expected_number = len(self.list_resume_versions(version.user_id)) + 1
+        if version.version_number != expected_number:
+            raise ValueError("resume versions must be sequential")
+
+        self._resume_versions[version.resume_version_id] = _copy(version)
+        self._resume_ids_by_number[number_key] = version.resume_version_id
+
+    def get_resume_version(
+        self,
+        user_id: UUID,
+        resume_version_id: UUID,
+    ) -> ResumeVersion | None:
+        version = self._resume_versions.get(resume_version_id)
+        if version is None or version.user_id != user_id:
+            return None
+        return _copy(version)
+
+    def list_resume_versions(self, user_id: UUID) -> list[ResumeVersion]:
+        versions = [
+            version for version in self._resume_versions.values() if version.user_id == user_id
+        ]
+        return [_copy(item) for item in sorted(versions, key=lambda item: item.version_number)]
+
+    def save_preference_version(self, version: PreferenceVersion) -> None:
+        user = self._require_user(version.user_id)
+        if version.created_at < user.created_at:
+            raise ValueError("preference version cannot precede user creation")
+
+        existing = self._preference_versions.get(version.preference_version_id)
+        if existing is not None:
+            if existing != version:
+                raise ValueError("preference version identifiers are immutable")
+            return
+
+        number_key = (version.user_id, version.version_number)
+        if number_key in self._preference_ids_by_number:
+            raise ValueError("preference version number already exists for this user")
+        expected_number = len(self.list_preference_versions(version.user_id)) + 1
+        if version.version_number != expected_number:
+            raise ValueError("preference versions must be sequential")
+
+        self._preference_versions[version.preference_version_id] = _copy(version)
+        self._preference_ids_by_number[number_key] = version.preference_version_id
+
+    def get_preference_version(
+        self,
+        user_id: UUID,
+        preference_version_id: UUID,
+    ) -> PreferenceVersion | None:
+        version = self._preference_versions.get(preference_version_id)
+        if version is None or version.user_id != user_id:
+            return None
+        return _copy(version)
+
+    def list_preference_versions(self, user_id: UUID) -> list[PreferenceVersion]:
+        versions = [
+            version for version in self._preference_versions.values() if version.user_id == user_id
+        ]
+        return [_copy(item) for item in sorted(versions, key=lambda item: item.version_number)]
+
+    def _require_user(self, user_id: UUID) -> User:
+        user = self._users.get(user_id)
+        if user is None:
+            raise ValueError("profile version references an unknown user")
+        return user
+
+    def _validate_active_references(self, user: User) -> None:
+        if user.active_resume_version_id is not None:
+            resume = self._resume_versions.get(user.active_resume_version_id)
+            if resume is None or resume.user_id != user.user_id:
+                raise ValueError("active resume version must belong to the user")
+        if user.active_preference_version_id is not None:
+            preferences = self._preference_versions.get(user.active_preference_version_id)
+            if preferences is None or preferences.user_id != user.user_id:
+                raise ValueError("active preference version must belong to the user")

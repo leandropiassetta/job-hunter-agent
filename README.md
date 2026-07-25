@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2 e os Incrementos 3.1 e 3.2 entregam uma base deterministica local e em memoria:
+A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 entregam uma base deterministica local e em memoria:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -16,9 +16,12 @@ A Fase 2 e os Incrementos 3.1 e 3.2 entregam uma base deterministica local e em 
 - catalogo central com publicacoes e observacoes versionadas;
 - oportunidades nao destrutivas, matches e candidaturas isolados por usuario;
 - estado de sincronizacao e repositorios tipados em memoria;
+- `User`, `ResumeVersion` e `PreferenceVersion` isolados por usuario;
+- importacao local tipada e idempotente por hash de cada secao;
+- historicos imutaveis e ponteiros explicitos para as versoes atuais;
 - testes unitarios, de integracao e de contrato.
 
-A revisao arquitetural posterior tambem esta concluida e registrada em ADRs. O produto seguira como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
+A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
 
 Todo comportamento executavel continua sem rede e usa somente dados ficticios.
 
@@ -26,15 +29,15 @@ Ainda nao estao implementados persistencia, deduplicacao heuristica de vagas, Fa
 
 ## Proximo incremento
 
-O proximo incremento implementara somente Profile:
+O proximo incremento implementara PostgreSQL, migrations e Unit of Work:
 
-1. `User` como proprietario dos dados privados;
-2. `ResumeVersion` imutavel e rastreavel;
-3. `PreferenceVersion` imutavel e contextual;
-4. casos de uso, portas e adaptadores em memoria necessarios para esse fluxo;
-5. importacao de arquivos reais somente de diretorio local ignorado pelo Git.
+1. PostgreSQL local por Docker Compose;
+2. adaptadores SQLAlchemy 2;
+3. schema versionado com Alembic;
+4. transacoes coordenadas por Unit of Work;
+5. testes de integracao contra PostgreSQL real.
 
-PostgreSQL, fontes reais, IA e FastAPI entram nas etapas seguintes, conforme o roadmap aprovado.
+Fontes reais, IA e FastAPI continuam nas etapas seguintes, conforme o roadmap aprovado.
 
 ## Principios
 
@@ -76,7 +79,8 @@ PostgreSQL, fontes reais, IA e FastAPI entram nas etapas seguintes, conforme o r
 
 O repositorio fornece somente exemplos sem informacoes pessoais:
 
-- `config/candidate_profile.example.toml`: formato conceitual do perfil local.
+- `config/candidate_profile.example.toml`: perfil legado usado pelo pipeline ficticio de scoring.
+- `config/profile_import.example.toml`: documento versionado de Profile para importacao local.
 - `config/business_rules.example.toml`: regras e prioridades iniciais configuraveis.
 - `config/sources.example.toml`: registro tipado e politicas das fontes permitidas.
 - `config/navigation.example.toml`: limites conceituais da navegacao adaptativa.
@@ -121,6 +125,8 @@ Os comandos usam somente dados ficticios e geram:
 - `reports/generated/mock_source_discovery.md`.
 
 Um perfil local validado pode ser informado com `--profile config/local/candidate_profile.toml`. O arquivo permanece ignorado pelo Git.
+
+Esse argumento ainda usa o formato legado do pipeline ficticio. O novo `profile_import.example.toml` ja possui loader, casos de uso e repositorio em memoria, mas nao ganhou um comando que descartaria os dados ao encerrar o processo. Ele sera conectado ao fluxo local depois da persistencia PostgreSQL.
 
 ## Qualidade
 

@@ -2,9 +2,9 @@
 
 ## 1. Status do documento
 
-Este documento descreve componentes implementados e planejados. A Fase 2 e os Incrementos 3.1 e 3.2 implementam dominio, configuracao, consolidacao, scoring, descoberta ficticia de fontes, catalogo SaaS tipado, repositorios em memoria, relatorios e CLI. A revisao arquitetural posterior esta registrada em `docs/adr/`.
+Este documento descreve componentes implementados e planejados. A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 implementam dominio, configuracao, consolidacao, scoring, descoberta ficticia, catalogo SaaS e Profile versionado com repositorios em memoria. A revisao arquitetural esta registrada em `docs/adr/`.
 
-O proximo incremento funcional implementara somente Profile. Persistencia, fontes reais, matching por IA, API, scheduler e Playwright entram na ordem definida pelo roadmap.
+O proximo incremento implementara PostgreSQL, migrations e Unit of Work. Fontes reais, matching por IA, API, scheduler e Playwright entram depois, na ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -82,6 +82,14 @@ Uma candidatura manual cria uma `Application` minima com usuario, oportunidade, 
 
 A importacao manual e um adaptador permanente. URL ou conteudo informado pelo usuario entram no mesmo pipeline de politica de acesso, normalizacao, catalogo, deduplicacao, matching e auditoria. O adaptador nao pode acessar destino privado, autenticado ou inesperado e deve manter dados personalizados no escopo do usuario.
 
+### 3.4 Profile versionado
+
+`User` e o proprietario dos dados privados e guarda somente os identificadores das versoes atuais. `ResumeVersion` e `PreferenceVersion` sao snapshots imutaveis com numero sequencial, ator, instante, origem e hash do conteudo estruturado.
+
+O arquivo original permanece fora do repositorio e nao e incorporado silenciosamente ao snapshot. A importacao local calcula hashes independentes para curriculo e preferencias, de modo que alterar apenas preferencias nao duplique o curriculo. Datas profissionais aceitam precisao anual quando o mes nao estiver comprovado; o sistema nao completa datas ausentes.
+
+O repositorio em memoria valida ownership, referencias ativas, sequencia e revisao otimista. A atomicidade entre gravacao da versao e ativacao do ponteiro sera fornecida pela Unit of Work PostgreSQL na proxima etapa.
+
 ## 4. Estrutura de diretorios
 
 ```text
@@ -118,7 +126,7 @@ Contera os conceitos centrais sem importar FastAPI, SQLAlchemy, HTTPX ou impleme
 
 Conceitos planejados:
 
-- perfil do candidato e sua versao;
+- `User`, `ResumeVersion` e `PreferenceVersion` implementados;
 - evidencia profissional validada;
 - preferencias e respostas aprovadas;
 - vaga normalizada;
@@ -154,7 +162,7 @@ Orquestrara casos de uso sem conhecer detalhes de HTTP ou SQL. Casos de uso prev
 
 Implementa adaptadores para portas definidas pela aplicacao. Os repositorios apenas armazenam, consultam e protegem unicidade, referencias e isolamento por usuario; nao calculam score, nao agrupam oportunidades e nao decidem transicoes.
 
-Os adaptadores atuais usam mapas em memoria e copias profundas para validar contratos sem compartilhar mutacoes acidentais. Eles permanecerao como ferramentas de teste, mas nao oferecem durabilidade, concorrencia entre processos ou transacoes.
+Os adaptadores atuais usam mapas em memoria e copias profundas para validar contratos sem compartilhar mutacoes acidentais. O repositorio de Profile protege sequencia, imutabilidade, referencias ativas, revisao otimista e isolamento por `user_id`. Esses adaptadores permanecerao como ferramentas de teste, mas nao oferecem durabilidade, concorrencia entre processos ou transacoes.
 
 O primeiro fluxo persistente usara PostgreSQL, SQLAlchemy 2 e Alembic. Casos de uso de escrita coordenarao transacoes por Unit of Work. Consultas do dashboard poderao usar query services e projecoes tipadas sem obrigar a reconstrucao de agregados de escrita.
 

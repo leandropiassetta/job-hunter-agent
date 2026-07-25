@@ -2,9 +2,10 @@
 
 ## Estado atual
 
-- A Fase 2 e os Incrementos 3.1 e 3.2 possuem nucleo deterministico em memoria, scoring e descoberta ficticia auditavel de novas fontes.
-- A revisao arquitetural esta registrada em ADRs; o proximo incremento funcional e Profile, com `User`, `ResumeVersion` e `PreferenceVersion`.
-- Nao antecipar persistencia, API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
+- A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 possuem nucleo deterministico em memoria, descoberta ficticia e Profile versionado.
+- Profile implementa `User`, `ResumeVersion`, `PreferenceVersion`, importacao local idempotente e repositorio em memoria isolado por usuario.
+- O proximo incremento e PostgreSQL, migrations e Unit of Work.
+- Nao antecipar API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
