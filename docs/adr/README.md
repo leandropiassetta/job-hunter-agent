@@ -1,0 +1,20 @@
+# Registros de decisoes arquiteturais
+
+Este diretorio contem Architecture Decision Records (ADRs). Cada ADR registra
+contexto, decisao, consequencias e alternativas relevantes. Um ADR aceito nao e
+reescrito para esconder uma mudanca: uma nova decisao deve substitui-lo
+explicitamente.
+
+Estados utilizados:
+
+- `Proposto`: ainda depende de aprovacao;
+- `Aceito`: orienta implementacoes futuras;
+- `Substituido`: permanece no historico, mas aponta para a decisao sucessora;
+- `Rejeitado`: foi avaliado e nao sera adotado.
+
+## Indice
+
+- [ADR-0001: Evolucao por fluxos verticais de producao](0001-production-vertical-slices.md)
+- [ADR-0002: PostgreSQL como estado operacional persistente](0002-postgresql-operational-store.md)
+- [ADR-0003: Importacao manual como entrada permanente](0003-manual-job-import.md)
+- [ADR-0004: Estado minimo entre usuario e oportunidade](0004-minimal-user-opportunity-state.md)

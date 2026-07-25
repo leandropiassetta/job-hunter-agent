@@ -18,23 +18,29 @@ A Fase 2 e os Incrementos 3.1 e 3.2 entregam uma base deterministica local e em 
 - estado de sincronizacao e repositorios tipados em memoria;
 - testes unitarios, de integracao e de contrato.
 
+A revisao arquitetural posterior tambem esta concluida e registrada em ADRs. O produto seguira como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
+
 Todo comportamento executavel continua sem rede e usa somente dados ficticios.
 
 Ainda nao estao implementados persistencia, deduplicacao heuristica de vagas, FastAPI, fontes reais, cache, scheduler, Playwright, navegacao por IA ou automacao de candidatura.
 
 ## Proximo incremento
 
-O Incremento 3.3 tratara da selecao segura de acesso e conectores inteligentes:
+O proximo incremento implementara somente Profile:
 
-1. avaliar permissao e termos antes de habilitar qualquer fonte;
-2. selecionar entre API, feed, pagina publica e importacao manual;
-3. reutilizar contratos e conectores genericos quando forem estaveis;
-4. validar a primeira estrategia real somente leitura em um incremento separado.
+1. `User` como proprietario dos dados privados;
+2. `ResumeVersion` imutavel e rastreavel;
+3. `PreferenceVersion` imutavel e contextual;
+4. casos de uso, portas e adaptadores em memoria necessarios para esse fluxo;
+5. importacao de arquivos reais somente de diretorio local ignorado pelo Git.
 
-FastAPI fica para depois da estabilizacao desses casos de uso.
+PostgreSQL, fontes reais, IA e FastAPI entram nas etapas seguintes, conforme o roadmap aprovado.
 
 ## Principios
 
+- MVP como primeiro fluxo habilitado do produto final, sem projeto paralelo.
+- Implementacao por fluxos verticais com qualidade de producao no dominio e nos casos de uso.
+- Abstracoes somente para fronteiras, riscos e variacoes identificados.
 - Regras e pesos configuraveis e versionados.
 - Vagas remotas no Brasil sempre consideradas.
 - Grupos de cidades configuraveis e expansivos.
@@ -53,13 +59,17 @@ FastAPI fica para depois da estabilizacao desses casos de uso.
 - Pretensao, estimativa de mercado e salario anunciado preservados separadamente.
 - Dados pessoais somente em arquivos locais fora do Git.
 - Coleta limitada a mecanismos permitidos pelas fontes.
+- Importacao manual por URL ou conteudo como funcionalidade permanente do produto.
 - Revisao humana para respostas criticas e informacao ambigua.
+- Estado pessoal inicial limitado a `NEW`, `SAVED`, `INTERESTED` e `IGNORED`.
+- `APPLIED` derivado de uma candidatura manual registrada, sem segunda fonte de verdade.
 
 ## Documentacao
 
 - [Especificacao do produto](docs/PRODUCT_SPEC.md)
 - [Arquitetura](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Registros de decisoes arquiteturais](docs/adr/README.md)
 - [Regras permanentes do repositorio](AGENTS.md)
 
 ## Configuracao
@@ -73,7 +83,7 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 - `config/retention.example.toml`: ciclo de vida e expurgo auditavel por classe de dado.
 - `.env.example`: caminhos e valores nao sensiveis.
 
-Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio, exceto o marcador `.gitkeep`, e ignorado pelo Git.
+Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio, exceto o marcador `.gitkeep`, e ignorado pelo Git. Quando a persistencia for introduzida, as versoes estruturadas poderao ser importadas para o PostgreSQL local; o artefato original continuara fora do repositorio.
 
 O arquivo de exemplo de regras registra como proposta inicial:
 
@@ -140,6 +150,7 @@ O `.gitignore` reduz o risco de commit acidental, mas nao protege arquivos contr
 ```text
 config/                    Exemplos e configuracoes locais ignoradas
 docs/                      Produto, arquitetura e roadmap
+  adr/                     Decisoes arquiteturais e suas consequencias
 scripts/                   Operacoes locais futuras
 src/job_hunter/
   api/                     FastAPI futuro

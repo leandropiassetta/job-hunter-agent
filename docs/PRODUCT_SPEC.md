@@ -6,9 +6,21 @@ Job Hunter Agent e um sistema para coletar, organizar e priorizar oportunidades 
 
 O sistema deve favorecer a analise de oportunidades potencialmente aderentes. Diferencas pontuais de linguagem, stack ou idioma da descricao nao comprovam incapacidade para exercer uma funcao e, isoladamente, nunca devem eliminar uma vaga.
 
+### 1.1 Estrategia de construcao
+
+O MVP nao sera um produto paralelo. Ele sera o primeiro fluxo habilitado do produto final:
+
+```text
+Usuario -> Curriculo -> Preferencias -> Vagas -> Matching -> Dashboard
+```
+
+O sistema sera construido como monolito modular por fluxos verticais. Cada incremento implementara somente o necessario para o proximo resultado verificavel, com qualidade de producao no dominio e nos casos de uso. Abstracoes serao criadas quando protegerem uma fronteira, risco ou variacao identificada, nao apenas uma possibilidade futura.
+
+Mocks, repositorios em memoria e adaptadores locais continuarao validos para teste e desenvolvimento, mas nao serao tratados como estado operacional de producao. A sequencia aprovada e seus criterios estao em `docs/ROADMAP.md`; as decisoes permanentes estao em `docs/adr/`.
+
 ## 2. Estado desta entrega
 
-Esta entrega implementa a Fase 2 e os Incrementos 3.1 e 3.2 em memoria:
+O codigo executavel implementa a Fase 2 e os Incrementos 3.1 e 3.2 em memoria. A revisao arquitetural seguinte esta formalizada em ADRs e reorganiza os proximos incrementos:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -24,12 +36,12 @@ Esta entrega implementa a Fase 2 e os Incrementos 3.1 e 3.2 em memoria:
 - relatorio Markdown e comandos Typer para os fluxos ficticios;
 - catalogo central com publicacoes e observacoes versionadas;
 - oportunidades que preservam todos os canais de origem;
-- estados separados de matching, candidatura e processo seletivo;
+- modelos exploratorios separados de matching e candidatura, ainda sem contrato de persistencia;
 - matches e candidaturas isolados por `user_id`;
 - portas e repositorios tipados em memoria;
 - testes unitarios, de integracao e de contrato.
 
-Nao fazem parte desta entrega:
+O proximo incremento funcional sera Profile, com `User`, `ResumeVersion` e `PreferenceVersion`. Ainda nao fazem parte desta entrega:
 
 - API, banco de dados ou migrations;
 - deduplicacao heuristica de vagas ou persistente;
@@ -64,7 +76,9 @@ Vagas, publicacoes e evidencias publicas formam um catalogo compartilhado e sao 
 
 `SourcePosting` representa um canal especifico e usa inicialmente `(source_id, original_id)` como identidade. `SourceObservation` preserva versoes observadas. `Opportunity` relaciona canais provaveis da mesma abertura sem apagar nenhum deles.
 
-`UserJobMatch` relaciona uma oportunidade compartilhada a um usuario, mas cada avaliacao preserva versoes do perfil, da vaga, das regras e do modelo. `Application` registra somente o fluxo do usuario e separa estado de execucao da etapa do processo seletivo.
+`UserJobMatch` relaciona uma oportunidade compartilhada a um usuario, mas cada avaliacao devera preservar versoes do perfil, da vaga, das regras e do modelo.
+
+O estado pessoal inicial da oportunidade sera `NEW`, `SAVED`, `INTERESTED` ou `IGNORED`. Quando o usuario registrar uma candidatura realizada, o sistema criara uma `Application` minima. `APPLIED` sera uma projecao derivada dessa candidatura, nao um segundo estado persistido. O modelo detalhado de candidatura criado em memoria no Incremento 3.2 e exploratorio e nao define o schema operacional do MVP.
 
 Cache contem apenas dados recriaveis. Cursores, checkpoints, vagas, matches, candidaturas e decisoes pertencem ao estado operacional. Repositorios apenas consultam e persistem; regras ficam no dominio e nos casos de uso.
 
@@ -126,6 +140,14 @@ Uma fonte descoberta nao pode ser acessada automaticamente como se estivesse apr
 O ciclo separa proposta e operacao: `DISCOVERED`, `PROPOSED`, `UNDER_REVIEW`, `TECHNICALLY_VALIDATED`, `APPROVED`, `IMPLEMENTED`, `ENABLED`, `ACTIVE`, `DEGRADED`, `PAUSED` ou `REJECTED`. Validacao tecnica automatizada nao concede permissao; somente fontes revisadas e conectores aprovados podem chegar a `ACTIVE`. Fontes com falhas recorrentes podem ir para `DEGRADED` ou `PAUSED` sem apagar seu historico.
 
 O sistema deve distinguir tipo de conector e instancia de fonte. Por exemplo, um conector generico para um ATS pode atender varios portais de empresas sem duplicar implementacao.
+
+### 3.3.1 Importacao manual permanente
+
+A importacao manual nao e apenas um fallback de desenvolvimento. O produto devera permitir que o usuario cole uma URL publica ou informe conscientemente o conteudo de uma vaga encontrada fora das fontes integradas e receba a mesma analise oferecida para vagas coletadas automaticamente.
+
+Essa entrada devera usar o pipeline canonico de politica de acesso, coleta permitida, normalizacao, catalogo, deduplicacao nao destrutiva, matching e auditoria. Quando o sistema nao puder ler a pagina de forma permitida, o conteudo fornecido pelo usuario permanecera identificado como declaracao manual, sem ser apresentado como observacao confirmada do site.
+
+Antes de ler uma URL, o adaptador devera bloquear destinos locais ou privados, credenciais incorporadas, esquemas inesperados e redirecionamentos nao validados. Uma entrada autenticada, personalizada ou privada permanecera isolada no escopo do usuario e nao podera ser promovida automaticamente ao catalogo compartilhado.
 
 ### 3.4 Monitoramento e cache
 
@@ -384,19 +406,22 @@ Cada avaliacao deve registrar:
 - recomendacao de candidatura;
 - necessidade e motivos de revisao humana.
 
-## 9. Status de uma vaga
+## 9. Estados independentes
 
-Os estados previstos sao:
+O sistema nao deve combinar disponibilidade da publicacao, resultado do matching e decisao pessoal do usuario em um unico status.
 
-- `NOVA`;
-- `AVALIADA`;
-- `CANDIDATURA_PLANEJADA`;
-- `CANDIDATADO`;
-- `IGNORADA`;
-- `DUPLICADA`;
-- `EXPIRADA`.
+A disponibilidade global da publicacao sera `OPEN`, `CLOSED` ou `UNKNOWN`. Possivel duplicidade sera uma relacao ou indicador auditavel, nao uma exclusao da publicacao original.
 
-Mudancas de status devem ser auditaveis e nunca apagar o historico anterior.
+O relacionamento inicial entre usuario e oportunidade usara:
+
+- `NEW`;
+- `SAVED`;
+- `INTERESTED`;
+- `IGNORED`.
+
+Uma candidatura manual registrada criara uma `Application` minima com usuario, oportunidade, publicacao utilizada, canal e instante. A interface podera apresentar `APPLIED` como projecao derivada. Nao sera criada agora uma maquina de entrevistas, rejeicoes, propostas ou etapas seletivas.
+
+Todas as mudancas persistentes devem ser auditaveis e nunca apagar o historico anterior.
 
 ## 10. Perguntas criticas
 
@@ -429,6 +454,8 @@ O sistema nunca deve:
 - contornar protecoes de plataformas.
 
 ## 12. Criterios de sucesso
+
+O primeiro MVP sera considerado viavel quando um usuario puder importar um curriculo real sem coloca-lo no Git, versionar suas preferencias, importar ou coletar vagas reais permitidas, executar matching deterministico, consultar as justificativas em um dashboard, organizar oportunidades e reiniciar o sistema sem perder o historico.
 
 No inicio, o produto sera avaliado por cobertura e rastreabilidade. Depois de acumular resultados reais, devera medir:
 

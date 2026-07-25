@@ -2,243 +2,275 @@
 
 ## Principios de evolucao
 
-- Cada fase precisa entregar um fluxo verificavel antes da proxima.
+- O MVP e o primeiro fluxo habilitado do produto final, nao um projeto separado.
+- O sistema evolui como monolito modular por fluxos verticais verificaveis.
+- Cada etapa implementa somente o necessario para seu resultado observavel, com invariantes e caminho de migracao compativeis com producao.
+- Dominio e casos de uso nao dependem de ORM, HTTP, filas, navegador ou provedor de IA.
+- Abstracoes protegem fronteiras e riscos identificados; possibilidades imaginadas nao justificam novas camadas.
+- Regras permanecem deterministicas, configuraveis, versionadas e explicaveis.
 - Nenhuma fase pode inventar ou completar dados profissionais por inferencia.
-- Regras devem permanecer configuraveis e explicaveis.
 - Conectores dependem de acesso permitido e revisao dos termos da fonte.
-- Envio de candidatura nao faz parte do MVP deterministico.
+- Envio de candidatura permanece fora do MVP.
 
-## Fase 1 - Definicao e estrutura
+Antes de iniciar uma etapa, sua revisao deve responder:
+
+1. Esta implementacao continuara valida em producao?
+2. Existe acoplamento desnecessario?
+3. Alguma simplificacao obrigara reescrita ou migracao insegura?
+4. Existe uma abstracao sem necessidade atual ou previsivel demonstravel?
+
+Isolamento por `user_id`, idempotencia, proveniencia, auditoria, privacidade, retencao e expurgo sao requisitos transversais. Nao serao adiados para uma fase final de robustez.
+
+## Fundacao concluida
+
+### Fase 1 - Definicao e estrutura
 
 **Status:** concluida.
 
-Objetivos:
+- requisitos e limites de seguranca documentados;
+- configuracoes ficticias e protecao de arquivos locais definidas;
+- arquitetura modular e contratos conceituais registrados;
+- nenhum acesso real ou automacao de candidatura.
 
-- consolidar requisitos e criterios de aceite;
-- documentar arquitetura e limites de responsabilidade;
-- definir estrategia de configuracao e privacidade;
-- definir proveniencia, confianca e consolidacao multi-fonte;
-- definir descoberta, monitoramento e cache por fonte;
-- definir navegacao adaptativa, memoria e validacao de recuperacoes;
-- criar exemplos declarativos sem dados pessoais;
-- criar a estrutura vazia do projeto;
-- registrar ferramentas e versoes pretendidas.
+### Fase 2 - Nucleo deterministico em memoria
+
+**Status:** concluida.
+
+- dominio tipado, scoring explicavel e regras configuraveis;
+- coletores ficticios e consolidacao de evidencias;
+- relatorios Markdown e CSV;
+- testes unitarios, de integracao e de contrato.
+
+### Incrementos 3.1 e 3.2 - Descoberta e catalogo central
+
+**Status:** concluidos em memoria, com dados ficticios.
+
+- descoberta deterministica de fontes e propostas sujeitas a revisao;
+- `SourceRegistry`, publicacoes, observacoes e oportunidades;
+- catalogo compartilhado e relacoes isoladas por usuario;
+- repositorios tipados em memoria e estado de sincronizacao separado de cache.
+
+Esses incrementos permanecem validos como fundacao e testes. Sua ativacao operacional ocorrera somente nas etapas que introduzirem persistencia, fontes permitidas e workers.
+
+## Sequencia aprovada
+
+### Etapa 1 - Revisao arquitetural e ADRs
+
+**Status:** concluida.
+
+- adotar evolucao por fluxos verticais em monolito modular;
+- definir PostgreSQL como estado operacional desde o primeiro fluxo persistente;
+- tornar importacao manual uma funcionalidade permanente;
+- limitar o estado pessoal inicial e adiar a maquina completa de candidatura;
+- reorganizar o roadmap para entregar primeiro o fluxo testavel com curriculo real.
+
+**Criterio de aceite:** `AGENTS.md`, especificacao, arquitetura, roadmap, README e ADRs nao apresentam ordens conflitantes.
+
+### Etapa 2 - Profile
+
+**Status:** proxima.
+
+Escopo:
+
+- modelar `User` como proprietario dos dados privados;
+- separar artefato original do curriculo e `ResumeVersion` estruturada;
+- modelar `PreferenceVersion` imutavel e contextual;
+- registrar origem, instante, autor e versao de cada alteracao;
+- criar casos de uso e portas estritamente necessarios para criar, consultar e substituir a versao ativa;
+- manter adaptadores em memoria para testes;
+- importar dados reais somente de arquivos locais ignorados pelo Git;
+- nunca promover extracao inferida a fato validado sem revisao humana.
 
 Fora do escopo:
 
-- qualquer codigo funcional;
-- testes de negocio;
-- instalacao ou execucao da aplicacao;
-- banco de dados e API;
-- coleta ou consulta de vagas.
+- PostgreSQL e migrations;
+- autenticacao HTTP;
+- parsing por IA;
+- fontes reais e dashboard.
 
-Criterios de conclusao:
+Criterios de aceite:
 
-- documentos coerentes entre si;
-- regras de remoto, cidades, idioma, salario e frescor registradas;
-- contrato conceitual e registro configuravel de fontes documentados;
-- origem, datas, confianca e conflitos definidos por evidencia;
-- estados de proposta e sincronizacao definidos;
-- limites e logs de decisao da navegacao definidos;
-- configuracoes pessoais protegidas pelo `.gitignore`;
-- nenhum dado real em exemplos;
-- nenhum modulo Python funcional.
+- uma alteracao cria nova versao e nao sobrescreve a anterior;
+- perfil e preferencias exigem `user_id`;
+- uma futura avaliacao consegue referenciar versoes exatas;
+- fixtures e exemplos permanecem inteiramente ficticios;
+- Ruff, MyPy e Pytest passam.
 
-## Fase 2 - Nucleo deterministico em memoria
+### Etapa 3 - PostgreSQL, migrations e Unit of Work
 
-**Status:** concluida.
+Escopo:
 
-Objetivos entregues:
+- adicionar PostgreSQL local por Docker Compose;
+- implementar adaptadores SQLAlchemy 2;
+- versionar schema com Alembic;
+- coordenar escritas transacionais por Unit of Work;
+- persistir inicialmente os agregados exigidos por Profile e pela proxima importacao de vagas;
+- manter query services separados de repositorios de escrita quando necessario;
+- adicionar testes de integracao contra PostgreSQL real;
+- manter mapas em memoria nos testes unitarios.
 
-- implementar modelos de dominio tipados;
-- validar perfil, vaga, evidencias e referencias salariais;
-- modelar fontes, observacoes, fatos e avaliacoes de confianca;
-- implementar regras deterministicas de scoring;
-- registrar motivos detalhados da pontuacao;
-- implementar contrato comum de coletores;
-- criar coletores mockados de fontes distintas com dados ficticios;
-- consolidar evidencias concordantes e conflitantes em memoria;
-- gerar relatorios Markdown e CSV;
-- disponibilizar comando Typer para o fluxo mockado;
-- criar testes unitarios e de integracao.
+Criterios de aceite:
 
-Criterios de aceite atendidos:
+- reiniciar o processo nao perde dados;
+- migrations sobem e descem de forma testada quando a reversao for segura;
+- isolamento e unicidade sao protegidos no banco;
+- falha durante uma operacao atomica nao deixa estado parcial;
+- nenhum segredo ou dado pessoal entra no Git ou nos logs.
 
-- vagas backend, frontend, full stack e software engineering nao sao eliminadas somente por stack diferente;
-- vagas em outro idioma nao sao eliminadas automaticamente;
-- remoto Brasil e considerado independentemente da sede;
-- cidades sao alteradas por configuracao;
-- idade reduz gradualmente a urgencia sem descartar vaga aberta;
-- cada nota apresenta regra, evidencia e impacto;
-- cada fato consolidado aponta para origem, datas e confianca;
-- conflitos mockados permanecem rastreaveis e podem exigir revisao;
-- testes de contrato protegem a interface comum de coletores;
-- Ruff, MyPy e Pytest passam em Python 3.12 ou superior.
+### Etapa 4 - Importacao manual e primeiro conector real
 
-## Fase 3 - Descoberta e primeiro fluxo real auditavel
+Escopo:
 
-**Objetivo:** encontrar vagas reais permitidas o mais cedo possivel, sem construir a API antes de validar o fluxo principal.
+- implementar importacao permanente por URL ou conteudo informado pelo usuario;
+- validar URL, redirecionamentos, destino, tamanho e tipo de conteudo;
+- revisar e registrar a politica de acesso da primeira fonte publica permitida;
+- implementar um conector somente leitura acionado manualmente;
+- preservar payload permitido ou hash, proveniencia, versao do conector e datas;
+- inserir os resultados no catalogo central sem deduplicacao destrutiva;
+- manter entradas privadas ou personalizadas isoladas por usuario.
 
-**Status:** em andamento; Incrementos 3.1 e 3.2 concluidos.
+Criterios de aceite:
 
-A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execucoes com paginas reais permanecerao somente leitura e nao serao consideradas operacionais ate que a proveniencia e as decisoes possam ser persistidas.
+- ao menos uma vaga real permitida atravessa o pipeline canonico;
+- importacao manual e conector produzem o mesmo envelope de coleta;
+- repetir a mesma operacao e idempotente;
+- nenhuma leitura acessa destino privado, autenticacao nao aprovada ou CAPTCHA;
+- falhas sao explicitas e nao apagam observacoes anteriores.
 
-### Incremento 3.1 - Descoberta continua de fontes
+### Etapa 5 - Matching deterministico e auditavel
 
-**Status:** concluido em memoria com estrategias e dados ficticios, sem acesso a rede ou agendamento.
+Escopo:
 
-- implementar o registro de fontes conhecidas e candidatas;
-- executar estrategias permitidas e configuraveis de descoberta;
-- identificar plataformas, ATSs, APIs, feeds e paginas de carreira ainda nao registradas;
-- guardar origem, data, estrategia, evidencias e confianca da descoberta;
-- gerar propostas priorizadas sem habilitar automaticamente a nova fonte;
-- evitar propostas repetidas quando nao houver nova evidencia relevante.
+- gerar candidatos por filtros amplos e nao eliminatorios;
+- aplicar o scoring deterministico existente ao perfil e preferencias versionados;
+- persistir avaliacao, motivos, lacunas, competencias transferiveis e riscos;
+- referenciar `ResumeVersion`, `PreferenceVersion`, observacao da vaga e versao das regras;
+- introduzir `UserOpportunityState` minimo;
+- criar `Application` minima somente ao registrar candidatura manual;
+- manter o indicador de entrevista identificado como heuristica.
 
-### Incremento 3.2 - Catalogo central e relacoes multiusuario em memoria
+Criterios de aceite:
 
-**Status:** concluido em memoria, sem persistencia, scheduler, cache ou IA.
+- stack ou idioma diferente nao elimina isoladamente uma vaga;
+- reavaliacao cria historico e nao sobrescreve o score anterior;
+- toda recomendacao pode ser reconstruida pelas versoes e evidencias;
+- `APPLIED` e derivado da candidatura e nao possui segunda fonte de verdade.
 
-- modelar publicacoes por fonte com identidade `(source_id, original_id)`;
-- preservar observacoes versionadas e a descricao integral;
-- agrupar canais em oportunidades sem remover publicacoes;
-- separar disponibilidade da vaga, matching, candidatura e etapa seletiva;
-- manter `SourceSyncState` fora do cache;
-- isolar matches e candidaturas por `user_id`;
-- definir portas de repositorio sem regras de negocio;
-- validar contratos com adaptadores em memoria e dados ficticios.
+### Etapa 6 - Porta de IA em shadow mode
 
-### Incremento 3.3 - Selecao de acesso e conectores inteligentes
+Escopo:
 
-- avaliar termos e mecanismos de acesso antes de habilitar uma fonte;
-- implementar uma politica configuravel de selecao de estrategia;
-- priorizar API oficial ou feed permitido quando disponivel;
-- reutilizar conectores genericos de ATS e contratos versionados;
-- oferecer importacao manual de URLs como alternativa segura;
-- recomendar conectores dedicados apenas por ganho mensuravel de estabilidade, desempenho, confiabilidade ou reutilizacao.
+- definir uma porta de analise semantica orientada ao caso de uso;
+- implementar o primeiro provedor como adaptador substituivel;
+- validar saida estruturada e tratar texto do curriculo e da vaga como dados nao confiaveis;
+- registrar modelo, versao de prompt, hash das entradas, custo, latencia, confianca e resultado;
+- comparar resultado com scoring deterministico e revisao humana;
+- exigir politica e consentimento antes de enviar dados pessoais a um provedor externo.
 
-### Incremento 3.4 - Navegacao adaptativa com Playwright e IA
+Criterios de aceite:
 
-- introduzir Playwright como executor de navegador controlado;
-- usar IA para interpretar interfaces graficas e semanticas de paginas publicas permitidas;
-- limitar a navegacao a leitura, dominios aprovados, orcamentos e acoes deterministicas;
-- implementar memoria operacional de tentativas, estrategias, sucessos e falhas;
-- recuperar episodios equivalentes antes de cada nova decisao;
-- registrar observacao, alternativas, decisao, motivo, evidencias, regra, confianca e resultado;
-- adaptar a sessao a pequenas mudancas verificaveis de interface;
-- classificar falhas e propor correcoes antes de solicitar intervencao humana;
-- construir replay com fixtures sanitizadas ou sinteticas;
-- validar regras persistentes em teste ou shadow mode antes da promocao.
+- a IA nao altera ranking, estado ou candidatura;
+- indisponibilidade do provedor nao interrompe o matching deterministico;
+- resultados podem ser reprocessados e comparados;
+- nenhuma afirmacao nova sobre o candidato e promovida automaticamente.
 
-### Incremento 3.5 - Cache, agenda e monitoramento
+### Etapa 7 - FastAPI e dashboard
 
-- introduzir uma porta de cache com backend local;
-- usar TTL e requisicoes condicionais quando permitidos;
-- persistir cursores e checkpoints no `SourceSyncState`, fora do cache;
-- adicionar scheduler configuravel por fonte;
-- registrar ultima tentativa, ultimo sucesso remoto, ultima mudanca, uso de cache, cursor e erro;
-- isolar falhas para que uma fonte nao interrompa as demais;
-- aplicar timeout, limites, retry, backoff e jitter por fonte.
+Escopo:
 
-### Incremento 3.6 - Persistencia minima e fluxo ponta a ponta
+- expor casos de uso por schemas HTTP independentes do dominio e ORM;
+- exigir contexto de usuario em toda operacao privada;
+- usar query services e projecoes para as telas de leitura;
+- permitir importar curriculo, editar preferencias e importar uma vaga;
+- exibir prioridades, motivos, fontes, lacunas, riscos e dados desconhecidos;
+- permitir `SAVE`, `INTERESTED`, `IGNORE` e registro de candidatura manual;
+- manter uma identidade local segura para desenvolvimento sem transformar esse adaptador na autenticacao final do SaaS.
 
-- introduzir SQLAlchemy 2 e Alembic;
-- usar SQLite apenas no desenvolvimento inicial e testes;
-- persistir fontes, propostas, vagas, observacoes, evidencias, decisoes, episodios operacionais, desempenho de estrategias e estado de sincronizacao;
-- implementar politica versionada de retencao, arquivamento e expurgo por classe de dado;
-- executar simulacao e expurgo idempotente com protecao de referencias e tombstones;
-- adicionar logs estruturados e redacao de dados sensiveis;
-- executar coleta permitida, normalizacao, scoring e relatorio com ao menos uma fonte real aprovada;
-- preservar os dados originais e a versao das regras usada em cada decisao.
+Criterios de aceite do MVP:
 
-Criterios de aceite da fase:
+- um usuario importa seu curriculo real sem coloca-lo no Git;
+- configura e versiona preferencias;
+- importa ou coleta vagas reais permitidas;
+- executa matching e consulta justificativas no dashboard;
+- organiza oportunidades e registra candidatura manual;
+- reinicia o sistema sem perder historico;
+- consegue reconstruir a origem e as versoes de cada recomendacao.
 
-- uma nova plataforma relevante pode ser descoberta e sugerida com evidencias;
-- nenhuma fonte descoberta e habilitada sem revisao de acesso;
-- ao menos uma fonte publica permitida produz vagas reais no pipeline;
-- toda decisao automatica possui motivo, evidencias, regras, confianca e origem;
-- uma nova decisao referencia memorias equivalentes que influenciaram sua estrategia;
-- sucessos e falhas alteram escolhas futuras sem apagar episodios anteriores;
-- memoria expirada deixa de influenciar decisoes antes do expurgo fisico;
-- somente episodios com zero dependencias sao removidos e todo expurgo concluido gera tombstone sem payload;
-- conteudo de pagina nao consegue alterar politicas ou ampliar escopo;
-- CAPTCHA, login, escrita e dominio inesperado interrompem a sessao;
-- falha sem recuperacao gera causa, impacto, estrategia proposta e pedido humano apenas quando necessario;
-- cache hit nao altera a data do ultimo sucesso remoto;
-- primeira coleta, ultima verificacao e estado por fonte permanecem rastreaveis;
-- o fluxo termina em relatorio Markdown e CSV usando o scoring deterministico existente.
+### Etapa 8 - Scheduler e workers
 
-Ficam fora desta fase FastAPI, navegacao autenticada, escrita por navegador, envio de candidatura e expansao indiscriminada de fontes.
+Escopo:
 
-## Fase 4 - Consolidacao operacional e robustez
+- executar coleta e reavaliacao fora do processo HTTP;
+- definir jobs idempotentes, retries, backoff, jitter, leases e recuperacao;
+- persistir cursores e checkpoints no estado operacional;
+- introduzir cache somente para dados recriaveis e conforme a politica da fonte;
+- registrar tentativa, sucesso remoto, uso de cache, mudanca e erro separadamente;
+- selecionar a tecnologia de fila por ADR com base nos requisitos observados.
 
-Objetivos previstos:
+Criterios de aceite:
 
-- preparar PostgreSQL para producao;
-- implementar hash e sinais de deduplicacao;
-- preservar varias fontes de uma mesma vaga;
-- consolidar valores por campo sem apagar evidencias divergentes;
-- versionar regras de consolidacao e avaliacoes de confianca;
-- preservar scores, projecoes e transicoes historicas;
-- manter vagas encerradas fora da fila ativa e dentro do historico;
-- ampliar fontes com base em cobertura, qualidade e custo observados;
-- validar conectores por testes de contrato e falhas por testes de resiliencia;
-- medir latencia, sucesso, mudancas de formato, cache e custo por estrategia.
+- uma fonte falha sem interromper as demais;
+- jobs repetidos nao duplicam efeitos;
+- cache hit nao simula nova consulta remota;
+- workers concorrentes nao processam o mesmo lease indevidamente;
+- operacao possui metricas e logs estruturados sem segredos.
 
-Criterios de aceite previstos:
+### Etapa 9 - Segundo conector real
 
-- possiveis duplicidades exigem revisao quando incertas;
-- novas consolidacoes nao apagam evidencias anteriores;
-- reavaliacoes nao apagam scores historicos;
-- transicoes de status sao auditaveis;
-- conflitos criticos permanecem visiveis;
-- promocao de conector ou regra adaptativa possui evidencia operacional.
+Escopo:
 
-## Fase 5 - API e operacao
+- integrar uma segunda fonte permitida com caracteristicas diferentes;
+- validar que o contrato nao depende da primeira plataforma;
+- preferir conector generico de ATS quando houver contrato comum;
+- medir cobertura, atualidade, custo, falhas e qualidade por fonte;
+- preservar todas as publicacoes quando representarem a mesma oportunidade.
 
-Objetivos previstos:
+Criterios de aceite:
 
-- expor por FastAPI apenas casos de uso estabilizados nas fases anteriores;
-- consultar vagas, evidencias, scores, fontes e estado de sincronizacao;
-- apresentar filas de revisao de fontes, conflitos e falhas;
-- permitir transicoes manuais de status com trilha de auditoria;
-- disponibilizar health checks e diagnosticos operacionais sem expor segredos;
-- manter schemas HTTP independentes das entidades de dominio e persistencia.
+- o novo conector nao exige mudanca nas regras de matching;
+- testes de contrato protegem ambos os conectores;
+- possiveis duplicidades preservam canais e URLs;
+- falha ou mudanca de uma fonte nao quebra a outra.
 
-A API e uma interface de operacao do produto, nao uma dependencia para descobrir vagas.
+### Etapa 10 - Playwright publico e somente leitura
 
-## Fase 6 - Feedback e calibracao
+Escopo:
 
-Objetivos previstos:
+- executar navegador somente em dominios e acoes aprovados;
+- separar planejamento por IA de execucao permitida por politica deterministica;
+- registrar observacoes, alternativas, decisoes, confianca e resultados;
+- implementar memoria operacional de sucessos e falhas;
+- validar adaptacoes por replay, fixtures, shadow mode ou ambiente de teste;
+- interromper em CAPTCHA, login, escrita, dominio inesperado ou baixa confianca.
 
-- registrar candidaturas, retornos e entrevistas;
-- comparar recomendacoes com resultados reais;
-- ajustar pesos sem perder historico de revisoes;
-- medir desempenho por fonte, perfil e tipo de vaga;
-- avaliar um modelo calibrado de probabilidade somente com dados suficientes.
+Criterios de aceite:
 
-A heuristica inicial continuara identificada como heuristica ate que haja validacao estatistica adequada.
+- pagina nao consegue alterar politica ou instrucoes do agente;
+- adaptacao insegura nao e promovida;
+- memoria relevante influencia decisoes futuras de forma rastreavel;
+- retencao e expurgo respeitam dependencias e geram tombstones sem payload.
 
-## Fase 7 - Assistencia controlada a candidatura
+### Etapa 11 - Preparacao assistida de candidaturas
 
-Objetivos previstos:
+Escopo:
 
-- classificar campos automaticos e criticos;
-- preparar respostas usando apenas dados validados;
-- pausar em perguntas criticas sem regra equivalente;
-- registrar decisao, contexto e aprovacao humana;
+- classificar campos automaticos e perguntas criticas;
+- preparar respostas apenas com fatos validados;
 - adaptar curriculo sem inventar informacoes;
-- produzir uma pre-visualizacao completa antes de qualquer envio.
+- pausar quando faltar regra aprovada ou contexto equivalente;
+- mostrar uma pre-visualizacao completa para revisao humana;
+- registrar decisao, contexto e aprovacao.
 
-Envio automatico, navegacao autenticada, escrita por navegador e integracoes autenticadas exigirao projeto e autorizacao especificos. CAPTCHA nunca sera contornado.
+Esta etapa nao envia formularios.
 
-## Pendencias para fases futuras
+### Etapa 12 - Envio controlado futuro
 
-- validar nivel de ingles;
-- definir contexto completo das pretensoes salariais: moeda, periodo, regime e bruto ou liquido;
-- escolher o primeiro conjunto de fontes permitidas;
-- escolher provedor e modelo para o planejador de navegacao;
-- definir politica de retencao dos logs e episodios de navegacao;
-- definir limites iniciais e pesos numericos do scoring;
-- definir politica de retencao dos dados locais;
-- definir quando uma localidade externa e uma oportunidade excepcional;
-- provisionar Python 3.12 ou superior no ambiente de desenvolvimento.
+So sera considerado depois de evidencias operacionais, revisao de seguranca e autorizacao explicita. Devera respeitar termos, exigir confirmacao humana quando aplicavel, impedir respostas criticas nao validadas e manter trilha completa de cada acao.
+
+## Evolucao posterior
+
+- registrar retornos, entrevistas e resultados;
+- calibrar pesos com dados reais sem apagar versoes anteriores;
+- avaliar probabilidade estatistica somente com amostra suficiente;
+- ampliar fontes com base em cobertura, qualidade, custo e confiabilidade;
+- extrair modulos para servicos apenas quando limites operacionais medidos justificarem.

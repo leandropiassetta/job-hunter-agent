@@ -2,15 +2,18 @@
 
 ## 1. Status do documento
 
-Este documento descreve componentes implementados e planejados. A Fase 2 e os Incrementos 3.1 e 3.2 implementam dominio, configuracao, consolidacao, scoring, descoberta ficticia de fontes, catalogo SaaS tipado, repositorios em memoria, relatorios e CLI.
+Este documento descreve componentes implementados e planejados. A Fase 2 e os Incrementos 3.1 e 3.2 implementam dominio, configuracao, consolidacao, scoring, descoberta ficticia de fontes, catalogo SaaS tipado, repositorios em memoria, relatorios e CLI. A revisao arquitetural posterior esta registrada em `docs/adr/`.
 
-Continuam planejados: persistencia, deduplicacao heuristica de vagas, API, cache, scheduler, fontes reais, matching por IA, Playwright e navegacao por IA.
+O proximo incremento funcional implementara somente Profile. Persistencia, fontes reais, matching por IA, API, scheduler e Playwright entram na ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 
 A arquitetura deve permanecer modular sem introduzir camadas que nao removam uma dependencia real. As principais diretrizes sao:
 
+- monolito modular evoluido por fluxos verticais verificaveis;
+- MVP como primeiro fluxo habilitado do produto final, nao como sistema paralelo;
 - dominio independente de frameworks e fontes externas;
+- casos de uso independentes de ORM, HTTP, filas e provedores de IA;
 - regras de negocio deterministicas antes de qualquer analise por IA;
 - configuracao externa, validada e versionada;
 - conectores independentes por fonte;
@@ -20,28 +23,24 @@ A arquitetura deve permanecer modular sem introduzir camadas que nao removam uma
 - dados pessoais fora do controle de versao;
 - automacao de candidatura somente com revisao e autorizacao especificas.
 
+Cada incremento devera responder se continuara valido em producao, se introduz acoplamento desnecessario, se cria uma migracao futura insegura e se alguma abstracao ainda nao possui necessidade demonstravel. Qualidade de producao nao significa implementar toda a visao antecipadamente: significa preservar invariantes, rastreabilidade e evolucao segura no proximo fluxo validavel.
+
 ## 3. Contexto futuro
 
 ```text
-Fontes permitidas -> Coletores isolados -> Observacoes imutaveis
-                                              |
-                                              v
-                              Normalizacao e fatos evidenciados
-                                              |
-                                              v
-                               Deduplicacao e consolidacao
-                                              |
-                            +-----------------+-----------------+
-                            |                                   |
-                            v                                   v
-                      Persistencia                Conflitos e revisao humana
-                            |
-Perfil local -> Regras configuradas -> Scoring -> Relatorios e API
+Usuario -> ResumeVersion -> PreferenceVersion
+                                  |
+                                  v
+Fontes permitidas -> SourcePosting/Observation -> Opportunity
+                                                   |
+                                                   v
+                                     Matching deterministico
+                                                   |
+                                                   v
+                                          Dashboard do usuario
 
-Descoberta permitida -> Fontes candidatas -> Revisao humana -> Registro de fontes
-                                                               |
-                                                               v
-                                                Agenda e politicas de consulta
+Descoberta -> Proposta -> Revisao -> SourceRegistry -> Coleta central
+Importacao manual -------------------------------> Pipeline canonico
 ```
 
 O fluxo deve conservar a origem de cada campo relevante. Uma transformacao nao pode apagar o valor original recebido da fonte, e um valor consolidado deve apontar para todas as evidencias que o sustentam ou contradizem.
@@ -60,7 +59,7 @@ SourceRegistry -> SourceSyncState -> SourcePosting -> SourceObservation
                       |                                               |
              UserJobMatch do usuario A                       UserJobMatch do usuario B
                       |                                               |
-                 Application A                                  Application B
+          UserOpportunityState A                      UserOpportunityState B
 ```
 
 `SourcePosting` preserva a publicacao de cada canal. `Opportunity` apenas relaciona publicacoes provavelmente equivalentes; o agrupamento nunca apaga LinkedIn, Indeed, pagina oficial ou outra evidencia.
@@ -73,6 +72,16 @@ O coletor normaliza somente campos explicitos e preserva o conteudo original per
 
 A coleta central usara planos de cobertura derivados da demanda agregada. Fontes publicas compartilhadas poderao ser centrais; fontes autenticadas, personalizadas ou restritas exigirao fluxos especificos por usuario e permissao.
 
+### 3.2 Estado minimo do usuario
+
+Disponibilidade da publicacao, avaliacao de matching e decisao pessoal sao dimensoes independentes. O relacionamento inicial usa `NEW`, `SAVED`, `INTERESTED` ou `IGNORED`.
+
+Uma candidatura manual cria uma `Application` minima com usuario, oportunidade, publicacao, canal e instante. `APPLIED` e uma projecao derivada da existencia desse registro. A maquina detalhada de candidatura atualmente modelada em memoria e exploratoria, nao faz parte do contrato persistente do MVP e devera ser reavaliada antes de qualquer migration.
+
+### 3.3 Importacao manual
+
+A importacao manual e um adaptador permanente. URL ou conteudo informado pelo usuario entram no mesmo pipeline de politica de acesso, normalizacao, catalogo, deduplicacao, matching e auditoria. O adaptador nao pode acessar destino privado, autenticado ou inesperado e deve manter dados personalizados no escopo do usuario.
+
 ## 4. Estrutura de diretorios
 
 ```text
@@ -80,7 +89,7 @@ src/job_hunter/
   api/              # Rotas e contratos HTTP futuros
   application/      # Casos de uso e portas de repositorio
   domain/           # Entidades, valores, enums e invariantes atuais
-  infrastructure/   # Repositorios em memoria; persistencia futura
+  infrastructure/   # Adaptadores em memoria atuais; PostgreSQL planejado
   collectors/       # Porta comum e adaptadores ficticios atuais
   discovery/        # Descoberta e propostas de novas fontes
   navigation/       # Navegacao adaptativa e memoria futura
@@ -95,6 +104,7 @@ tests/
 config/
   local/             # Dados reais, ignorados pelo Git
 docs/                # Decisoes, produto e evolucao
+  adr/               # Registros de decisoes arquiteturais
 scripts/             # Operacoes locais futuras
 ```
 
@@ -144,7 +154,9 @@ Orquestrara casos de uso sem conhecer detalhes de HTTP ou SQL. Casos de uso prev
 
 Implementa adaptadores para portas definidas pela aplicacao. Os repositorios apenas armazenam, consultam e protegem unicidade, referencias e isolamento por usuario; nao calculam score, nao agrupam oportunidades e nao decidem transicoes.
 
-Os adaptadores atuais usam mapas em memoria e copias profundas para validar contratos sem compartilhar mutacoes acidentais. Eles nao oferecem durabilidade, concorrencia entre processos ou transacoes e serao substituidos por persistencia apenas depois que os modelos estiverem estabilizados.
+Os adaptadores atuais usam mapas em memoria e copias profundas para validar contratos sem compartilhar mutacoes acidentais. Eles permanecerao como ferramentas de teste, mas nao oferecem durabilidade, concorrencia entre processos ou transacoes.
+
+O primeiro fluxo persistente usara PostgreSQL, SQLAlchemy 2 e Alembic. Casos de uso de escrita coordenarao transacoes por Unit of Work. Consultas do dashboard poderao usar query services e projecoes tipadas sem obrigar a reconstrucao de agregados de escrita.
 
 ### Collectors
 
@@ -222,7 +234,7 @@ O resultado nao pode conter somente uma nota final. As dimensoes permanecem aces
 
 ### Infrastructure
 
-Contera adaptadores para SQLAlchemy, PostgreSQL, SQLite de desenvolvimento, HTTPX, cache, agenda, relogio e logs estruturados. O dominio dependera de protocolos, nunca dessas implementacoes.
+Contera adaptadores para SQLAlchemy, PostgreSQL, HTTPX, cache, agenda, relogio e logs estruturados. O dominio dependera de protocolos, nunca dessas implementacoes. PostgreSQL sera usado tambem no fluxo operacional local; adaptadores em memoria atenderao testes unitarios.
 
 ### API
 
@@ -425,22 +437,22 @@ Armazena dimensoes, motivos, recomendacao, revisao das regras e instantes da ava
 
 ### StatusTransition
 
-Registra status anterior, novo status, data, ator e motivo. Uma vaga encerrada e marcada como `EXPIRADA`; o registro nao e apagado.
+Registra estado anterior, novo estado, data, ator e motivo dentro de uma dimensao explicita. Disponibilidade da publicacao, estado do matching e decisao pessoal do usuario nao compartilham a mesma maquina. Uma publicacao encerrada sai da fila ativa sem apagar seu registro.
 
 ## 8. Descoberta, navegacao, monitoramento e cache
 
 ### Sequencia do primeiro fluxo real
 
-A primeira entrega com fontes reais sera uma fatia vertical dividida em incrementos:
+O primeiro fluxo real seguira a ordem registrada no roadmap:
 
-1. descobrir e registrar plataformas candidatas;
-2. selecionar a estrategia permitida e reutilizar conectores existentes;
-3. navegar com Playwright e IA quando nao houver API ou feed permitido;
-4. adicionar cache, agenda e estado de sincronizacao por fonte;
-5. persistir evidencias e decisoes antes de considerar o fluxo operacional;
-6. executar normalizacao, scoring e relatorio sobre vagas reais permitidas.
+1. versionar usuario, curriculo e preferencias;
+2. introduzir PostgreSQL, migrations e Unit of Work;
+3. importar manualmente uma vaga e ativar um conector permitido somente leitura;
+4. executar matching deterministico e auditavel;
+5. avaliar IA em shadow mode;
+6. disponibilizar FastAPI e dashboard para concluir o MVP testavel.
 
-FastAPI nao participa desse caminho critico e sera adicionada depois que os casos de uso estiverem estabilizados.
+Scheduler, segundo conector e Playwright entram depois desse fluxo. A descoberta ficticia ja implementada permanece como fundacao, mas nao habilita fontes nem antecipa navegacao.
 
 ### Descoberta configuravel
 
@@ -618,11 +630,13 @@ A deduplicacao usara sinais progressivos:
 
 Casos incertos serao marcados como possiveis duplicidades. A consolidacao preservara todas as fontes e URLs observadas.
 
-## 12. Persistencia futura
+## 12. Persistencia operacional planejada
 
-PostgreSQL sera o banco de producao. SQLite podera ser usado apenas para desenvolvimento inicial e testes. SQLAlchemy 2 sera a camada de persistencia e Alembic controlara migrations.
+PostgreSQL sera usado desde o primeiro fluxo operacional persistente, inclusive no desenvolvimento local por Docker Compose. SQLAlchemy 2 implementara os adaptadores e Alembic controlara migrations. SQLite nao sera a referencia do fluxo operacional; mapas em memoria continuarao atendendo testes unitarios que nao exercitem persistencia.
 
-Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, status e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito.
+Escritas que atravessarem mais de um repositorio serao coordenadas por Unit of Work. Repositorios permanecerao orientados a agregados e invariantes de armazenamento. Consultas do dashboard poderao usar projecoes e query services proprios, sem colocar regras de negocio no adaptador de leitura.
+
+Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, estados pessoais e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito, respeitando a politica explicita de expurgo.
 
 ## 13. Seguranca e observabilidade
 
@@ -660,8 +674,14 @@ LangGraph e modelos de linguagem ficam fora dos primeiros incrementos determinis
 
 ## 15. Decisoes registradas
 
+Os ADRs em `docs/adr/` sao a fonte autoritativa para decisoes que possuem contexto e consequencias proprias. A tabela abaixo resume decisoes complementares.
+
 | Decisao | Motivo |
 | --- | --- |
+| Fluxos verticais em monolito modular | Validar resultados reais sem criar um MVP paralelo ou microservicos prematuros |
+| PostgreSQL no primeiro fluxo persistente | Evitar divergencias tardias de concorrencia, tipos e migrations |
+| Importacao manual permanente | Cobrir vagas sem conector usando o mesmo pipeline auditavel |
+| Estado pessoal minimo | Evitar antecipar a maquina completa de candidatura e duas fontes de verdade para `APPLIED` |
 | Configuracao pessoal fora do Git | Reduzir exposicao de dados pessoais |
 | Regras versionadas e configuraveis | Permitir ajuste sem alterar logica central e preservar auditoria |
 | Dominio independente | Evitar acoplamento com frameworks e fontes |

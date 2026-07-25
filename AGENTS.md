@@ -3,12 +3,30 @@
 ## Estado atual
 
 - A Fase 2 e os Incrementos 3.1 e 3.2 possuem nucleo deterministico em memoria, scoring e descoberta ficticia auditavel de novas fontes.
-- Nao adicionar persistencia, API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA ate autorizacao explicita para o proximo incremento.
+- A revisao arquitetural esta registrada em ADRs; o proximo incremento funcional e Profile, com `User`, `ResumeVersion` e `PreferenceVersion`.
+- Nao antecipar persistencia, API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
-- Nao fazer commits sem autorizacao explicita do usuario.
+- Ao concluir mudancas validadas, criar commit e fazer push da branch atual por padrao, salvo instrucao contraria do usuario.
+- Nao abrir pull request sem solicitacao especifica.
+
+## Evolucao do produto
+
+- Construir um monolito modular por fluxos verticais verificaveis, sem criar um MVP paralelo.
+- Implementar somente o necessario para o proximo fluxo validavel, com invariantes e caminho de evolucao compativeis com producao.
+- Criar uma abstracao apenas quando ela proteger uma fronteira, variacao, risco ou necessidade identificada.
+- Manter dominio e casos de uso com qualidade de producao; mocks, mapas em memoria e adaptadores locais sao implementacoes permanentes de teste e desenvolvimento.
+- Nao promover codigo experimental a contrato persistente sem revisao explicita.
+- Adicionar eventos de dominio, filas ou processamento distribuido somente quando houver consumidores, limites transacionais ou requisitos de resiliencia concretos.
+- Usar PostgreSQL desde o primeiro fluxo operacional persistente; mapas em memoria continuam para testes unitarios.
+- Coordenar escritas relacionadas por Unit of Work e permitir query services tipados para leituras do dashboard.
+- Antes de cada incremento, responder:
+  1. Esta implementacao continuara valida em producao?
+  2. Existe acoplamento desnecessario?
+  3. Alguma simplificacao obrigara reescrita ou migracao insegura?
+  4. Existe uma abstracao sem necessidade atual ou previsivel demonstravel?
 
 ## Produto
 
@@ -42,6 +60,8 @@
 - Descobrir novas plataformas por estrategias permitidas e registrar propostas de conectores ainda nao integrados.
 - Nunca habilitar automaticamente uma fonte descoberta; exigir revisao de acesso, utilidade e termos.
 - Preferir conectores reutilizaveis de ATS ou API a um conector exclusivo por empresa quando o contrato for comum.
+- Tratar a importacao manual por URL ou conteudo como funcionalidade permanente e submetida ao mesmo pipeline canonico, politicas e auditoria das demais fontes.
+- Validar URLs manuais contra SSRF, redirecionamentos inesperados, credenciais incorporadas e destinos privados antes de qualquer leitura.
 - Monitorar cada fonte com agenda, cursor, limites, retry, backoff e cache configuraveis.
 - Registrar separadamente ultima tentativa, ultimo sucesso remoto, ultima mudanca e ultimo erro por fonte.
 - Uma leitura de cache nao pode ser registrada como nova consulta remota.
@@ -63,6 +83,14 @@
 - Nao contornar CAPTCHA, autenticacao, limites de acesso ou termos de uso.
 - Nao implementar envio de candidaturas sem uma fase especifica, revisao humana e autorizacao explicita.
 - Nao registrar credenciais, tokens ou dados confidenciais em logs.
+
+## Estado pessoal da oportunidade
+
+- Manter inicialmente apenas `NEW`, `SAVED`, `INTERESTED` e `IGNORED` no relacionamento usuario-oportunidade.
+- Criar uma `Application` minima somente quando uma candidatura manual for registrada.
+- Derivar `APPLIED` da existencia da candidatura; nao persistir duas fontes de verdade para o mesmo fato.
+- Nao implementar agora maquina de entrevistas, rejeicoes, propostas ou etapas seletivas.
+- Manter disponibilidade global da vaga, resultado do matching e decisao pessoal do usuario como dimensoes independentes.
 
 ## Arquitetura futura
 
