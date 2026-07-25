@@ -4,28 +4,32 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2 entrega um pipeline deterministico inteiramente local e em memoria:
+A Fase 2 e os Incrementos 3.1 e 3.2 entregam uma base deterministica local e em memoria:
 
-- modelos Pydantic para perfil, vagas, fontes, evidencias, confianca e scoring;
-- carregamento validado de perfil e regras TOML;
-- contrato comum e dois coletores ficticios;
-- consolidacao por chave explicita com preservacao de conflitos;
-- scoring configuravel e explicado regra por regra;
-- relatorios Markdown e CSV;
-- CLI Typer;
+- pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
+- registro tipado e configuravel de fontes e estrategias de descoberta;
+- modelos auditaveis de evidencias, candidatos, propostas e decisoes;
+- estrategias ficticias independentes e isoladas contra falhas;
+- consolidacao conservadora de fontes por dominio e evidencia;
+- propostas que sempre exigem revisao e nunca habilitam uma fonte;
+- relatorio Markdown e comando CLI para a descoberta ficticia;
+- catalogo central com publicacoes e observacoes versionadas;
+- oportunidades nao destrutivas, matches e candidaturas isolados por usuario;
+- estado de sincronizacao e repositorios tipados em memoria;
 - testes unitarios, de integracao e de contrato.
 
-Ainda nao estao implementados persistencia, deduplicacao heuristica, FastAPI, fontes reais, cache, descoberta de plataformas, navegacao por IA ou automacao de candidatura.
+Todo comportamento executavel continua sem rede e usa somente dados ficticios.
+
+Ainda nao estao implementados persistencia, deduplicacao heuristica de vagas, FastAPI, fontes reais, cache, scheduler, Playwright, navegacao por IA ou automacao de candidatura.
 
 ## Proximo incremento
 
-A Fase 3 priorizara o primeiro resultado util com fontes reais permitidas:
+O Incremento 3.3 tratara da selecao segura de acesso e conectores inteligentes:
 
-1. descoberta continua e propostas de novas plataformas;
-2. selecao de APIs, feeds, conectores reutilizaveis ou navegacao Playwright/IA;
-3. cache, scheduler e monitoramento por fonte;
-4. persistencia minima de evidencias e decisoes;
-5. coleta, scoring e relatorio ponta a ponta.
+1. avaliar permissao e termos antes de habilitar qualquer fonte;
+2. selecionar entre API, feed, pagina publica e importacao manual;
+3. reutilizar contratos e conectores genericos quando forem estaveis;
+4. validar a primeira estrategia real somente leitura em um incremento separado.
 
 FastAPI fica para depois da estabilizacao desses casos de uso.
 
@@ -64,7 +68,7 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 
 - `config/candidate_profile.example.toml`: formato conceitual do perfil local.
 - `config/business_rules.example.toml`: regras e prioridades iniciais configuraveis.
-- `config/sources.example.toml`: registro e politicas conceituais das fontes permitidas.
+- `config/sources.example.toml`: registro tipado e politicas das fontes permitidas.
 - `config/navigation.example.toml`: limites conceituais da navegacao adaptativa.
 - `config/retention.example.toml`: ciclo de vida e expurgo auditavel por classe de dado.
 - `.env.example`: caminhos e valores nao sensiveis.
@@ -81,13 +85,13 @@ O arquivo de exemplo de regras registra como proposta inicial:
 - explicacoes obrigatorias para scores futuros;
 - separacao das tres referencias salariais.
 
-O exemplo de fontes define proveniencia obrigatoria, avaliacao de confianca por evidencia, consolidacao por campo, descoberta, agenda, cache, isolamento de falhas e conectores externos desabilitados ate revisao de permissao.
+O exemplo de fontes alimenta a descoberta ficticia e define proveniencia, confianca por evidencia, consolidacao, allowlist de estrategias e propostas sujeitas a revisao. Agenda, cache e conectores externos permanecem desabilitados.
 
 O exemplo de navegacao define estrategia de acesso, acoes permitidas, condicoes de parada, orcamento, confianca, memoria, tratamento de falhas, replay e criterios de promocao de conectores. A navegacao permanece desabilitada.
 
 O exemplo de retencao separa memoria ativa, arquivo e expurgo. Seus prazos sao ilustrativos, a politica permanece desabilitada e deve ser revisada antes do uso operacional.
 
-Os pesos de `business_rules.example.toml` alimentam o scoring atual. Os arquivos de fontes, navegacao e retencao continuam apenas declarativos e desabilitados.
+Os pesos de `business_rules.example.toml` alimentam o scoring atual. O registro de fontes alimenta a descoberta ficticia; navegacao, monitoramento, cache e retencao continuam desabilitados.
 
 ## Execucao local
 
@@ -97,12 +101,14 @@ Requisitos: Python 3.12 ou superior.
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 .venv/bin/job-hunter mock-report
+.venv/bin/job-hunter mock-discovery-report
 ```
 
-O comando usa um perfil, empresas e vagas ficticios e gera:
+Os comandos usam somente dados ficticios e geram:
 
 - `reports/generated/mock_jobs.md`;
 - `reports/generated/mock_jobs.csv`.
+- `reports/generated/mock_source_discovery.md`.
 
 Um perfil local validado pode ser informado com `--profile config/local/candidate_profile.toml`. O arquivo permanece ignorado pelo Git.
 
@@ -137,12 +143,12 @@ docs/                      Produto, arquitetura e roadmap
 scripts/                   Operacoes locais futuras
 src/job_hunter/
   api/                     FastAPI futuro
-  application/             Consolidacao e pipeline em memoria
+  application/             Casos de uso e orquestracao em memoria
   collectors/              Contrato e adaptadores ficticios
   config/                  Carregamento e validacao TOML
-  discovery/               Descoberta e propostas de fontes futuras
+  discovery/               Descoberta ficticia e propostas de fontes
   domain/                  Modelos e invariantes Pydantic
-  infrastructure/          Banco, HTTP e logging futuros
+  infrastructure/          Repositorios em memoria; banco futuro
   navigation/              Navegacao adaptativa e memoria futuras
   reports/                 Renderizadores Markdown e CSV
   scoring/                 Regras deterministicas atuais
@@ -150,7 +156,7 @@ tests/
   contract/                Contratos dos coletores ficticios
   integration/             Testes do pipeline, relatorios e CLI
   replay/                  Reproducao de navegacoes futuras
-  unit/                    Testes de dominio, configuracao e scoring
+  unit/                    Dominio, repositorios, configuracao e scoring
 ```
 
 ## Ferramentas

@@ -2,9 +2,9 @@
 
 ## 1. Status do documento
 
-Este documento descreve componentes implementados e planejados. A Fase 2 implementa dominio, configuracao de regras, consolidacao em memoria, scoring, coletores ficticios, relatorios e CLI.
+Este documento descreve componentes implementados e planejados. A Fase 2 e os Incrementos 3.1 e 3.2 implementam dominio, configuracao, consolidacao, scoring, descoberta ficticia de fontes, catalogo SaaS tipado, repositorios em memoria, relatorios e CLI.
 
-Continuam planejados: persistencia, deduplicacao heuristica, API, cache, agenda, fontes reais, descoberta e navegacao por IA. Diretorios vazios representam somente essas responsabilidades futuras.
+Continuam planejados: persistencia, deduplicacao heuristica de vagas, API, cache, scheduler, fontes reais, matching por IA, Playwright e navegacao por IA.
 
 ## 2. Diretrizes
 
@@ -46,14 +46,41 @@ Descoberta permitida -> Fontes candidatas -> Revisao humana -> Registro de fonte
 
 O fluxo deve conservar a origem de cada campo relevante. Uma transformacao nao pode apagar o valor original recebido da fonte, e um valor consolidado deve apontar para todas as evidencias que o sustentam ou contradizem.
 
+### 3.1 Catalogo central e isolamento multiusuario
+
+Vagas e evidencias publicas sao coletadas uma vez e permanecem no catalogo compartilhado. Perfis, avaliacoes, candidaturas, respostas aprovadas, decisoes humanas e memoria privada sao sempre isolados por `user_id`. Uma vaga pode atender varios usuarios sem compartilhar score, justificativa ou estado de candidatura.
+
+```text
+SourceRegistry -> SourceSyncState -> SourcePosting -> SourceObservation
+                                              |
+                                              v
+                                         Opportunity
+                                              |
+                      +-----------------------+-----------------------+
+                      |                                               |
+             UserJobMatch do usuario A                       UserJobMatch do usuario B
+                      |                                               |
+                 Application A                                  Application B
+```
+
+`SourcePosting` preserva a publicacao de cada canal. `Opportunity` apenas relaciona publicacoes provavelmente equivalentes; o agrupamento nunca apaga LinkedIn, Indeed, pagina oficial ou outra evidencia.
+
+`SourceObservation` e append-only e registra cada versao observada. A projecao atual pode mudar, mas descricao, status e salario anteriores continuam reconstruiveis. A identidade inicial e `(source_id, original_id)`; fontes sem identificador estavel exigirao uma regra explicita posterior.
+
+`SourceSyncState` e estado operacional persistente, nao cache. Cursores, ultima tentativa, ultimo sucesso remoto, ultima mudanca, erros e proxima consulta permitida devem sobreviver a limpeza do cache.
+
+O coletor normaliza somente campos explicitos e preserva o conteudo original permitido ou seu hash. Enriquecimento por IA sera um processo posterior, versionado e reexecutavel, sem acesso a ferramentas ou autoridade para alterar politicas.
+
+A coleta central usara planos de cobertura derivados da demanda agregada. Fontes publicas compartilhadas poderao ser centrais; fontes autenticadas, personalizadas ou restritas exigirao fluxos especificos por usuario e permissao.
+
 ## 4. Estrutura de diretorios
 
 ```text
 src/job_hunter/
   api/              # Rotas e contratos HTTP futuros
-  application/      # Consolidacao e pipeline em memoria
+  application/      # Casos de uso e portas de repositorio
   domain/           # Entidades, valores, enums e invariantes atuais
-  infrastructure/   # Persistencia, HTTP, relogio e logging
+  infrastructure/   # Repositorios em memoria; persistencia futura
   collectors/       # Porta comum e adaptadores ficticios atuais
   discovery/        # Descoberta e propostas de novas fontes
   navigation/       # Navegacao adaptativa e memoria futura
@@ -71,7 +98,7 @@ docs/                # Decisoes, produto e evolucao
 scripts/             # Operacoes locais futuras
 ```
 
-Os diretorios `api`, `infrastructure`, `discovery`, `navigation` e `tests/replay` permanecem apenas estruturais.
+Os diretorios `api`, `navigation` e `tests/replay` permanecem apenas estruturais.
 
 ## 5. Limites dos modulos
 
@@ -113,6 +140,12 @@ Orquestrara casos de uso sem conhecer detalhes de HTTP ou SQL. Casos de uso prev
 - registrar decisao humana;
 - importar manualmente uma URL.
 
+### Infrastructure
+
+Implementa adaptadores para portas definidas pela aplicacao. Os repositorios apenas armazenam, consultam e protegem unicidade, referencias e isolamento por usuario; nao calculam score, nao agrupam oportunidades e nao decidem transicoes.
+
+Os adaptadores atuais usam mapas em memoria e copias profundas para validar contratos sem compartilhar mutacoes acidentais. Eles nao oferecem durabilidade, concorrencia entre processos ou transacoes e serao substituidos por persistencia apenas depois que os modelos estiverem estabilizados.
+
 ### Collectors
 
 Cada fonte implementara um contrato comum e versionado. O adaptador sera responsavel por converter o resultado permitido da fonte para um envelope canonico de coleta, preservando o conteudo original permitido ou seu hash quando a retencao integral nao for autorizada.
@@ -145,9 +178,17 @@ Coletores devem ser isolados operacionalmente. Timeout, indisponibilidade ou mud
 
 ### Discovery
 
-Contera o servico de descoberta de fontes e estrategias independentes para mecanismos permitidos. Seu resultado sera uma proposta, nunca um conector habilitado.
+Contem o servico deterministico de descoberta em memoria e estrategias independentes que implementam uma porta comum.
 
-A descoberta comparara dominio, tipo de plataforma, ATS identificado e capacidades com o registro atual. Fontes desconhecidas serao encaminhadas a uma fila de revisao com evidencias e justificativa.
+Somente IDs presentes na allowlist da configuracao podem ser executados. Falhas sao isoladas por estrategia e nao descartam resultados produzidos pelas demais.
+
+O incremento atual normaliza o hostname de forma conservadora, compara dominios exatos com o registro conhecido e deduplica evidencias por fingerprint. Ele nao tenta inferir automaticamente dominios registraveis.
+
+Cada evidencia preserva estrategia, tipo, URLs, instante observado, mecanismo de acesso sugerido, capacidades e confianca. Candidatos consolidam evidencias sem confundir instancia de fonte com tipo de conector.
+
+O resultado e uma proposta auditavel que exige revisao humana e nunca aprova nem habilita uma fonte automaticamente.
+
+As estrategias atuais usam apenas dados ficticios `.example.test`. Descoberta em rede, agendamento e persistencia pertencem aos incrementos seguintes.
 
 Modelos de linguagem poderao futuramente ajudar a resumir documentacao ou classificar uma proposta, mas nao terao autoridade para aprovar acesso, interpretar termos como permissao ou habilitar um conector.
 

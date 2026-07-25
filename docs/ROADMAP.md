@@ -79,9 +79,13 @@ Criterios de aceite atendidos:
 
 **Objetivo:** encontrar vagas reais permitidas o mais cedo possivel, sem construir a API antes de validar o fluxo principal.
 
+**Status:** em andamento; Incrementos 3.1 e 3.2 concluidos.
+
 A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execucoes com paginas reais permanecerao somente leitura e nao serao consideradas operacionais ate que a proveniencia e as decisoes possam ser persistidas.
 
 ### Incremento 3.1 - Descoberta continua de fontes
+
+**Status:** concluido em memoria com estrategias e dados ficticios, sem acesso a rede ou agendamento.
 
 - implementar o registro de fontes conhecidas e candidatas;
 - executar estrategias permitidas e configuraveis de descoberta;
@@ -90,7 +94,20 @@ A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execuc
 - gerar propostas priorizadas sem habilitar automaticamente a nova fonte;
 - evitar propostas repetidas quando nao houver nova evidencia relevante.
 
-### Incremento 3.2 - Selecao de acesso e conectores inteligentes
+### Incremento 3.2 - Catalogo central e relacoes multiusuario em memoria
+
+**Status:** concluido em memoria, sem persistencia, scheduler, cache ou IA.
+
+- modelar publicacoes por fonte com identidade `(source_id, original_id)`;
+- preservar observacoes versionadas e a descricao integral;
+- agrupar canais em oportunidades sem remover publicacoes;
+- separar disponibilidade da vaga, matching, candidatura e etapa seletiva;
+- manter `SourceSyncState` fora do cache;
+- isolar matches e candidaturas por `user_id`;
+- definir portas de repositorio sem regras de negocio;
+- validar contratos com adaptadores em memoria e dados ficticios.
+
+### Incremento 3.3 - Selecao de acesso e conectores inteligentes
 
 - avaliar termos e mecanismos de acesso antes de habilitar uma fonte;
 - implementar uma politica configuravel de selecao de estrategia;
@@ -99,7 +116,7 @@ A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execuc
 - oferecer importacao manual de URLs como alternativa segura;
 - recomendar conectores dedicados apenas por ganho mensuravel de estabilidade, desempenho, confiabilidade ou reutilizacao.
 
-### Incremento 3.3 - Navegacao adaptativa com Playwright e IA
+### Incremento 3.4 - Navegacao adaptativa com Playwright e IA
 
 - introduzir Playwright como executor de navegador controlado;
 - usar IA para interpretar interfaces graficas e semanticas de paginas publicas permitidas;
@@ -112,16 +129,17 @@ A fase sera entregue em incrementos pequenos e verificaveis. As primeiras execuc
 - construir replay com fixtures sanitizadas ou sinteticas;
 - validar regras persistentes em teste ou shadow mode antes da promocao.
 
-### Incremento 3.4 - Cache, agenda e monitoramento
+### Incremento 3.5 - Cache, agenda e monitoramento
 
 - introduzir uma porta de cache com backend local;
-- usar TTL, requisicoes condicionais e cursores quando permitidos;
+- usar TTL e requisicoes condicionais quando permitidos;
+- persistir cursores e checkpoints no `SourceSyncState`, fora do cache;
 - adicionar scheduler configuravel por fonte;
 - registrar ultima tentativa, ultimo sucesso remoto, ultima mudanca, uso de cache, cursor e erro;
 - isolar falhas para que uma fonte nao interrompa as demais;
 - aplicar timeout, limites, retry, backoff e jitter por fonte.
 
-### Incremento 3.5 - Persistencia minima e fluxo ponta a ponta
+### Incremento 3.6 - Persistencia minima e fluxo ponta a ponta
 
 - introduzir SQLAlchemy 2 e Alembic;
 - usar SQLite apenas no desenvolvimento inicial e testes;

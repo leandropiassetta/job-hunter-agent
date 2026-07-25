@@ -1,0 +1,319 @@
+"""Tests for in-memory SaaS repository adapters."""
+
+from datetime import datetime
+from uuid import UUID, uuid4
+
+import pytest
+from pydantic import AnyHttpUrl
+
+from job_hunter.domain.applications import Application, ApplicationTransition
+from job_hunter.domain.catalog import (
+    Opportunity,
+    SourcePosting,
+    SourcePostingObservation,
+    SourceSyncState,
+)
+from job_hunter.domain.enums import (
+    ApplicationStatus,
+    ConfidenceLevel,
+    JobAvailability,
+    MatchAnalysisStatus,
+    MatchRecommendation,
+    PriorityLevel,
+)
+from job_hunter.domain.matching import MatchEvaluation, UserJobMatch
+from job_hunter.infrastructure.memory_repositories import (
+    InMemoryApplicationRepository,
+    InMemoryJobCatalogRepository,
+    InMemorySourceSyncStateRepository,
+    InMemoryUserJobMatchRepository,
+)
+
+
+def _observation(
+    source_posting_id: UUID,
+    reference_time: datetime,
+    *,
+    source_name: str,
+    content_hash: str,
+) -> SourcePostingObservation:
+    return SourcePostingObservation(
+        source_posting_id=source_posting_id,
+        observed_at=reference_time,
+        original_url=AnyHttpUrl(f"https://{source_name}.example.test/jobs/{source_posting_id}"),
+        content_hash=content_hash,
+        connector_version="mock-1",
+        schema_version="1",
+        availability=JobAvailability.OPEN,
+        title="Software Engineer Ficticio",
+        company="Empresa Ficticia",
+        description="Descricao integral e ficticia da oportunidade.",
+    )
+
+
+def _save_posting(
+    repository: InMemoryJobCatalogRepository,
+    reference_time: datetime,
+    *,
+    source_id: str,
+    original_id: str,
+) -> SourcePosting:
+    source_posting_id = uuid4()
+    observation = _observation(
+        source_posting_id,
+        reference_time,
+        source_name=source_id,
+        content_hash=f"hash-{source_id}-{original_id}",
+    )
+    posting = SourcePosting(
+        source_posting_id=source_posting_id,
+        source_id=source_id,
+        original_id=original_id,
+        original_url=observation.original_url,
+        first_discovered_at=reference_time,
+        last_synchronized_at=reference_time,
+        last_confirmed_open_at=reference_time,
+        availability=JobAvailability.OPEN,
+        current_observation_id=observation.observation_id,
+        observation_ids=(observation.observation_id,),
+    )
+    repository.save_observation(observation)
+    repository.save_posting(posting)
+    return posting
+
+
+def _evaluation(
+    match_id: UUID,
+    user_id: UUID,
+    opportunity_id: UUID,
+    reference_time: datetime,
+    *,
+    score: float,
+) -> MatchEvaluation:
+    return MatchEvaluation(
+        match_id=match_id,
+        user_id=user_id,
+        opportunity_id=opportunity_id,
+        candidate_profile_id=f"profile-{user_id}",
+        candidate_profile_version=1,
+        job_projection_version=1,
+        rules_policy_id="fictitious-rules",
+        rules_revision=1,
+        input_hash=f"input-{user_id}-{opportunity_id}",
+        evaluated_at=reference_time,
+        overall_score=score,
+        direct_fit_score=score,
+        transferability_score=score,
+        priority=PriorityLevel.HIGH,
+        recommendation=MatchRecommendation.RECOMMENDED,
+        explanation="Avaliacao ficticia e explicavel.",
+        confidence=ConfidenceLevel.MEDIUM,
+    )
+
+
+def _application(
+    user_id: UUID,
+    opportunity_id: UUID,
+    reference_time: datetime,
+) -> Application:
+    application_id = uuid4()
+    transition = ApplicationTransition(
+        application_id=application_id,
+        previous_status=None,
+        new_status=ApplicationStatus.PLANNED,
+        changed_at=reference_time,
+        actor_component="application-orchestrator",
+        reason="Candidatura ficticia planejada.",
+    )
+    return Application(
+        application_id=application_id,
+        user_id=user_id,
+        opportunity_id=opportunity_id,
+        status=ApplicationStatus.PLANNED,
+        created_at=reference_time,
+        updated_at=reference_time,
+        transitions=(transition,),
+    )
+
+
+def test_catalog_identity_is_source_and_original_id(
+    reference_time: datetime,
+) -> None:
+    repository = InMemoryJobCatalogRepository()
+    first = _save_posting(
+        repository,
+        reference_time,
+        source_id="linkedin-ficticio",
+        original_id="job-100",
+    )
+    duplicate_identity = _save_posting(
+        InMemoryJobCatalogRepository(),
+        reference_time,
+        source_id="linkedin-ficticio",
+        original_id="job-100",
+    )
+    duplicate_observation = _observation(
+        duplicate_identity.source_posting_id,
+        reference_time,
+        source_name="linkedin-ficticio",
+        content_hash="different-record",
+    )
+    repository.save_observation(duplicate_observation)
+    duplicate_identity = duplicate_identity.model_copy(
+        update={
+            "current_observation_id": duplicate_observation.observation_id,
+            "observation_ids": (duplicate_observation.observation_id,),
+        }
+    )
+
+    with pytest.raises(ValueError, match="already identify another posting"):
+        repository.save_posting(duplicate_identity)
+
+    loaded = repository.get_posting_by_identity("linkedin-ficticio", "job-100")
+    assert loaded is not None
+    assert loaded.source_posting_id == first.source_posting_id
+
+
+def test_catalog_preserves_observation_versions(
+    reference_time: datetime,
+) -> None:
+    repository = InMemoryJobCatalogRepository()
+    posting = _save_posting(
+        repository,
+        reference_time,
+        source_id="public-source",
+        original_id="job-200",
+    )
+    second = _observation(
+        posting.source_posting_id,
+        reference_time,
+        source_name="public-source",
+        content_hash="changed-content",
+    )
+    repository.save_observation(second)
+    updated = posting.model_copy(
+        update={
+            "current_observation_id": second.observation_id,
+            "observation_ids": (*posting.observation_ids, second.observation_id),
+        }
+    )
+    repository.save_posting(updated)
+
+    assert repository.get_observation(posting.observation_ids[0]) is not None
+    assert repository.get_observation(second.observation_id) is not None
+    assert repository.get_posting(posting.source_posting_id) == updated
+    with pytest.raises(ValueError, match="observation history is append-only"):
+        repository.save_posting(posting)
+
+
+def test_opportunity_groups_channels_without_deleting_postings(
+    reference_time: datetime,
+) -> None:
+    repository = InMemoryJobCatalogRepository()
+    linkedin = _save_posting(
+        repository,
+        reference_time,
+        source_id="linkedin-ficticio",
+        original_id="job-300",
+    )
+    indeed = _save_posting(
+        repository,
+        reference_time,
+        source_id="indeed-ficticio",
+        original_id="job-987",
+    )
+    opportunity = Opportunity(
+        source_posting_ids=(linkedin.source_posting_id, indeed.source_posting_id),
+        created_at=reference_time,
+        updated_at=reference_time,
+        deduplication_confidence=ConfidenceLevel.MEDIUM,
+        deduplication_reasons=("Mesma empresa, destino e requisicao em fixture ficticia.",),
+        human_review_required=True,
+    )
+    repository.save_opportunity(opportunity)
+
+    loaded = repository.get_opportunity(opportunity.opportunity_id)
+    assert loaded is not None
+    assert len(loaded.source_posting_ids) == 2
+    assert len(repository.list_postings()) == 2
+    with pytest.raises(ValueError, match="source posting history is append-only"):
+        repository.save_opportunity(
+            opportunity.model_copy(update={"source_posting_ids": (linkedin.source_posting_id,)})
+        )
+
+
+def test_user_matches_are_isolated_for_the_same_opportunity(
+    reference_time: datetime,
+) -> None:
+    repository = InMemoryUserJobMatchRepository()
+    opportunity_id = uuid4()
+    users = (uuid4(), uuid4())
+
+    for index, user_id in enumerate(users):
+        match_id = uuid4()
+        evaluation = _evaluation(
+            match_id,
+            user_id,
+            opportunity_id,
+            reference_time,
+            score=90 - index * 30,
+        )
+        match = UserJobMatch(
+            match_id=match_id,
+            user_id=user_id,
+            opportunity_id=opportunity_id,
+            analysis_status=MatchAnalysisStatus.COMPLETED,
+            recommendation=evaluation.recommendation,
+            current_evaluation_id=evaluation.evaluation_id,
+            evaluation_ids=(evaluation.evaluation_id,),
+            created_at=reference_time,
+            updated_at=reference_time,
+        )
+        repository.save_evaluation(evaluation)
+        repository.save_match(match)
+
+    assert len(repository.list_matches(users[0])) == 1
+    assert len(repository.list_matches(users[1])) == 1
+    first = repository.list_matches(users[0])[0]
+    second = repository.list_matches(users[1])[0]
+    assert first.match_id != second.match_id
+    assert first.current_evaluation_id is not None
+    assert repository.get_evaluation(users[1], first.current_evaluation_id) is None
+
+
+def test_application_and_sync_state_repositories_preserve_separate_state(
+    reference_time: datetime,
+) -> None:
+    applications = InMemoryApplicationRepository()
+    sync_states = InMemorySourceSyncStateRepository()
+    first_user = uuid4()
+    second_user = uuid4()
+    opportunity_id = uuid4()
+    first_application = _application(first_user, opportunity_id, reference_time)
+    second_application = _application(second_user, opportunity_id, reference_time)
+
+    applications.save(first_application)
+    applications.save(second_application)
+    altered_transition = first_application.transitions[0].model_copy(
+        update={"reason": "Tentativa ficticia de reescrever o historico."}
+    )
+    tampered_application = first_application.model_copy(
+        update={"transitions": (altered_transition,)}
+    )
+    with pytest.raises(ValueError, match="transition history is append-only"):
+        applications.save(tampered_application)
+    sync_states.save(
+        SourceSyncState(
+            source_id="public-source",
+            last_attempt_at=reference_time,
+            last_remote_success_at=reference_time,
+            last_data_change_at=reference_time,
+            cursor="page-2",
+        )
+    )
+
+    assert applications.get(second_user, first_application.application_id) is None
+    assert applications.list_for_user(first_user) == [first_application]
+    state = sync_states.get("public-source")
+    assert state is not None
+    assert state.cursor == "page-2"

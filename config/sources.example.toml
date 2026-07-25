@@ -11,9 +11,12 @@ allowed_states = [
   "DISCOVERED",
   "PROPOSED",
   "UNDER_REVIEW",
+  "TECHNICALLY_VALIDATED",
   "APPROVED",
   "IMPLEMENTED",
   "ENABLED",
+  "ACTIVE",
+  "DEGRADED",
   "REJECTED",
   "PAUSED",
 ]
@@ -34,7 +37,7 @@ strategies = [
 ]
 require_evidence_urls = true
 deduplicate_by_domain = true
-deduplicate_by_connector_type = true
+deduplicate_by_connector_type = false
 human_review_required = true
 
 [monitoring]
@@ -108,6 +111,7 @@ newer_value_does_not_delete_older_evidence = true
 [[sources]]
 id = "manual-public-url"
 display_name = "Importacao manual de URL publica"
+domains = []
 connector_id = "manual-import"
 enabled = true
 access_method = "manual_import"
@@ -124,6 +128,7 @@ cache_ttl_seconds = 0
 [[sources]]
 id = "official-company-careers-template"
 display_name = "Pagina publica oficial da empresa"
+domains = ["careers-known.example.test"]
 connector_id = "public-company-page-not-implemented"
 enabled = false
 access_method = "public_page_after_review"
@@ -140,6 +145,7 @@ cache_ttl_seconds = 1800
 [[sources]]
 id = "public-feed-template"
 display_name = "API oficial ou feed publico"
+domains = ["feed-known.example.test"]
 connector_id = "official-feed-not-implemented"
 enabled = false
 access_method = "official_api_or_public_feed"
@@ -156,6 +162,7 @@ cache_ttl_seconds = 900
 [[sources]]
 id = "glassdoor-market-estimate"
 display_name = "Glassdoor"
+domains = ["glassdoor.com", "glassdoor.com.br"]
 connector_id = "glassdoor-not-implemented"
 enabled = false
 access_method = "manual_or_explicitly_permitted"
@@ -172,6 +179,7 @@ cache_ttl_seconds = 86400
 [[sources]]
 id = "public-search-result-template"
 display_name = "Resultado publico de mecanismo de pesquisa"
+domains = []
 connector_id = "permitted-search-not-implemented"
 enabled = false
 access_method = "permitted_public_search"

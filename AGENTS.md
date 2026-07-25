@@ -2,9 +2,12 @@
 
 ## Estado atual
 
-- A Fase 2 possui nucleo deterministico em memoria, configuracao validada, fontes ficticias, scoring, relatorios e testes.
-- Nao adicionar persistencia, API, fontes reais, descoberta, cache ou navegacao por IA ate autorizacao explicita para o proximo incremento.
+- A Fase 2 e os Incrementos 3.1 e 3.2 possuem nucleo deterministico em memoria, scoring e descoberta ficticia auditavel de novas fontes.
+- Nao adicionar persistencia, API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA ate autorizacao explicita para o proximo incremento.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
+- Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
+- Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
+- Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
 - Nao fazer commits sem autorizacao explicita do usuario.
 
 ## Produto

@@ -99,3 +99,103 @@ class PriorityLevel(StrEnum):
     MEDIUM = "medium"
     LOW = "low"
     VERY_LOW = "very_low"
+
+
+class SourceLifecycleStatus(StrEnum):
+    DISCOVERED = "DISCOVERED"
+    PROPOSED = "PROPOSED"
+    UNDER_REVIEW = "UNDER_REVIEW"
+    TECHNICALLY_VALIDATED = "TECHNICALLY_VALIDATED"
+    APPROVED = "APPROVED"
+    IMPLEMENTED = "IMPLEMENTED"
+    ENABLED = "ENABLED"
+    ACTIVE = "ACTIVE"
+    DEGRADED = "DEGRADED"
+    REJECTED = "REJECTED"
+    PAUSED = "PAUSED"
+
+
+class DiscoveryEvidenceType(StrEnum):
+    OFFICIAL_API_DOCUMENTATION = "official_api_documentation"
+    OFFICIAL_COMPANY_LINK = "official_company_link"
+    PERMITTED_SEARCH_RESULT = "permitted_search_result"
+    ATS_FINGERPRINT = "ats_fingerprint"
+    MANUAL_SUGGESTION = "manual_suggestion"
+
+
+class SourceAccessMethod(StrEnum):
+    OFFICIAL_API = "official_api"
+    PUBLIC_FEED = "public_feed"
+    PUBLIC_PAGE = "public_page"
+    GENERIC_CONNECTOR = "generic_connector"
+    DEDICATED_CONNECTOR = "dedicated_connector"
+    MANUAL_IMPORT = "manual_import"
+    PERMITTED_SEARCH = "permitted_search"
+    UNKNOWN = "unknown"
+
+
+class DiscoveryDecisionType(StrEnum):
+    MATCHED_KNOWN_SOURCE = "matched_known_source"
+    CREATED_CANDIDATE = "created_candidate"
+    UPDATED_CANDIDATE = "updated_candidate"
+    DUPLICATE_EVIDENCE = "duplicate_evidence"
+    CREATED_PROPOSAL = "created_proposal"
+    UPDATED_PROPOSAL = "updated_proposal"
+    RESUGGESTED_WITH_NEW_EVIDENCE = "resuggested_with_new_evidence"
+    STRATEGY_FAILED = "strategy_failed"
+
+
+class JobAvailability(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+    UNKNOWN = "unknown"
+    UNAVAILABLE = "unavailable"
+    POSSIBLY_CLOSED = "possibly_closed"
+
+
+class MatchAnalysisStatus(StrEnum):
+    PENDING = "pending"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    STALE = "stale"
+    ARCHIVED = "archived"
+
+
+class MatchRecommendation(StrEnum):
+    UNASSESSED = "unassessed"
+    RECOMMENDED = "recommended"
+    REVIEW_REQUIRED = "review_required"
+    LOW_PRIORITY = "low_priority"
+    NOT_RECOMMENDED = "not_recommended"
+
+
+class ApplicationStatus(StrEnum):
+    PLANNED = "planned"
+    QUEUED = "queued"
+    WAITING_FOR_REVIEW = "waiting_for_review"
+    WAITING_FOR_INFORMATION = "waiting_for_information"
+    APPROVED = "approved"
+    IN_PROGRESS = "in_progress"
+    SUBMITTED = "submitted"
+    CONFIRMED = "confirmed"
+    FAILED = "failed"
+    RETRY_REQUIRED = "retry_required"
+    BLOCKED = "blocked"
+    WITHDRAWN = "withdrawn"
+
+
+class HiringStage(StrEnum):
+    UNKNOWN = "unknown"
+    APPLIED = "applied"
+    SCREENING = "screening"
+    INTERVIEW = "interview"
+    OFFER = "offer"
+    REJECTED = "rejected"
+    CLOSED = "closed"
+
+
+class ApplicationMode(StrEnum):
+    MANUAL = "manual"
+    ASSISTED = "assisted"
+    SEMI_AUTOMATIC = "semi_automatic"
+    CONTROLLED_AUTOMATIC = "controlled_automatic"

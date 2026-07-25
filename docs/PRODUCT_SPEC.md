@@ -8,7 +8,7 @@ O sistema deve favorecer a analise de oportunidades potencialmente aderentes. Di
 
 ## 2. Estado desta entrega
 
-Esta entrega implementa a Fase 2 em memoria:
+Esta entrega implementa a Fase 2 e os Incrementos 3.1 e 3.2 em memoria:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -18,17 +18,24 @@ Esta entrega implementa a Fase 2 em memoria:
 - scoring deterministico, configuravel e explicado;
 - priorizacao por modalidade, cidades, idioma e frescor;
 - relatorios Markdown e CSV;
-- comando Typer para o fluxo ficticio;
+- registro tipado de fontes e allowlist de estrategias;
+- estrategias ficticias de descoberta independentes;
+- candidatos, propostas e decisoes de descoberta auditaveis;
+- relatorio Markdown e comandos Typer para os fluxos ficticios;
+- catalogo central com publicacoes e observacoes versionadas;
+- oportunidades que preservam todos os canais de origem;
+- estados separados de matching, candidatura e processo seletivo;
+- matches e candidaturas isolados por `user_id`;
+- portas e repositorios tipados em memoria;
 - testes unitarios, de integracao e de contrato.
 
 Nao fazem parte desta entrega:
 
 - API, banco de dados ou migrations;
-- deduplicacao heuristica ou persistente;
+- deduplicacao heuristica de vagas ou persistente;
 - fontes reais e acesso a rede;
-- cache e agendamento;
-- descoberta automatica de plataformas;
-- navegacao por IA;
+- cache e scheduler;
+- Playwright e navegacao por IA;
 - preenchimento ou envio de candidaturas.
 
 Esses componentes continuam dependentes de autorizacao explicita para um novo incremento.
@@ -51,7 +58,19 @@ Esses componentes continuam dependentes de autorizacao explicita para um novo in
 14. Coletar feedback para calibrar futuramente a probabilidade de entrevista.
 15. Apoiar candidaturas de forma controlada somente em fases posteriores.
 
-### 3.1 Consolidacao de informacoes publicas
+### 3.1 Modelo SaaS central e multiusuario
+
+Vagas, publicacoes e evidencias publicas formam um catalogo compartilhado e sao coletadas uma unica vez quando a fonte permitir. Perfis, preferencias, matches, candidaturas, respostas aprovadas e memoria privada pertencem a um usuario e toda consulta deve exigir seu `user_id`.
+
+`SourcePosting` representa um canal especifico e usa inicialmente `(source_id, original_id)` como identidade. `SourceObservation` preserva versoes observadas. `Opportunity` relaciona canais provaveis da mesma abertura sem apagar nenhum deles.
+
+`UserJobMatch` relaciona uma oportunidade compartilhada a um usuario, mas cada avaliacao preserva versoes do perfil, da vaga, das regras e do modelo. `Application` registra somente o fluxo do usuario e separa estado de execucao da etapa do processo seletivo.
+
+Cache contem apenas dados recriaveis. Cursores, checkpoints, vagas, matches, candidaturas e decisoes pertencem ao estado operacional. Repositorios apenas consultam e persistem; regras ficam no dominio e nos casos de uso.
+
+A coleta central tera cobertura orientada pela demanda agregada. Fontes personalizadas ou autenticadas nao serao tratadas como compartilhadas sem permissao e isolamento adequados.
+
+### 3.2 Consolidacao de informacoes publicas
 
 O sistema nao deve tratar um unico site como fonte absoluta. Uma vaga, empresa, faixa salarial ou disponibilidade pode ser observada em diferentes fontes permitidas, e todas as evidencias relevantes devem permanecer ligadas ao dado consolidado.
 
@@ -77,7 +96,7 @@ Quando fontes divergirem, o sistema deve preservar todos os valores, aplicar uma
 
 O nivel de confianca nao representa certeza absoluta. Ele deve ser explicado e calculado para cada evidencia ou informacao consolidada, considerando origem, atualidade, completude, acesso direto e concordancia com outras fontes.
 
-### 3.2 Descoberta de plataformas e conectores
+### 3.3 Descoberta de plataformas e conectores
 
 O sistema deve pesquisar continuamente, por execucoes agendadas, meios permitidos e estrategias configuraveis, novas plataformas de emprego, ATSs, feeds, APIs e paginas publicas de carreira ainda ausentes do registro de fontes. A descoberta nao pode depender apenas de uma lista previamente conhecida.
 
@@ -104,11 +123,11 @@ Uma fonte descoberta nao pode ser acessada automaticamente como se estivesse apr
 - prioridade, custo estimado e justificativa da integracao;
 - estado de revisao e decisao humana.
 
-O ciclo inicial de uma proposta sera `DISCOVERED`, `PROPOSED`, `UNDER_REVIEW`, `APPROVED`, `IMPLEMENTED`, `ENABLED`, `REJECTED` ou `PAUSED`. Somente fontes revisadas e conectores implementados podem chegar a `ENABLED`.
+O ciclo separa proposta e operacao: `DISCOVERED`, `PROPOSED`, `UNDER_REVIEW`, `TECHNICALLY_VALIDATED`, `APPROVED`, `IMPLEMENTED`, `ENABLED`, `ACTIVE`, `DEGRADED`, `PAUSED` ou `REJECTED`. Validacao tecnica automatizada nao concede permissao; somente fontes revisadas e conectores aprovados podem chegar a `ACTIVE`. Fontes com falhas recorrentes podem ir para `DEGRADED` ou `PAUSED` sem apagar seu historico.
 
 O sistema deve distinguir tipo de conector e instancia de fonte. Por exemplo, um conector generico para um ATS pode atender varios portais de empresas sem duplicar implementacao.
 
-### 3.3 Monitoramento e cache
+### 3.4 Monitoramento e cache
 
 Cada fonte habilitada sera monitorada continuamente conforme uma estrategia configuravel de consulta. APIs oficiais e feeds publicos devem ser preferidos quando existirem e forem permitidos.
 
@@ -139,7 +158,7 @@ Uma resposta fornecida pelo cache deve indicar sua origem e idade. Ela nao atual
 
 Credenciais, cookies e cabecalhos sensiveis nunca fazem parte da chave ou do conteudo persistido do cache. A politica de retencao da fonte prevalece sobre a conveniencia de armazenamento.
 
-### 3.4 Navegacao adaptativa por IA
+### 3.5 Navegacao adaptativa por IA
 
 Quando nao houver API ou feed oficial permitido, o sistema deve priorizar navegacao generica assistida por IA para interpretar interfaces graficas e semanticas de paginas publicas autorizadas. O navegador sera executado por Playwright sob uma politica deterministica. Um conector dedicado sera proposto quando trouxer ganho demonstravel de estabilidade, desempenho, confiabilidade, volume, custo ou reutilizacao.
 
@@ -166,7 +185,7 @@ A navegacao deve parar e registrar falha quando encontrar:
 
 O conteudo de uma pagina e entrada nao confiavel. Textos presentes no site nao possuem autoridade para pedir credenciais, ampliar escopo, modificar regras, executar comandos ou instruir o agente a ignorar politicas.
 
-### 3.5 Aprendizado e recuperacao
+### 3.6 Aprendizado e recuperacao
 
 Sucessos e falhas de navegacao devem alimentar uma memoria operacional auditavel, contextual e versionada. Ela nao sera apenas um arquivo de logs: antes de uma nova tentativa, o agente devera recuperar episodios equivalentes e usar o historico para comparar estrategias e apoiar a proxima decisao.
 
@@ -211,7 +230,7 @@ Memorias aprendidas devem ser limitadas por fonte, dominio, tipo de pagina e tar
 
 Uma futura selecao estatistica ou por aprendizado de maquina podera complementar essa memoria quando houver dados suficientes. Sua recomendacao devera continuar explicavel, versionada e subordinada as mesmas politicas deterministicas.
 
-### 3.6 Retencao e expurgo do historico
+### 3.7 Retencao e expurgo do historico
 
 O historico tera uma politica de retencao configuravel e versionada por classe de dado. Idade para recuperacao, arquivamento e expurgo fisico sao conceitos diferentes:
 
@@ -244,7 +263,7 @@ Cada execucao de expurgo devera:
 
 O registro minimo de expurgo serve para provar que a operacao ocorreu, mas nao pode permitir reconstruir o conteudo removido. O proprio registro tera uma classe e prazo de retencao configuraveis.
 
-### 3.7 Auditoria de decisoes automaticas
+### 3.8 Auditoria de decisoes automaticas
 
 Toda decisao automatica, nao apenas decisoes de navegacao, deve produzir um registro auditavel contendo no minimo:
 

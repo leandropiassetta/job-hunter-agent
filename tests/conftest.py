@@ -8,8 +8,9 @@ import pytest
 
 from job_hunter.application.mock_pipeline import MockPipelineResult, run_mock_pipeline
 from job_hunter.collectors.mock import build_fictitious_candidate, build_mock_collectors
-from job_hunter.config.loader import load_business_rules
+from job_hunter.config.loader import load_business_rules, load_source_registry
 from job_hunter.config.models import BusinessRules
+from job_hunter.config.source_models import SourceRegistryConfig
 from job_hunter.domain.models import CandidateProfileVersion
 
 
@@ -21,6 +22,11 @@ def reference_time() -> datetime:
 @pytest.fixture
 def rules() -> BusinessRules:
     return load_business_rules(Path("config/business_rules.example.toml"))
+
+
+@pytest.fixture
+def source_registry_config() -> SourceRegistryConfig:
+    return load_source_registry(Path("config/sources.example.toml"))
 
 
 @pytest.fixture
