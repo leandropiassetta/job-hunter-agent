@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from uuid import UUID
 
 from job_hunter.application.profile_errors import (
@@ -45,6 +46,9 @@ class InMemoryProfileRepository:
     def get_user(self, user_id: UUID) -> User | None:
         user = self._users.get(user_id)
         return _copy(user) if user is not None else None
+
+    def get_user_for_update(self, user_id: UUID) -> User | None:
+        return self.get_user(user_id)
 
     def save_resume_version(self, version: ResumeVersion) -> None:
         user = self._require_user(version.user_id)
@@ -147,3 +151,19 @@ class InMemoryProfileRepository:
             preferences = self._preference_versions.get(user.active_preference_version_id)
             if preferences is None or preferences.user_id != user.user_id:
                 raise ProfileReferenceError("active preference version must belong to the user")
+
+    def _clone(self) -> InMemoryProfileRepository:
+        clone = InMemoryProfileRepository()
+        clone._users = deepcopy(self._users)
+        clone._resume_versions = deepcopy(self._resume_versions)
+        clone._resume_ids_by_number = deepcopy(self._resume_ids_by_number)
+        clone._preference_versions = deepcopy(self._preference_versions)
+        clone._preference_ids_by_number = deepcopy(self._preference_ids_by_number)
+        return clone
+
+    def _replace_from(self, source: InMemoryProfileRepository) -> None:
+        self._users = deepcopy(source._users)
+        self._resume_versions = deepcopy(source._resume_versions)
+        self._resume_ids_by_number = deepcopy(source._resume_ids_by_number)
+        self._preference_versions = deepcopy(source._preference_versions)
+        self._preference_ids_by_number = deepcopy(source._preference_ids_by_number)

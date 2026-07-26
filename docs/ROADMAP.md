@@ -102,7 +102,7 @@ Criterios de aceite:
 
 ### Etapa 3 - PostgreSQL, migrations e Unit of Work
 
-**Status:** proxima.
+**Status:** concluida.
 
 Escopo:
 
@@ -110,9 +110,10 @@ Escopo:
 - implementar adaptadores SQLAlchemy 2;
 - versionar schema com Alembic;
 - coordenar escritas transacionais por Unit of Work;
-- proteger `(user_id, version_number)` por restricao unica e tratar conflito concorrente sem usar o numero como identidade;
-- persistir inicialmente os agregados exigidos por Profile e pela proxima importacao de vagas;
-- manter query services separados de repositorios de escrita quando necessario;
+- proteger `(user_id, version_number)` por restricao unica e bloqueio do usuario sem usar o numero como identidade;
+- persistir somente os agregados canonicos de Profile;
+- proteger no banco que versoes ativas pertencam ao mesmo usuario;
+- traduzir falhas do banco para a taxonomia da aplicacao;
 - adicionar testes de integracao contra PostgreSQL real;
 - manter mapas em memoria nos testes unitarios.
 
@@ -125,24 +126,32 @@ Criterios de aceite:
 - falha durante uma operacao atomica nao deixa estado parcial;
 - nenhum segredo ou dado pessoal entra no Git ou nos logs.
 
-### Etapa 4 - Importacao manual e primeiro conector real
+### Etapa 4 - Catalogo canonico e importacao manual privada
+
+**Status:** proxima.
 
 Escopo:
 
-- implementar importacao permanente por URL ou conteudo informado pelo usuario;
-- validar URL, redirecionamentos, destino, tamanho e tipo de conteudo;
-- revisar e registrar a politica de acesso da primeira fonte publica permitida;
-- implementar um conector somente leitura acionado manualmente;
-- preservar payload permitido ou hash, proveniencia, versao do conector e datas;
-- inserir os resultados no catalogo central sem deduplicacao destrutiva;
-- manter entradas privadas ou personalizadas isoladas por usuario.
+- definir `SourcePostingObservation`, `SourcePosting` e `Opportunity` como modelos
+  canonicos persistentes;
+- modelar visibilidade e ownership antes das migrations do catalogo;
+- iniciar com uma relacao `1 SourcePosting -> 1 Opportunity`, sem agrupamento
+  heuristico;
+- implementar importacao permanente de conteudo de vaga informado pelo usuario,
+  com URL opcional preservada como proveniencia;
+- manter toda importacao manual privada por padrao e isolada por `user_id`;
+- preservar texto original, hash, origem e datas sem criar uma tabela para a
+  projecao `JobPosting`;
+- adiar leitura remota da URL e conectores para a Etapa 7.
 
 Criterios de aceite:
 
-- ao menos uma vaga real permitida atravessa o pipeline canonico;
-- importacao manual e conector produzem o mesmo envelope de coleta;
+- uma vaga real fornecida localmente atravessa o pipeline canonico sem entrar no
+  Git;
 - repetir a mesma operacao e idempotente;
-- nenhuma leitura acessa destino privado, autenticacao nao aprovada ou CAPTCHA;
+- um usuario nao consegue consultar uma importacao privada de outro usuario;
+- cada publicacao possui uma oportunidade, sem apagar a identidade da fonte;
+- nenhuma operacao desta etapa acessa a rede;
 - falhas sao explicitas e nao apagam observacoes anteriores.
 
 ### Etapa 5 - Matching deterministico e auditavel
@@ -156,6 +165,8 @@ Escopo:
 - introduzir `UserOpportunityState` minimo;
 - criar `Application` minima somente ao registrar candidatura manual;
 - manter o indicador de entrevista identificado como heuristica.
+- oferecer um comando local que execute o fluxo com Profile e vagas privadas
+  persistidos;
 
 Criterios de aceite:
 
@@ -163,48 +174,67 @@ Criterios de aceite:
 - reavaliacao cria historico e nao sobrescreve o score anterior;
 - toda recomendacao pode ser reconstruida pelas versoes e evidencias;
 - `APPLIED` e derivado da candidatura e nao possui segunda fonte de verdade.
+- o fluxo local usa dados reais ignorados pelo Git e produz resultado auditavel.
 
-### Etapa 6 - Porta de IA em shadow mode
-
-Escopo:
-
-- definir uma porta de analise semantica orientada ao caso de uso;
-- implementar o primeiro provedor como adaptador substituivel;
-- validar saida estruturada e tratar texto do curriculo e da vaga como dados nao confiaveis;
-- registrar modelo, versao de prompt, hash das entradas, custo, latencia, confianca e resultado;
-- comparar resultado com scoring deterministico e revisao humana;
-- exigir politica e consentimento antes de enviar dados pessoais a um provedor externo.
-
-Criterios de aceite:
-
-- a IA nao altera ranking, estado ou candidatura;
-- indisponibilidade do provedor nao interrompe o matching deterministico;
-- resultados podem ser reprocessados e comparados;
-- nenhuma afirmacao nova sobre o candidato e promovida automaticamente.
-
-### Etapa 7 - FastAPI e dashboard
+### Etapa 6 - FastAPI e dashboard local
 
 Escopo:
 
 - expor casos de uso por schemas HTTP independentes do dominio e ORM;
 - exigir contexto de usuario em toda operacao privada;
 - usar query services e projecoes para as telas de leitura;
-- permitir importar curriculo, editar preferencias e importar uma vaga;
+- permitir importar curriculo, editar preferencias e importar conteudo de vaga;
 - exibir prioridades, motivos, fontes, lacunas, riscos e dados desconhecidos;
 - permitir `SAVE`, `INTERESTED`, `IGNORE` e registro de candidatura manual;
 - manter uma identidade local segura para desenvolvimento sem transformar esse adaptador na autenticacao final do SaaS.
 
-Criterios de aceite do MVP:
+Criterios de aceite do MVP pessoal e beta privado do motor:
 
 - um usuario importa seu curriculo real sem coloca-lo no Git;
 - configura e versiona preferencias;
-- importa ou coleta vagas reais permitidas;
+- importa vagas reais de forma privada;
 - executa matching e consulta justificativas no dashboard;
 - organiza oportunidades e registra candidatura manual;
 - reinicia o sistema sem perder historico;
 - consegue reconstruir a origem e as versoes de cada recomendacao.
 
-### Etapa 8 - Scheduler e workers
+### Etapa 7 - Primeira fonte permitida
+
+Escopo:
+
+- revisar e registrar a politica de acesso de uma fonte publica permitida;
+- implementar um conector somente leitura acionado manualmente;
+- validar URL, redirecionamentos, destino, tamanho e tipo de conteudo;
+- preservar payload permitido ou hash, proveniencia, versao do conector e datas;
+- produzir o mesmo envelope canonico usado pela importacao manual;
+- inserir publicacoes compartilhadas sem deduplicacao destrutiva.
+
+Criterios de aceite:
+
+- ao menos uma vaga real permitida e obtida remotamente pelo conector;
+- repetir a sincronizacao e idempotente;
+- nenhuma leitura acessa destino privado, autenticacao nao aprovada ou CAPTCHA;
+- falhas sao explicitas e nao apagam observacoes anteriores.
+
+### Etapa 8 - Preparacao para beta publico
+
+Escopo:
+
+- implementar autenticacao e autorizacao multi-tenant;
+- definir deploy reproduzivel, backup, restauracao e recuperacao;
+- adicionar logs estruturados, metricas, alertas e redacao de dados sensiveis;
+- operacionalizar politicas de retencao, expurgo e exportacao de dados;
+- revisar seguranca, privacidade, termos da fonte integrada e limites de uso.
+
+Criterios de aceite do MVP publico Job Hunter:
+
+- isolamento entre usuarios e protegido e testado em todas as operacoes privadas;
+- backup e restauracao sao exercitados;
+- incidentes e falhas da fonte sao observaveis sem expor dados pessoais;
+- retencao e expurgo preservam dependencias e trilha minima auditavel;
+- o fluxo das Etapas 4 a 7 funciona no ambiente publicado.
+
+### Etapa 9 - Scheduler e workers
 
 Escopo:
 
@@ -223,7 +253,25 @@ Criterios de aceite:
 - workers concorrentes nao processam o mesmo lease indevidamente;
 - operacao possui metricas e logs estruturados sem segredos.
 
-### Etapa 9 - Segundo conector real
+### Etapa 10 - Porta de IA em shadow mode
+
+Escopo:
+
+- definir uma porta de analise semantica orientada ao caso de uso;
+- implementar o primeiro provedor como adaptador substituivel;
+- validar saida estruturada e tratar texto do curriculo e da vaga como dados nao confiaveis;
+- registrar modelo, versao de prompt, hash das entradas, custo, latencia, confianca e resultado;
+- comparar resultado com scoring deterministico e revisao humana;
+- exigir politica e consentimento antes de enviar dados pessoais a um provedor externo.
+
+Criterios de aceite:
+
+- a IA nao altera ranking, estado ou candidatura;
+- indisponibilidade do provedor nao interrompe o matching deterministico;
+- resultados podem ser reprocessados e comparados;
+- nenhuma afirmacao nova sobre o candidato e promovida automaticamente.
+
+### Etapa 11 - Segundo conector real
 
 Escopo:
 
@@ -240,7 +288,7 @@ Criterios de aceite:
 - possiveis duplicidades preservam canais e URLs;
 - falha ou mudanca de uma fonte nao quebra a outra.
 
-### Etapa 10 - Playwright publico e somente leitura
+### Etapa 12 - Playwright publico e somente leitura
 
 Escopo:
 
@@ -258,7 +306,7 @@ Criterios de aceite:
 - memoria relevante influencia decisoes futuras de forma rastreavel;
 - retencao e expurgo respeitam dependencias e geram tombstones sem payload.
 
-### Etapa 11 - Preparacao assistida de candidaturas
+### Etapa 13 - Preparacao assistida de candidaturas
 
 Escopo:
 
@@ -271,7 +319,7 @@ Escopo:
 
 Esta etapa nao envia formularios.
 
-### Etapa 12 - Envio controlado futuro
+### Etapa 14 - Envio controlado futuro
 
 So sera considerado depois de evidencias operacionais, revisao de seguranca e autorizacao explicita. Devera respeitar termos, exigir confirmacao humana quando aplicavel, impedir respostas criticas nao validadas e manter trilha completa de cada acao.
 

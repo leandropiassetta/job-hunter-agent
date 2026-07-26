@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 entregam uma base deterministica local e em memoria:
+A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 3 entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -20,25 +20,36 @@ A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 entregam uma base deterministica 
 - importacao TOML tipada e importacao textual `.txt` restritas a um diretorio local permitido;
 - hashes distintos para o artefato bruto e para o conteudo estruturado;
 - historicos imutaveis e ponteiros explicitos para as versoes atuais;
+- PostgreSQL local por Docker Compose, schema versionado por Alembic e adaptador
+  SQLAlchemy 2 para Profile;
+- Unit of Work transacional com rollback total, bloqueio concorrente por usuario e
+  erros de persistencia traduzidos para a aplicacao;
+- restricoes de banco para ownership, referencias ativas e numeros sequenciais;
+- ADR que separa modelos canonicos de projecoes reconstruiveis do scorer;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
 
-Todo comportamento executavel continua sem rede e usa somente dados ficticios.
+Todo comportamento executavel continua sem acesso a fontes externas e usa
+somente dados ficticios por padrao.
 
-Ainda nao estao implementados persistencia, deduplicacao heuristica de vagas, FastAPI, fontes reais, cache, scheduler, Playwright, navegacao por IA ou automacao de candidatura.
+Ainda nao estao implementados o catalogo persistente, deduplicacao heuristica de
+vagas, matching persistente, FastAPI, fontes reais, cache, scheduler, Playwright,
+navegacao por IA ou automacao de candidatura.
 
 ## Proximo incremento
 
-O proximo incremento implementara PostgreSQL, migrations e Unit of Work:
+O proximo incremento implementara o catalogo canonico e a importacao manual
+privada:
 
-1. PostgreSQL local por Docker Compose;
-2. adaptadores SQLAlchemy 2;
-3. schema versionado com Alembic;
-4. transacoes coordenadas por Unit of Work;
-5. testes de integracao contra PostgreSQL real.
+1. `SourcePostingObservation`, `SourcePosting` e `Opportunity` persistentes;
+2. visibilidade e ownership explicitos;
+3. relacao inicial de uma publicacao por oportunidade;
+4. importacao de conteudo fornecido pelo usuario, privada por padrao;
+5. proveniencia e texto original preservados sem persistir `JobPosting`.
 
-Fontes reais, IA e FastAPI continuam nas etapas seguintes, conforme o roadmap aprovado.
+A leitura remota de URLs, conectores, IA e FastAPI continuam nas etapas
+seguintes, conforme o roadmap aprovado.
 
 ## Principios
 
@@ -88,7 +99,13 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 - `config/retention.example.toml`: ciclo de vida e expurgo auditavel por classe de dado.
 - `.env.example`: caminhos e valores nao sensiveis.
 
-Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio, exceto o marcador `.gitkeep`, e ignorado pelo Git. O adaptador local aceita o TOML estruturado ou um curriculo textual UTF-8 em `.txt`, exige uma raiz permitida e rejeita arquivo ausente, vazio, grande demais, com formato nao suportado ou fora dessa raiz. Quando a persistencia for introduzida, as versoes estruturadas poderao ser importadas para o PostgreSQL local; o artefato original continuara fora do repositorio e somente sua referencia relativa e hash serao registrados.
+Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio,
+exceto o marcador `.gitkeep`, e ignorado pelo Git. O adaptador local aceita o
+TOML estruturado ou um curriculo textual UTF-8 em `.txt`, exige uma raiz
+permitida e rejeita arquivo ausente, vazio, grande demais, com formato nao
+suportado ou fora dessa raiz. As versoes estruturadas podem ser persistidas no
+PostgreSQL pelo adaptador de Profile; o artefato original continua fora do banco
+e do repositorio, com apenas sua referencia relativa e hash no snapshot.
 
 O arquivo de exemplo de regras registra como proposta inicial:
 
@@ -110,7 +127,8 @@ Os pesos de `business_rules.example.toml` alimentam o scoring atual. O registro 
 
 ## Execucao local
 
-Requisitos: Python 3.12 ou superior.
+Requisitos: Python 3.12 ou superior. Docker e necessario somente para executar o
+adaptador PostgreSQL e seus testes de integracao.
 
 ```bash
 python3.12 -m venv .venv
@@ -127,7 +145,24 @@ Os comandos usam somente dados ficticios e geram:
 
 Um perfil local validado pode ser informado com `--profile config/local/candidate_profile.toml`. O arquivo permanece ignorado pelo Git.
 
-Esse argumento ainda usa o formato legado do pipeline ficticio. O novo `profile_import.example.toml` ja possui loader, casos de uso granulares e repositorio em memoria, mas nao ganhou um comando que descartaria os dados ao encerrar o processo. Ele sera conectado ao fluxo local depois da persistencia PostgreSQL.
+Esse argumento ainda usa o formato legado do pipeline ficticio. O novo
+`profile_import.example.toml` ja possui loader, casos de uso granulares e
+adaptadores transacionais, mas ainda nao ganhou CLI persistente. Ele sera
+conectado ao fluxo local depois que Catalog e Matching possuirem seus modelos
+canonicos.
+
+Para preparar o PostgreSQL local:
+
+```bash
+docker compose up -d --wait postgres
+export JOB_HUNTER_DATABASE_URL='postgresql+psycopg://job_hunter:local-development-only@127.0.0.1:55432/job_hunter'
+.venv/bin/alembic upgrade head
+```
+
+As credenciais acima sao apenas defaults locais ficticios e podem ser
+substituidas por variaveis fora do Git. Migrations seguem roll-forward como
+estrategia principal; downgrade existe somente quando a reversao e segura e
+util.
 
 No Profile versionado, repetir a versao ativa com o mesmo conteudo, fonte e ator e idempotente. Voltar de A para B e depois importar A cria uma terceira versao, pois representa restauracao historica. O mesmo conteudo vindo de outra fonte ou ator tambem cria uma versao para preservar proveniencia. Tentativas idempotentes sem mudanca ainda nao possuem recibo proprio de importacao.
 
@@ -138,6 +173,14 @@ No Profile versionado, repetir a versao ativa com o mesmo conteudo, fonte e ator
 .venv/bin/ruff check src tests
 .venv/bin/ruff format --check src tests
 .venv/bin/mypy src tests
+```
+
+Os testes PostgreSQL sao ignorados quando a URL de teste nao e informada. Para
+executa-los contra a instancia do Compose:
+
+```bash
+export JOB_HUNTER_TEST_DATABASE_URL='postgresql+psycopg://job_hunter:local-development-only@127.0.0.1:55432/job_hunter_test'
+.venv/bin/pytest tests/integration/postgresql
 ```
 
 ## Privacidade
@@ -163,22 +206,25 @@ docs/                      Produto, arquitetura e roadmap
 scripts/                   Operacoes locais futuras
 src/job_hunter/
   api/                     FastAPI futuro
-  application/             Casos de uso e orquestracao em memoria
+  application/             Casos de uso e portas de repositorio e Unit of Work
   collectors/              Contrato e adaptadores ficticios
   config/                  Carregamento e validacao TOML
   discovery/               Descoberta ficticia e propostas de fontes
   domain/                  Modelos e invariantes Pydantic
-  infrastructure/          Repositorios em memoria; banco futuro
+  infrastructure/          Adaptadores em memoria e PostgreSQL
   navigation/              Navegacao adaptativa e memoria futuras
   reports/                 Renderizadores Markdown e CSV
   scoring/                 Regras deterministicas atuais
 tests/
   contract/                Contratos dos coletores ficticios
   integration/             Testes do pipeline, relatorios e CLI
+    postgresql/             Migrations, transacoes e concorrencia reais
   replay/                  Reproducao de navegacoes futuras
   unit/                    Dominio, repositorios, configuracao e scoring
 ```
 
 ## Ferramentas
 
-O projeto usa Python 3.12, Pydantic, Typer, Pytest, Ruff e MyPy. FastAPI, SQLAlchemy, Alembic, HTTPX, Playwright e dependencias de IA so serao adicionadas quando houver uso concreto e permitido.
+O projeto usa Python 3.12, Pydantic, Typer, SQLAlchemy 2, Alembic, Psycopg,
+PostgreSQL, Pytest, Ruff e MyPy. FastAPI, HTTPX, Playwright e dependencias de IA
+so serao adicionadas quando houver uso concreto e permitido.

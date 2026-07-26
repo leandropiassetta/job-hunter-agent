@@ -18,3 +18,4 @@ Estados utilizados:
 - [ADR-0002: PostgreSQL como estado operacional persistente](0002-postgresql-operational-store.md)
 - [ADR-0003: Importacao manual como entrada permanente](0003-manual-job-import.md)
 - [ADR-0004: Estado minimo entre usuario e oportunidade](0004-minimal-user-opportunity-state.md)
+- [ADR-0005: Modelos canonicos e projecoes reconstruiveis](0005-canonical-models-and-projections.md)

@@ -2,11 +2,11 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 possuem nucleo deterministico em memoria, descoberta ficticia e Profile versionado.
-- Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorio em memoria isolado por usuario.
+- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 3 estao concluidos.
+- Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
-- O UUID identifica uma versao. O numero sequencial e informativo e exigira unicidade transacional no PostgreSQL.
-- O proximo incremento e PostgreSQL, migrations e Unit of Work.
+- O UUID identifica uma versao. O numero sequencial e informativo, alocado sob bloqueio do usuario e protegido por unicidade no PostgreSQL.
+- O proximo incremento e o catalogo canonico, com `Opportunity`, visibilidade e importacao manual privada.
 - Nao antecipar API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
@@ -25,6 +25,7 @@
 - Adicionar eventos de dominio, filas ou processamento distribuido somente quando houver consumidores, limites transacionais ou requisitos de resiliencia concretos.
 - Usar PostgreSQL desde o primeiro fluxo operacional persistente; mapas em memoria continuam para testes unitarios.
 - Coordenar escritas relacionadas por Unit of Work e permitir query services tipados para leituras do dashboard.
+- Tratar modelos do scorer como projecoes reconstruiveis, sem identidade, persistencia ou ciclo de vida concorrente com os modelos canonicos.
 - Antes de cada incremento, responder:
   1. Esta implementacao continuara valida em producao?
   2. Existe acoplamento desnecessario?

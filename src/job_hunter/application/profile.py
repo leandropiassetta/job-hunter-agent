@@ -14,6 +14,7 @@ from job_hunter.application.profile_errors import (
     ProfileNotFoundError,
 )
 from job_hunter.application.profile_repository import ProfileRepository
+from job_hunter.application.profile_uow import ProfileUnitOfWorkFactory
 from job_hunter.domain.models import DomainModel, NonEmptyString
 from job_hunter.domain.profile import (
     PreferenceContent,
@@ -141,7 +142,7 @@ def _same_preference_import(
     )
 
 
-class ProfileService:
+class _ProfileOperations:
     def __init__(self, repository: ProfileRepository) -> None:
         self._repository = repository
 
@@ -311,3 +312,67 @@ class ProfileService:
             raise ProfileConcurrencyError(
                 "profile changes cannot be recorded before the current user revision"
             )
+
+
+class ProfileService:
+    """Execute every Profile operation inside an explicit Unit of Work."""
+
+    def __init__(self, unit_of_work_factory: ProfileUnitOfWorkFactory) -> None:
+        self._unit_of_work_factory = unit_of_work_factory
+
+    def create_user(self, command: CreateUserCommand) -> User:
+        with self._unit_of_work_factory() as unit_of_work:
+            result = _ProfileOperations(unit_of_work.profiles).create_user(command)
+            unit_of_work.commit()
+            return result
+
+    def get_user(self, user_id: UUID) -> User:
+        with self._unit_of_work_factory() as unit_of_work:
+            return _ProfileOperations(unit_of_work.profiles).get_user(user_id)
+
+    def add_resume_version(
+        self,
+        command: AddResumeVersionCommand,
+    ) -> ResumeVersionWriteResult:
+        with self._unit_of_work_factory() as unit_of_work:
+            unit_of_work.profiles.get_user_for_update(command.user_id)
+            result = _ProfileOperations(unit_of_work.profiles).add_resume_version(command)
+            unit_of_work.commit()
+            return result
+
+    def get_current_resume(self, user_id: UUID) -> ResumeVersion:
+        with self._unit_of_work_factory() as unit_of_work:
+            return _ProfileOperations(unit_of_work.profiles).get_current_resume(user_id)
+
+    def list_resume_versions(self, user_id: UUID) -> list[ResumeVersion]:
+        with self._unit_of_work_factory() as unit_of_work:
+            return _ProfileOperations(unit_of_work.profiles).list_resume_versions(user_id)
+
+    def add_preference_version(
+        self,
+        command: AddPreferenceVersionCommand,
+    ) -> PreferenceVersionWriteResult:
+        with self._unit_of_work_factory() as unit_of_work:
+            unit_of_work.profiles.get_user_for_update(command.user_id)
+            result = _ProfileOperations(unit_of_work.profiles).add_preference_version(command)
+            unit_of_work.commit()
+            return result
+
+    def get_current_preferences(self, user_id: UUID) -> PreferenceVersion:
+        with self._unit_of_work_factory() as unit_of_work:
+            return _ProfileOperations(unit_of_work.profiles).get_current_preferences(user_id)
+
+    def list_preference_versions(self, user_id: UUID) -> list[PreferenceVersion]:
+        with self._unit_of_work_factory() as unit_of_work:
+            return _ProfileOperations(unit_of_work.profiles).list_preference_versions(user_id)
+
+    def import_profile(self, command: ImportProfileCommand) -> ImportProfileResult:
+        with self._unit_of_work_factory() as unit_of_work:
+            unit_of_work.profiles.get_user_for_update(command.user_id)
+            result = _ProfileOperations(unit_of_work.profiles).import_profile(command)
+            unit_of_work.commit()
+            return result
+
+    def get_active_profile(self, user_id: UUID) -> ProfileSnapshot:
+        with self._unit_of_work_factory() as unit_of_work:
+            return _ProfileOperations(unit_of_work.profiles).get_active_profile(user_id)

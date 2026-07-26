@@ -7,6 +7,9 @@ from pathlib import Path
 from job_hunter.application.profile import ProfileService
 from job_hunter.infrastructure.local_profile_import import build_local_profile_import
 from job_hunter.infrastructure.profile_memory_repository import InMemoryProfileRepository
+from job_hunter.infrastructure.profile_memory_uow import (
+    InMemoryProfileUnitOfWorkFactory,
+)
 
 
 def test_example_local_profile_import_is_complete_and_traceable(
@@ -19,7 +22,7 @@ def test_example_local_profile_import_is_complete_and_traceable(
         recorded_at=reference_time,
     )
     repository = InMemoryProfileRepository()
-    service = ProfileService(repository)
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory(repository))
 
     result = service.import_profile(command)
 

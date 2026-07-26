@@ -1,0 +1,60 @@
+"""Translate SQLAlchemy failures into the stable Profile error contract."""
+
+from typing import NoReturn
+
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
+
+from job_hunter.application.profile_errors import (
+    ProfileConcurrencyError,
+    ProfileConflictError,
+    ProfileDuplicateError,
+    ProfilePersistenceError,
+    ProfileReferenceError,
+)
+
+_CONCURRENCY_CONSTRAINTS = {
+    "uq_profile_preference_user_version",
+    "uq_profile_resume_user_version",
+}
+_DUPLICATE_CONSTRAINTS = {
+    "pk_profile_preference_versions",
+    "pk_profile_resume_versions",
+    "pk_profile_users",
+}
+_REFERENCE_CONSTRAINT_PREFIXES = ("fk_profile_",)
+_TRANSIENT_SQLSTATES = {
+    "40001",  # serialization_failure
+    "40P01",  # deadlock_detected
+    "55P03",  # lock_not_available
+}
+
+
+def _constraint_name(error: IntegrityError) -> str | None:
+    diagnostic = getattr(error.orig, "diag", None)
+    value = getattr(diagnostic, "constraint_name", None)
+    return str(value) if value is not None else None
+
+
+def raise_profile_store_error(error: SQLAlchemyError) -> NoReturn:
+    if isinstance(error, IntegrityError):
+        constraint = _constraint_name(error)
+        if constraint in _CONCURRENCY_CONSTRAINTS:
+            raise ProfileConcurrencyError(
+                "another transaction allocated the same profile version number"
+            ) from error
+        if constraint in _DUPLICATE_CONSTRAINTS:
+            raise ProfileDuplicateError("profile identifier already exists") from error
+        if constraint is not None and constraint.startswith(_REFERENCE_CONSTRAINT_PREFIXES):
+            raise ProfileReferenceError(
+                "profile record references missing or foreign state"
+            ) from error
+        raise ProfileConflictError("profile data violates a persistence invariant") from error
+
+    if isinstance(error, OperationalError):
+        sqlstate = getattr(error.orig, "sqlstate", None)
+        if sqlstate in _TRANSIENT_SQLSTATES:
+            raise ProfileConcurrencyError(
+                "profile transaction failed because of a transient concurrency conflict"
+            ) from error
+
+    raise ProfilePersistenceError("profile operational store failed") from error

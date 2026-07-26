@@ -22,6 +22,9 @@ from job_hunter.application.profile_errors import (
 from job_hunter.domain.enums import ProfileSourceKind
 from job_hunter.domain.profile import PreferenceContent, ProfileSource, ResumeContent
 from job_hunter.infrastructure.profile_memory_repository import InMemoryProfileRepository
+from job_hunter.infrastructure.profile_memory_uow import (
+    InMemoryProfileUnitOfWorkFactory,
+)
 
 
 def _source(
@@ -115,7 +118,7 @@ def test_create_and_get_user_and_reject_duplicate(
     reference_time: datetime,
     profile_user_id: UUID,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     command = CreateUserCommand(
         user_id=profile_user_id,
         display_name="Pessoa Ficticia",
@@ -135,7 +138,7 @@ def test_resume_versions_preserve_history_and_select_latest(
     profile_user_id: UUID,
     resume_content: ResumeContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     _create_user(service, user_id=profile_user_id, at=reference_time)
     first = service.add_resume_version(
         _resume_command(
@@ -171,7 +174,7 @@ def test_resume_access_is_isolated_between_users(
     resume_content: ResumeContent,
 ) -> None:
     repository = InMemoryProfileRepository()
-    service = ProfileService(repository)
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory(repository))
     other_user_id = uuid4()
     _create_user(service, user_id=profile_user_id, at=reference_time)
     _create_user(service, user_id=other_user_id, at=reference_time)
@@ -201,7 +204,7 @@ def test_preference_versions_preserve_history_and_are_isolated(
     profile_user_id: UUID,
     preference_content: PreferenceContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     other_user_id = uuid4()
     _create_user(service, user_id=profile_user_id, at=reference_time)
     _create_user(service, user_id=other_user_id, at=reference_time)
@@ -242,7 +245,7 @@ def test_active_version_reimport_is_idempotent(
     profile_user_id: UUID,
     resume_content: ResumeContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     _create_user(service, user_id=profile_user_id, at=reference_time)
     command = _resume_command(
         user_id=profile_user_id,
@@ -265,7 +268,7 @@ def test_active_preference_reimport_is_idempotent(
     profile_user_id: UUID,
     preference_content: PreferenceContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     _create_user(service, user_id=profile_user_id, at=reference_time)
     command = _preference_command(
         user_id=profile_user_id,
@@ -288,7 +291,7 @@ def test_restoring_historical_resume_creates_new_version(
     profile_user_id: UUID,
     resume_content: ResumeContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     _create_user(service, user_id=profile_user_id, at=reference_time)
     first_command = _resume_command(
         user_id=profile_user_id,
@@ -331,7 +334,7 @@ def test_changed_provenance_creates_new_version(
     reference: str,
     actor: str,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     _create_user(service, user_id=profile_user_id, at=reference_time)
     service.add_resume_version(
         _resume_command(
@@ -360,7 +363,7 @@ def test_same_hash_with_different_historical_content_is_rejected(
     profile_user_id: UUID,
     resume_content: ResumeContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     _create_user(service, user_id=profile_user_id, at=reference_time)
     service.add_resume_version(
         _resume_command(
@@ -389,7 +392,7 @@ def test_import_keeps_user_identity_independent_from_resume(
     resume_content: ResumeContent,
     preference_content: PreferenceContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     command = _import_command(
         user_id=profile_user_id,
         at=reference_time,
@@ -411,7 +414,7 @@ def test_combined_profile_import_is_idempotent(
     preference_content: PreferenceContent,
 ) -> None:
     repository = InMemoryProfileRepository()
-    service = ProfileService(repository)
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory(repository))
     command = _import_command(
         user_id=profile_user_id,
         at=reference_time,
@@ -438,7 +441,7 @@ def test_combined_import_can_change_only_preferences(
     preference_content: PreferenceContent,
 ) -> None:
     repository = InMemoryProfileRepository()
-    service = ProfileService(repository)
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory(repository))
     command = _import_command(
         user_id=profile_user_id,
         at=reference_time,
@@ -469,7 +472,7 @@ def test_profile_rejects_missing_state_and_stale_timestamp(
     profile_user_id: UUID,
     resume_content: ResumeContent,
 ) -> None:
-    service = ProfileService(InMemoryProfileRepository())
+    service = ProfileService(InMemoryProfileUnitOfWorkFactory())
     with pytest.raises(ProfileNotFoundError, match="user was not found"):
         service.get_user(profile_user_id)
 

@@ -2,9 +2,15 @@
 
 ## 1. Status do documento
 
-Este documento descreve componentes implementados e planejados. A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 implementam dominio, configuracao, consolidacao, scoring, descoberta ficticia, catalogo SaaS e Profile versionado com repositorios em memoria. A revisao arquitetural esta registrada em `docs/adr/`.
+Este documento descreve componentes implementados e planejados. A Fase 2, os
+Incrementos 3.1 e 3.2 e as Etapas 1 a 3 implementam dominio, configuracao,
+consolidacao, scoring, descoberta ficticia, catalogo experimental em memoria e
+Profile versionado com persistencia transacional. A revisao arquitetural esta
+registrada em `docs/adr/`.
 
-O proximo incremento implementara PostgreSQL, migrations e Unit of Work. Fontes reais, matching por IA, API, scheduler e Playwright entram depois, na ordem definida pelo roadmap.
+O proximo incremento implementara o catalogo canonico, `Opportunity`,
+visibilidade e importacao manual privada. Fontes reais, API, scheduler, IA e
+Playwright entram depois, na ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -50,7 +56,7 @@ O fluxo deve conservar a origem de cada campo relevante. Uma transformacao nao p
 Vagas e evidencias publicas sao coletadas uma vez e permanecem no catalogo compartilhado. Perfis, avaliacoes, candidaturas, respostas aprovadas, decisoes humanas e memoria privada sao sempre isolados por `user_id`. Uma vaga pode atender varios usuarios sem compartilhar score, justificativa ou estado de candidatura.
 
 ```text
-SourceRegistry -> SourceSyncState -> SourcePosting -> SourceObservation
+SourceRegistry -> SourceSyncState -> SourcePosting -> SourcePostingObservation
                                               |
                                               v
                                          Opportunity
@@ -64,7 +70,10 @@ SourceRegistry -> SourceSyncState -> SourcePosting -> SourceObservation
 
 `SourcePosting` preserva a publicacao de cada canal. `Opportunity` apenas relaciona publicacoes provavelmente equivalentes; o agrupamento nunca apaga LinkedIn, Indeed, pagina oficial ou outra evidencia.
 
-`SourceObservation` e append-only e registra cada versao observada. A projecao atual pode mudar, mas descricao, status e salario anteriores continuam reconstruiveis. A identidade inicial e `(source_id, original_id)`; fontes sem identificador estavel exigirao uma regra explicita posterior.
+`SourcePostingObservation` e append-only e registra cada versao observada. A
+projecao atual pode mudar, mas descricao, status e salario anteriores continuam
+reconstruiveis. A identidade inicial e `(source_id, original_id)`; fontes sem
+identificador estavel exigirao uma regra explicita posterior.
 
 `SourceSyncState` e estado operacional persistente, nao cache. Cursores, ultima tentativa, ultimo sucesso remoto, ultima mudanca, erros e proxima consulta permitida devem sobreviver a limpeza do cache.
 
@@ -80,7 +89,11 @@ Uma candidatura manual cria uma `Application` minima com usuario, oportunidade, 
 
 ### 3.3 Importacao manual
 
-A importacao manual e um adaptador permanente. URL ou conteudo informado pelo usuario entram no mesmo pipeline de politica de acesso, normalizacao, catalogo, deduplicacao, matching e auditoria. O adaptador nao pode acessar destino privado, autenticado ou inesperado e deve manter dados personalizados no escopo do usuario.
+A importacao manual e um adaptador permanente. Conteudo informado pelo usuario e
+sua URL de proveniencia entram no mesmo pipeline canonico das fontes futuras.
+Essa entrada e privada por padrao e nao contamina o catalogo compartilhado. A
+Etapa 4 nao buscara a URL: qualquer acesso remoto posterior devera validar
+destino privado, autenticacao, redirecionamentos, limites e politica da fonte.
 
 ### 3.4 Profile versionado
 
@@ -92,11 +105,44 @@ Idempotencia e relativa a versao ativa: repetir conteudo, fonte e ator nao cria 
 
 `ProfileRepository` permanece unico porque os casos de uso atuais tratam `User` e suas versoes como uma unica fronteira transacional. Separar tres repositorios agora aumentaria coordenacao sem permitir transacoes independentes demonstradas; a decisao devera ser revista se os padroes de acesso divergirem. O contrato usa erros explicitos de conflito, concorrencia e referencia, evitando que erros do futuro ORM vazem para a aplicacao.
 
-O UUID e a identidade da versao. O numero sequencial serve para exibicao e ordenacao e nao pode ser alocado com seguranca por `max + 1` sem apoio transacional. Na Etapa 3, PostgreSQL protegera `(user_id, version_number)` com unicidade e tratamento de conflito concorrente.
+O UUID e a identidade da versao. O numero sequencial serve para exibicao e
+ordenacao. O caso de uso bloqueia a linha do usuario com `SELECT FOR UPDATE`,
+calcula o proximo numero, insere a versao, atualiza o ponteiro ativo e confirma a
+transacao. `UNIQUE(user_id, version_number)` permanece como defesa final. A
+`revision` registra a evolucao do estado, mas nao participa do mecanismo normal
+de escrita concorrente.
 
-O repositorio em memoria valida ownership, referencias ativas, sequencia e revisao otimista. Ele nao oferece transacao: uma falha intermediaria em `import_profile` pode deixar estado parcial. A Unit of Work PostgreSQL devera envolver toda a importacao em uma transacao, comprovada por um teste de falha forcada e rollback total.
+As implementacoes PostgreSQL e em memoria obedecem a mesma porta de Unit of
+Work. A primeira usa transacao SQL; a segunda trabalha sobre uma copia e publica
+o estado somente no commit. Uma falha intermediaria em `import_profile` causa
+rollback total nos dois adaptadores. Erros de SQLAlchemy e Psycopg sao traduzidos
+para a taxonomia de Profile, e retries futuros serao permitidos somente para
+falhas transitorias explicitamente classificadas.
 
 As preferencias incluem alvos de cargo e tecnologia, criterios obrigatorios, desejaveis e de exclusao, localidades, modalidades, senioridade e contratos. `remote_brazil` representa a politica inicial aprovada, nao uma generalizacao internacional; a expansao para outros paises exigira evolucao versionada do schema quando houver caso de uso concreto.
+
+### 3.5 Modelos canonicos e projecoes
+
+Somente modelos com identidade, ownership e historico proprios sao canonicos.
+Modelos do scorer sao projecoes descartaveis e reconstruiveis:
+
+```text
+ResumeVersion + PreferenceVersion
+    -> CandidateProfileVersion
+
+SourcePostingObservation + SourcePosting + Opportunity
+    -> JobPosting
+
+algoritmo deterministico
+    -> ScoreEvaluation
+
+ScoreEvaluation + referencias canonicas
+    -> MatchEvaluation
+```
+
+Uma projecao nao possui ciclo de vida proprio e nao pode ser persistida como
+segunda fonte de verdade. O dominio canonico nunca importa modelos do scorer.
+Esta decisao e suas consequencias estao registradas no ADR-0005.
 
 ## 4. Estrutura de diretorios
 
@@ -105,7 +151,7 @@ src/job_hunter/
   api/              # Rotas e contratos HTTP futuros
   application/      # Casos de uso e portas de repositorio
   domain/           # Entidades, valores, enums e invariantes atuais
-  infrastructure/   # Adaptadores em memoria atuais; PostgreSQL planejado
+  infrastructure/   # Adaptadores em memoria e PostgreSQL
   collectors/       # Porta comum e adaptadores ficticios atuais
   discovery/        # Descoberta e propostas de novas fontes
   navigation/       # Navegacao adaptativa e memoria futura
@@ -115,6 +161,7 @@ src/job_hunter/
 tests/
   unit/              # Regras isoladas atuais
   integration/       # Pipeline, relatorios e CLI atuais
+    postgresql/       # Migrations, transacoes e concorrencia reais
   contract/          # Compatibilidade dos coletores ficticios
   replay/            # Reproducao de navegacoes futuras
 config/
@@ -170,9 +217,16 @@ Orquestrara casos de uso sem conhecer detalhes de HTTP ou SQL. Casos de uso prev
 
 Implementa adaptadores para portas definidas pela aplicacao. Os repositorios apenas armazenam, consultam e protegem unicidade, referencias e isolamento por usuario; nao calculam score, nao agrupam oportunidades e nao decidem transicoes.
 
-Os adaptadores atuais usam mapas em memoria e copias profundas para validar contratos sem compartilhar mutacoes acidentais. O repositorio de Profile protege sequencia, imutabilidade, referencias ativas, revisao otimista e isolamento por `user_id`. Esses adaptadores permanecerao como ferramentas de teste, mas nao oferecem durabilidade, concorrencia entre processos ou transacoes.
+O adaptador em memoria usa copias profundas e commit explicito para validar os
+contratos sem compartilhar mutacoes acidentais. Ele permanece como ferramenta de
+teste, sem durabilidade ou concorrencia entre processos.
 
-O primeiro fluxo persistente usara PostgreSQL, SQLAlchemy 2 e Alembic. Casos de uso de escrita coordenarao transacoes por Unit of Work. Consultas do dashboard poderao usar query services e projecoes tipadas sem obrigar a reconstrucao de agregados de escrita.
+Profile usa PostgreSQL, SQLAlchemy 2 e Alembic no fluxo persistente. O adaptador
+armazena snapshots JSONB versionados e mantem identidade, ownership, hashes,
+ordenacao e ponteiros ativos em colunas e restricoes explicitas. Casos de uso de
+escrita coordenam transacoes por Unit of Work. Consultas futuras do dashboard
+poderao usar query services e projecoes tipadas sem obrigar a reconstrucao de
+agregados de escrita.
 
 ### Collectors
 
@@ -463,12 +517,15 @@ O primeiro fluxo real seguira a ordem registrada no roadmap:
 
 1. versionar usuario, curriculo e preferencias;
 2. introduzir PostgreSQL, migrations e Unit of Work;
-3. importar manualmente uma vaga e ativar um conector permitido somente leitura;
+3. persistir o catalogo canonico e importar uma vaga privada;
 4. executar matching deterministico e auditavel;
-5. avaliar IA em shadow mode;
-6. disponibilizar FastAPI e dashboard para concluir o MVP testavel.
+5. disponibilizar FastAPI e dashboard para concluir o MVP pessoal;
+6. integrar uma primeira fonte permitida com sincronizacao manual;
+7. adicionar autenticacao e controles operacionais para o MVP publico.
 
-Scheduler, segundo conector e Playwright entram depois desse fluxo. A descoberta ficticia ja implementada permanece como fundacao, mas nao habilita fontes nem antecipa navegacao.
+Scheduler, IA em shadow mode, segundo conector e Playwright entram depois desse
+fluxo. A descoberta ficticia ja implementada permanece como fundacao, mas nao
+habilita fontes nem antecipa navegacao.
 
 ### Descoberta configuravel
 
@@ -646,11 +703,22 @@ A deduplicacao usara sinais progressivos:
 
 Casos incertos serao marcados como possiveis duplicidades. A consolidacao preservara todas as fontes e URLs observadas.
 
-## 12. Persistencia operacional planejada
+## 12. Persistencia operacional
 
-PostgreSQL sera usado desde o primeiro fluxo operacional persistente, inclusive no desenvolvimento local por Docker Compose. SQLAlchemy 2 implementara os adaptadores e Alembic controlara migrations. SQLite nao sera a referencia do fluxo operacional; mapas em memoria continuarao atendendo testes unitarios que nao exercitem persistencia.
+PostgreSQL e usado no primeiro fluxo operacional persistente, inclusive no
+desenvolvimento local por Docker Compose. SQLAlchemy 2 implementa o adaptador de
+Profile e Alembic controla migrations. SQLite nao e referencia do fluxo
+operacional; mapas em memoria continuam atendendo testes unitarios que nao
+exercitam persistencia.
 
-Escritas que atravessarem mais de um repositorio serao coordenadas por Unit of Work. Repositorios permanecerao orientados a agregados e invariantes de armazenamento. Consultas do dashboard poderao usar projecoes e query services proprios, sem colocar regras de negocio no adaptador de leitura.
+Escritas de Profile sao coordenadas por Unit of Work. Repositorios permanecem
+orientados a agregados e invariantes de armazenamento. Consultas do dashboard
+poderao usar projecoes e query services proprios, sem colocar regras de negocio
+no adaptador de leitura.
+
+As migrations seguem roll-forward como estrategia principal. Downgrade sera
+implementado e testado quando a transformacao for segura e operacionalmente
+util, sem prometer reversao automatica de operacoes destrutivas.
 
 Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, estados pessoais e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito, respeitando a politica explicita de expurgo.
 
@@ -672,14 +740,14 @@ Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, obse
 - Logs de navegacao terao redacao de dados sensiveis e nao armazenarao credenciais ou cookies.
 - Orcamentos de tempo, acoes, tokens e requisicoes limitarao loops e custos.
 
-## 14. Dependencias planejadas
+## 14. Dependencias
 
 Dependencias so entram quando houver uso concreto:
 
 - Pydantic para modelos e validacao;
 - Typer para comandos locais;
-- FastAPI para API;
-- SQLAlchemy 2 e Alembic para persistencia;
+- SQLAlchemy 2, Alembic e Psycopg para a persistencia implementada;
+- FastAPI para API futura;
 - HTTPX para integracoes HTTP permitidas;
 - BeautifulSoup para paginas publicas simples e autorizadas;
 - Playwright para navegacao futura somente em fontes e acoes permitidas;

@@ -31,3 +31,7 @@ class ProfileReferenceError(ProfileConflictError):
 
 class ProfileImportConflictError(ProfileConflictError):
     """Raised when imported provenance conflicts with structured content."""
+
+
+class ProfilePersistenceError(ProfileError):
+    """Raised when the operational store fails outside a known conflict."""

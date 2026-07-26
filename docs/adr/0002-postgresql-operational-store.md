@@ -29,6 +29,25 @@ estado.
 Adaptadores em memoria permanecerao para testes unitarios e desenvolvimento
 isolado. Testes de integracao da persistencia usarao PostgreSQL.
 
+Para Profile, uma escrita de nova versao usa uma unica transacao:
+
+```text
+SELECT FOR UPDATE no usuario
+    -> calcula proximo version_number
+    -> insere snapshot imutavel
+    -> atualiza ponteiro ativo
+    -> commit
+```
+
+`UNIQUE(user_id, version_number)` e a defesa final contra conflito. A `revision`
+permanece como versao do estado, sem participar do mecanismo normal de escrita.
+Retry nao e implicito e somente podera ser aplicado a falhas transitorias
+classificadas.
+
+Migrations usam roll-forward como estrategia operacional principal. Downgrade e
+implementado quando for tecnicamente seguro e util, sem prometer reversao de
+transformacoes destrutivas.
+
 ## Consequencias
 
 - o ambiente local precisara de PostgreSQL;

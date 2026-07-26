@@ -1,0 +1,55 @@
+"""PostgreSQL fixtures using the dedicated local test database."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import SQLAlchemyError
+
+from job_hunter.infrastructure.database.engine import create_database_engine
+
+
+def _alembic_config(database_url: str) -> Config:
+    config = Config(str(Path("alembic.ini")))
+    config.set_main_option("sqlalchemy.url", database_url)
+    return config
+
+
+@pytest.fixture(scope="session")
+def postgresql_engine() -> Iterator[Engine]:
+    database_url = os.environ.get("JOB_HUNTER_TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("JOB_HUNTER_TEST_DATABASE_URL is not configured")
+
+    engine = create_database_engine(database_url)
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as error:
+        engine.dispose()
+        pytest.skip(f"PostgreSQL test database is unavailable: {error}")
+
+    migration_config = _alembic_config(database_url)
+    command.downgrade(migration_config, "base")
+    command.upgrade(migration_config, "head")
+    yield engine
+    command.downgrade(migration_config, "base")
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def empty_profile_tables(postgresql_engine: Engine) -> Iterator[None]:
+    with postgresql_engine.begin() as connection:
+        connection.execute(
+            text(
+                "TRUNCATE TABLE profile_preference_versions, "
+                "profile_resume_versions, profile_users CASCADE"
+            )
+        )
+    yield
