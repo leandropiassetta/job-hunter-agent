@@ -3,9 +3,10 @@
 
 schema_version = 1
 user_id = "00000000-0000-4000-8000-000000000001"
+user_display_name = "Pessoa Ficticia"
 
 [resume]
-display_name = "Pessoa Ficticia"
+candidate_name = "Pessoa Ficticia"
 professional_summary = "Profissional ficticio usado apenas para validar o formato."
 
 [resume.location]
@@ -69,6 +70,14 @@ accepted_contract_types = ["clt", "pj"]
 [[preferences.role_targets]]
 role = "Funcao Ficticia"
 priority = "medium"
+
+[[preferences.technology_targets]]
+technology = "Tecnologia Ficticia"
+priority = "medium"
+
+[[preferences.preferred_criteria]]
+criterion_id = "example-learning"
+description = "Oportunidade ficticia de aprendizado"
 
 [preferences.salary_expectation]
 configured = false

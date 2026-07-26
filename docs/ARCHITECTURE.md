@@ -84,11 +84,19 @@ A importacao manual e um adaptador permanente. URL ou conteudo informado pelo us
 
 ### 3.4 Profile versionado
 
-`User` e o proprietario dos dados privados e guarda somente os identificadores das versoes atuais. `ResumeVersion` e `PreferenceVersion` sao snapshots imutaveis com numero sequencial, ator, instante, origem e hash do conteudo estruturado.
+`User` e o proprietario dos dados privados e guarda somente os identificadores das versoes atuais. Seu nome de exibicao pertence a conta e nao e sincronizado pelo curriculo; `ResumeContent.candidate_name` registra separadamente o nome declarado no artefato. `ResumeVersion` e `PreferenceVersion` sao snapshots imutaveis com UUID proprio, numero sequencial, ator, instante, origem e hash do conteudo estruturado.
 
-O arquivo original permanece fora do repositorio e nao e incorporado silenciosamente ao snapshot. A importacao local calcula hashes independentes para curriculo e preferencias, de modo que alterar apenas preferencias nao duplique o curriculo. Datas profissionais aceitam precisao anual quando o mes nao estiver comprovado; o sistema nao completa datas ausentes.
+O arquivo original permanece fora do repositorio e nao e incorporado silenciosamente ao snapshot. A importacao local calcula um hash exato do artefato bruto e hashes semanticos independentes para curriculo e preferencias. Assim, a auditoria distingue representacao de conteudo estruturado sem persistir o arquivo original. Datas profissionais aceitam precisao anual quando o mes nao estiver comprovado; o sistema nao completa datas ausentes. O adaptador textual atual aceita somente UTF-8 em `.txt`, normaliza quebras de linha e exige uma raiz local permitida.
 
-O repositorio em memoria valida ownership, referencias ativas, sequencia e revisao otimista. A atomicidade entre gravacao da versao e ativacao do ponteiro sera fornecida pela Unit of Work PostgreSQL na proxima etapa.
+Idempotencia e relativa a versao ativa: repetir conteudo, fonte e ator nao cria versao. Restaurar A depois de B cria uma nova versao C; o mesmo conteudo recebido de outra fonte ou ator tambem cria versao para preservar proveniencia. Um recibo separado para tentativas sem mudanca nao foi criado porque ainda nao existe consumidor desse dado.
+
+`ProfileRepository` permanece unico porque os casos de uso atuais tratam `User` e suas versoes como uma unica fronteira transacional. Separar tres repositorios agora aumentaria coordenacao sem permitir transacoes independentes demonstradas; a decisao devera ser revista se os padroes de acesso divergirem. O contrato usa erros explicitos de conflito, concorrencia e referencia, evitando que erros do futuro ORM vazem para a aplicacao.
+
+O UUID e a identidade da versao. O numero sequencial serve para exibicao e ordenacao e nao pode ser alocado com seguranca por `max + 1` sem apoio transacional. Na Etapa 3, PostgreSQL protegera `(user_id, version_number)` com unicidade e tratamento de conflito concorrente.
+
+O repositorio em memoria valida ownership, referencias ativas, sequencia e revisao otimista. Ele nao oferece transacao: uma falha intermediaria em `import_profile` pode deixar estado parcial. A Unit of Work PostgreSQL devera envolver toda a importacao em uma transacao, comprovada por um teste de falha forcada e rollback total.
+
+As preferencias incluem alvos de cargo e tecnologia, criterios obrigatorios, desejaveis e de exclusao, localidades, modalidades, senioridade e contratos. `remote_brazil` representa a politica inicial aprovada, nao uma generalizacao internacional; a expansao para outros paises exigira evolucao versionada do schema quando houver caso de uso concreto.
 
 ## 4. Estrutura de diretorios
 

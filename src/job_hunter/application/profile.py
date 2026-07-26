@@ -1,4 +1,4 @@
-"""Use cases for importing and reading versioned private profiles."""
+"""Use cases for creating and reading versioned private profiles."""
 
 from __future__ import annotations
 
@@ -6,6 +6,13 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, ConfigDict
 
+from job_hunter.application.profile_errors import (
+    IncompleteProfileError,
+    ProfileConcurrencyError,
+    ProfileDuplicateError,
+    ProfileImportConflictError,
+    ProfileNotFoundError,
+)
 from job_hunter.application.profile_repository import ProfileRepository
 from job_hunter.domain.models import DomainModel, NonEmptyString
 from job_hunter.domain.profile import (
@@ -19,22 +26,35 @@ from job_hunter.domain.profile import (
 )
 
 
-class ProfileNotFoundError(LookupError):
-    """Raised when a requested private profile does not exist."""
-
-
-class IncompleteProfileError(ValueError):
-    """Raised when a user has no active resume or preferences."""
-
-
-class ProfileImportConflictError(ValueError):
-    """Raised when profile provenance conflicts with imported content."""
-
-
-class ImportProfileCommand(DomainModel):
+class ImmutableCommand(DomainModel):
     model_config = ConfigDict(frozen=True)
 
+
+class CreateUserCommand(ImmutableCommand):
     user_id: UUID
+    display_name: NonEmptyString
+    recorded_at: AwareDatetime
+
+
+class AddResumeVersionCommand(ImmutableCommand):
+    user_id: UUID
+    recorded_at: AwareDatetime
+    actor: NonEmptyString
+    source: ProfileSource
+    content: ResumeContent
+
+
+class AddPreferenceVersionCommand(ImmutableCommand):
+    user_id: UUID
+    recorded_at: AwareDatetime
+    actor: NonEmptyString
+    source: ProfileSource
+    content: PreferenceContent
+
+
+class ImportProfileCommand(ImmutableCommand):
+    user_id: UUID
+    user_display_name: NonEmptyString
     recorded_at: AwareDatetime
     actor: NonEmptyString
     resume_source: ProfileSource
@@ -43,9 +63,17 @@ class ImportProfileCommand(DomainModel):
     preferences: PreferenceContent
 
 
-class ImportProfileResult(DomainModel):
-    model_config = ConfigDict(frozen=True)
+class ResumeVersionWriteResult(ImmutableCommand):
+    version: ResumeVersion
+    created: bool
 
+
+class PreferenceVersionWriteResult(ImmutableCommand):
+    version: PreferenceVersion
+    created: bool
+
+
+class ImportProfileResult(ImmutableCommand):
     user: User
     resume_version: ResumeVersion
     preference_version: PreferenceVersion
@@ -53,130 +81,208 @@ class ImportProfileResult(DomainModel):
     preference_created: bool
 
 
-def _next_version_number(
-    versions: list[ResumeVersion] | list[PreferenceVersion],
-) -> int:
+def _next_resume_version_number(versions: list[ResumeVersion]) -> int:
     if not versions:
         return 1
     return max(item.version_number for item in versions) + 1
 
 
+def _next_preference_version_number(versions: list[PreferenceVersion]) -> int:
+    if not versions:
+        return 1
+    return max(item.version_number for item in versions) + 1
+
+
+def _validate_resume_hashes(
+    versions: list[ResumeVersion],
+    command: AddResumeVersionCommand,
+) -> None:
+    for version in versions:
+        if version.source.content_sha256 == command.source.content_sha256:
+            if version.content == command.content:
+                continue
+            raise ProfileImportConflictError(
+                "the same resume content hash cannot identify different structured data"
+            )
+
+
 def _same_resume_import(
-    current: ResumeVersion | None,
-    source: ProfileSource,
-    content: ResumeContent,
+    current: ResumeVersion,
+    command: AddResumeVersionCommand,
 ) -> bool:
-    if current is None:
-        return False
-    if current.source.content_sha256 != source.content_sha256:
-        return False
-    if current.content != content:
-        raise ProfileImportConflictError(
-            "the same profile content hash cannot identify different structured data"
-        )
-    return True
+    return (
+        current.content == command.content
+        and current.source == command.source
+        and current.created_by == command.actor
+    )
+
+
+def _validate_preference_hashes(
+    versions: list[PreferenceVersion],
+    command: AddPreferenceVersionCommand,
+) -> None:
+    for version in versions:
+        if version.source.content_sha256 == command.source.content_sha256:
+            if version.content == command.content:
+                continue
+            raise ProfileImportConflictError(
+                "the same preference content hash cannot identify different structured data"
+            )
 
 
 def _same_preference_import(
-    current: PreferenceVersion | None,
-    source: ProfileSource,
-    content: PreferenceContent,
+    current: PreferenceVersion,
+    command: AddPreferenceVersionCommand,
 ) -> bool:
-    if current is None:
-        return False
-    if current.source.content_sha256 != source.content_sha256:
-        return False
-    if current.content != content:
-        raise ProfileImportConflictError(
-            "the same profile content hash cannot identify different structured data"
-        )
-    return True
+    return (
+        current.content == command.content
+        and current.source == command.source
+        and current.created_by == command.actor
+    )
 
 
 class ProfileService:
     def __init__(self, repository: ProfileRepository) -> None:
         self._repository = repository
 
-    def import_profile(self, command: ImportProfileCommand) -> ImportProfileResult:
-        user_id = command.user_id
+    def create_user(self, command: CreateUserCommand) -> User:
+        if self._repository.get_user(command.user_id) is not None:
+            raise ProfileDuplicateError("user identifier already exists")
+        user = User(
+            user_id=command.user_id,
+            display_name=command.display_name,
+            created_at=command.recorded_at,
+            updated_at=command.recorded_at,
+        )
+        self._repository.save_user(user)
+        return user
+
+    def get_user(self, user_id: UUID) -> User:
         user = self._repository.get_user(user_id)
         if user is None:
-            user = User(
-                user_id=user_id,
-                display_name=command.resume.display_name,
-                created_at=command.recorded_at,
-                updated_at=command.recorded_at,
-            )
-            self._repository.save_user(user)
-        elif command.recorded_at < user.updated_at:
-            raise ProfileImportConflictError(
-                "profile import cannot precede the latest user revision"
-            )
+            raise ProfileNotFoundError("user was not found")
+        return user
 
-        current_resume = self._active_resume(user)
-        current_preferences = self._active_preferences(user)
-        resume_created = not _same_resume_import(
-            current_resume,
-            command.resume_source,
-            command.resume,
-        )
-        preference_created = not _same_preference_import(
-            current_preferences,
-            command.preference_source,
-            command.preferences,
-        )
+    def add_resume_version(
+        self,
+        command: AddResumeVersionCommand,
+    ) -> ResumeVersionWriteResult:
+        user = self.get_user(command.user_id)
+        self._validate_recorded_at(user, command.recorded_at)
+        versions = self._repository.list_resume_versions(user.user_id)
+        _validate_resume_hashes(versions, command)
+        current = self._active_resume(user)
+        if current is not None and _same_resume_import(current, command):
+            return ResumeVersionWriteResult(version=current, created=False)
 
-        resume_version = current_resume
-        if resume_created:
-            resume_versions = self._repository.list_resume_versions(user.user_id)
-            resume_version = ResumeVersion(
+        version = ResumeVersion(
+            user_id=user.user_id,
+            version_number=_next_resume_version_number(versions),
+            created_at=command.recorded_at,
+            created_by=command.actor,
+            source=command.source,
+            content=command.content,
+        )
+        self._repository.save_resume_version(version)
+        updated_user = user.activate_versions(
+            updated_at=command.recorded_at,
+            resume_version_id=version.resume_version_id,
+        )
+        self._repository.save_user(updated_user)
+        return ResumeVersionWriteResult(version=version, created=True)
+
+    def get_current_resume(self, user_id: UUID) -> ResumeVersion:
+        user = self.get_user(user_id)
+        version = self._active_resume(user)
+        if version is None:
+            raise ProfileNotFoundError("user has no active resume version")
+        return version
+
+    def list_resume_versions(self, user_id: UUID) -> list[ResumeVersion]:
+        self.get_user(user_id)
+        return self._repository.list_resume_versions(user_id)
+
+    def add_preference_version(
+        self,
+        command: AddPreferenceVersionCommand,
+    ) -> PreferenceVersionWriteResult:
+        user = self.get_user(command.user_id)
+        self._validate_recorded_at(user, command.recorded_at)
+        versions = self._repository.list_preference_versions(user.user_id)
+        _validate_preference_hashes(versions, command)
+        current = self._active_preferences(user)
+        if current is not None and _same_preference_import(current, command):
+            return PreferenceVersionWriteResult(version=current, created=False)
+
+        version = PreferenceVersion(
+            user_id=user.user_id,
+            version_number=_next_preference_version_number(versions),
+            created_at=command.recorded_at,
+            created_by=command.actor,
+            source=command.source,
+            content=command.content,
+        )
+        self._repository.save_preference_version(version)
+        updated_user = user.activate_versions(
+            updated_at=command.recorded_at,
+            preference_version_id=version.preference_version_id,
+        )
+        self._repository.save_user(updated_user)
+        return PreferenceVersionWriteResult(version=version, created=True)
+
+    def get_current_preferences(self, user_id: UUID) -> PreferenceVersion:
+        user = self.get_user(user_id)
+        version = self._active_preferences(user)
+        if version is None:
+            raise ProfileNotFoundError("user has no active preference version")
+        return version
+
+    def list_preference_versions(self, user_id: UUID) -> list[PreferenceVersion]:
+        self.get_user(user_id)
+        return self._repository.list_preference_versions(user_id)
+
+    def import_profile(self, command: ImportProfileCommand) -> ImportProfileResult:
+        user = self._repository.get_user(command.user_id)
+        if user is None:
+            user = self.create_user(
+                CreateUserCommand(
+                    user_id=command.user_id,
+                    display_name=command.user_display_name,
+                    recorded_at=command.recorded_at,
+                )
+            )
+        elif user.display_name != command.user_display_name:
+            raise ProfileImportConflictError("profile import cannot change the user display name")
+
+        resume_result = self.add_resume_version(
+            AddResumeVersionCommand(
                 user_id=user.user_id,
-                version_number=_next_version_number(resume_versions),
-                created_at=command.recorded_at,
-                created_by=command.actor,
+                recorded_at=command.recorded_at,
+                actor=command.actor,
                 source=command.resume_source,
                 content=command.resume,
             )
-            self._repository.save_resume_version(resume_version)
-
-        preference_version = current_preferences
-        if preference_created:
-            preference_versions = self._repository.list_preference_versions(user.user_id)
-            preference_version = PreferenceVersion(
+        )
+        preference_result = self.add_preference_version(
+            AddPreferenceVersionCommand(
                 user_id=user.user_id,
-                version_number=_next_version_number(preference_versions),
-                created_at=command.recorded_at,
-                created_by=command.actor,
+                recorded_at=command.recorded_at,
+                actor=command.actor,
                 source=command.preference_source,
                 content=command.preferences,
             )
-            self._repository.save_preference_version(preference_version)
-
-        if resume_version is None or preference_version is None:
-            raise IncompleteProfileError("profile import did not produce complete active versions")
-
-        if resume_created or preference_created or user.display_name != command.resume.display_name:
-            user = user.activate_versions(
-                updated_at=command.recorded_at,
-                display_name=command.resume.display_name,
-                resume_version_id=resume_version.resume_version_id,
-                preference_version_id=preference_version.preference_version_id,
-            )
-            self._repository.save_user(user)
-
+        )
+        current_user = self.get_user(user.user_id)
         return ImportProfileResult(
-            user=user,
-            resume_version=resume_version,
-            preference_version=preference_version,
-            resume_created=resume_created,
-            preference_created=preference_created,
+            user=current_user,
+            resume_version=resume_result.version,
+            preference_version=preference_result.version,
+            resume_created=resume_result.created,
+            preference_created=preference_result.created,
         )
 
     def get_active_profile(self, user_id: UUID) -> ProfileSnapshot:
-        user = self._repository.get_user(user_id)
-        if user is None:
-            raise ProfileNotFoundError("user profile was not found")
-
+        user = self.get_user(user_id)
         resume = self._active_resume(user)
         preferences = self._active_preferences(user)
         if resume is None or preferences is None:
@@ -198,3 +304,10 @@ class ProfileService:
             user.user_id,
             user.active_preference_version_id,
         )
+
+    @staticmethod
+    def _validate_recorded_at(user: User, recorded_at: AwareDatetime) -> None:
+        if recorded_at < user.updated_at:
+            raise ProfileConcurrencyError(
+                "profile changes cannot be recorded before the current user revision"
+            )

@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from job_hunter.application.profile_errors import (
+    ProfileConcurrencyError,
+    ProfileConflictError,
+    ProfileDuplicateError,
+    ProfileReferenceError,
+)
 from job_hunter.domain.models import DomainModel
 from job_hunter.domain.profile import PreferenceVersion, ResumeVersion, User
 
@@ -24,12 +30,14 @@ class InMemoryProfileRepository:
         existing = self._users.get(user.user_id)
         if existing is None:
             if user.revision != 0:
-                raise ValueError("a new user must begin at revision zero")
+                raise ProfileConcurrencyError("a new user must begin at revision zero")
         elif existing != user:
             if user.created_at != existing.created_at:
-                raise ValueError("user creation time cannot be changed")
+                raise ProfileConflictError("user creation time cannot be changed")
             if user.revision != existing.revision + 1:
-                raise ValueError("user revision must advance exactly once")
+                raise ProfileConcurrencyError("user revision must advance exactly once")
+            if user.updated_at < existing.updated_at:
+                raise ProfileConcurrencyError("user update time cannot move backwards")
 
         self._validate_active_references(user)
         self._users[user.user_id] = _copy(user)
@@ -41,20 +49,26 @@ class InMemoryProfileRepository:
     def save_resume_version(self, version: ResumeVersion) -> None:
         user = self._require_user(version.user_id)
         if version.created_at < user.created_at:
-            raise ValueError("resume version cannot precede user creation")
-
-        existing = self._resume_versions.get(version.resume_version_id)
-        if existing is not None:
-            if existing != version:
-                raise ValueError("resume version identifiers are immutable")
-            return
+            raise ProfileConflictError("resume version cannot precede user creation")
+        if version.resume_version_id in self._resume_versions:
+            raise ProfileDuplicateError("resume version identifier already exists")
 
         number_key = (version.user_id, version.version_number)
         if number_key in self._resume_ids_by_number:
-            raise ValueError("resume version number already exists for this user")
-        expected_number = len(self.list_resume_versions(version.user_id)) + 1
+            raise ProfileDuplicateError("resume version number already exists for this user")
+        expected_number = (
+            max(
+                (
+                    item.version_number
+                    for item in self._resume_versions.values()
+                    if item.user_id == version.user_id
+                ),
+                default=0,
+            )
+            + 1
+        )
         if version.version_number != expected_number:
-            raise ValueError("resume versions must be sequential")
+            raise ProfileConcurrencyError("resume versions must be sequential")
 
         self._resume_versions[version.resume_version_id] = _copy(version)
         self._resume_ids_by_number[number_key] = version.resume_version_id
@@ -78,20 +92,26 @@ class InMemoryProfileRepository:
     def save_preference_version(self, version: PreferenceVersion) -> None:
         user = self._require_user(version.user_id)
         if version.created_at < user.created_at:
-            raise ValueError("preference version cannot precede user creation")
-
-        existing = self._preference_versions.get(version.preference_version_id)
-        if existing is not None:
-            if existing != version:
-                raise ValueError("preference version identifiers are immutable")
-            return
+            raise ProfileConflictError("preference version cannot precede user creation")
+        if version.preference_version_id in self._preference_versions:
+            raise ProfileDuplicateError("preference version identifier already exists")
 
         number_key = (version.user_id, version.version_number)
         if number_key in self._preference_ids_by_number:
-            raise ValueError("preference version number already exists for this user")
-        expected_number = len(self.list_preference_versions(version.user_id)) + 1
+            raise ProfileDuplicateError("preference version number already exists for this user")
+        expected_number = (
+            max(
+                (
+                    item.version_number
+                    for item in self._preference_versions.values()
+                    if item.user_id == version.user_id
+                ),
+                default=0,
+            )
+            + 1
+        )
         if version.version_number != expected_number:
-            raise ValueError("preference versions must be sequential")
+            raise ProfileConcurrencyError("preference versions must be sequential")
 
         self._preference_versions[version.preference_version_id] = _copy(version)
         self._preference_ids_by_number[number_key] = version.preference_version_id
@@ -115,15 +135,15 @@ class InMemoryProfileRepository:
     def _require_user(self, user_id: UUID) -> User:
         user = self._users.get(user_id)
         if user is None:
-            raise ValueError("profile version references an unknown user")
+            raise ProfileReferenceError("profile version references an unknown user")
         return user
 
     def _validate_active_references(self, user: User) -> None:
         if user.active_resume_version_id is not None:
             resume = self._resume_versions.get(user.active_resume_version_id)
             if resume is None or resume.user_id != user.user_id:
-                raise ValueError("active resume version must belong to the user")
+                raise ProfileReferenceError("active resume version must belong to the user")
         if user.active_preference_version_id is not None:
             preferences = self._preference_versions.get(user.active_preference_version_id)
             if preferences is None or preferences.user_id != user.user_id:
-                raise ValueError("active preference version must belong to the user")
+                raise ProfileReferenceError("active preference version must belong to the user")

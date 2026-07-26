@@ -3,7 +3,9 @@
 ## Estado atual
 
 - A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 possuem nucleo deterministico em memoria, descoberta ficticia e Profile versionado.
-- Profile implementa `User`, `ResumeVersion`, `PreferenceVersion`, importacao local idempotente e repositorio em memoria isolado por usuario.
+- Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorio em memoria isolado por usuario.
+- Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
+- O UUID identifica uma versao. O numero sequencial e informativo e exigira unicidade transacional no PostgreSQL.
 - O proximo incremento e PostgreSQL, migrations e Unit of Work.
 - Nao antecipar API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.

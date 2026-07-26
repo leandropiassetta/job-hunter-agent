@@ -17,6 +17,13 @@ def load_toml_model[ModelT: BaseModel](path: Path, model_type: type[ModelT]) -> 
     return model_type.model_validate(data)
 
 
+def parse_toml_model[ModelT: BaseModel](
+    data: bytes,
+    model_type: type[ModelT],
+) -> ModelT:
+    return model_type.model_validate(tomllib.loads(data.decode("utf-8")))
+
+
 def load_business_rules(path: Path) -> BusinessRules:
     return load_toml_model(path, BusinessRules)
 
@@ -27,6 +34,10 @@ def load_candidate_profile(path: Path) -> CandidateProfileVersion:
 
 def load_local_profile_document(path: Path) -> LocalProfileDocument:
     return load_toml_model(path, LocalProfileDocument)
+
+
+def parse_local_profile_document(data: bytes) -> LocalProfileDocument:
+    return parse_toml_model(data, LocalProfileDocument)
 
 
 def load_source_registry(path: Path) -> SourceRegistryConfig:

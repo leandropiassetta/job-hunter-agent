@@ -42,6 +42,7 @@ class ProfileSource(ImmutableProfileModel):
     kind: ProfileSourceKind
     reference: NonEmptyString
     content_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    artifact_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
 class ResumeExperience(ImmutableProfileModel):
@@ -106,8 +107,9 @@ class LanguageCapability(ImmutableProfileModel):
 
 
 class ResumeContent(ImmutableProfileModel):
-    display_name: NonEmptyString
+    candidate_name: NonEmptyString
     location: Location
+    normalized_text: NonEmptyString | None = None
     professional_summary: str | None = None
     experiences: tuple[ResumeExperience, ...] = ()
     education: tuple[ResumeEducation, ...] = ()
@@ -133,6 +135,16 @@ class RoleTarget(ImmutableProfileModel):
     priority: PriorityLevel = PriorityLevel.MEDIUM
 
 
+class TechnologyTarget(ImmutableProfileModel):
+    technology: NonEmptyString
+    priority: PriorityLevel = PriorityLevel.MEDIUM
+
+
+class PreferenceCriterion(ImmutableProfileModel):
+    criterion_id: NonEmptyString
+    description: NonEmptyString
+
+
 class PreferenceContent(ImmutableProfileModel):
     remote_brazil: bool = True
     hybrid_enabled: bool = True
@@ -142,6 +154,10 @@ class PreferenceContent(ImmutableProfileModel):
     preferred_job_languages: tuple[NonEmptyString, ...] = ("pt-BR",)
     other_job_languages_auto_exclude: bool = False
     role_targets: tuple[RoleTarget, ...] = ()
+    technology_targets: tuple[TechnologyTarget, ...] = ()
+    required_criteria: tuple[PreferenceCriterion, ...] = ()
+    preferred_criteria: tuple[PreferenceCriterion, ...] = ()
+    exclusion_criteria: tuple[PreferenceCriterion, ...] = ()
     accepted_seniorities: tuple[Seniority, ...] = ()
     accepted_contract_types: tuple[ContractType, ...] = ()
     salary_expectation: SalaryExpectation = Field(default_factory=SalaryExpectation)
@@ -155,12 +171,22 @@ class PreferenceContent(ImmutableProfileModel):
                 [item.casefold() for item in self.preferred_job_languages],
             ),
             ("role target", [item.role.casefold() for item in self.role_targets]),
+            (
+                "technology target",
+                [item.technology.casefold() for item in self.technology_targets],
+            ),
             ("seniority", [item.value for item in self.accepted_seniorities]),
             ("contract type", [item.value for item in self.accepted_contract_types]),
         )
         for label, values in collections:
             if len(values) != len(set(values)):
                 raise ValueError(f"preference {label} entries must be unique")
+        criterion_ids = [
+            item.criterion_id
+            for item in (self.required_criteria + self.preferred_criteria + self.exclusion_criteria)
+        ]
+        if len(criterion_ids) != len(set(criterion_ids)):
+            raise ValueError("preference criterion ids must be unique across categories")
         return self
 
 
@@ -183,14 +209,12 @@ class User(DomainModel):
         self,
         *,
         updated_at: AwareDatetime,
-        display_name: str | None = None,
         resume_version_id: UUID | None = None,
         preference_version_id: UUID | None = None,
     ) -> User:
         payload = self.model_dump(mode="python")
         payload.update(
             {
-                "display_name": display_name or self.display_name,
                 "updated_at": updated_at,
                 "revision": self.revision + 1,
                 "active_resume_version_id": (

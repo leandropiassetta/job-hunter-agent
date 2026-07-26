@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from job_hunter.domain.enums import ProfileSourceKind
 from job_hunter.domain.profile import (
     PreferenceContent,
+    PreferenceCriterion,
     PreferenceVersion,
     ProfileSnapshot,
     ProfileSource,
@@ -68,7 +69,7 @@ def test_resume_rejects_duplicate_semantic_entries(
     experience = resume_content.experiences[0]
     with pytest.raises(ValidationError, match="experience entries must be unique"):
         ResumeContent(
-            display_name=resume_content.display_name,
+            candidate_name=resume_content.candidate_name,
             location=resume_content.location,
             experiences=(experience, experience),
         )
@@ -117,7 +118,7 @@ def test_snapshot_requires_active_versions_owned_by_user(
     )
     user = User(
         user_id=profile_user_id,
-        display_name=resume_content.display_name,
+        display_name=resume_content.candidate_name,
         created_at=reference_time,
         updated_at=reference_time,
         active_resume_version_id=resume.resume_version_id,
@@ -135,4 +136,24 @@ def test_user_rejects_update_before_creation() -> None:
             display_name="Pessoa Ficticia",
             created_at=datetime(2026, 7, 20, 12, tzinfo=UTC),
             updated_at=datetime(2026, 7, 20, 11, tzinfo=UTC),
+        )
+
+    with pytest.raises(ValidationError):
+        User(
+            display_name=" ",
+            created_at=datetime(2026, 7, 20, 12, tzinfo=UTC),
+            updated_at=datetime(2026, 7, 20, 12, tzinfo=UTC),
+        )
+
+
+def test_preferences_reject_duplicate_criterion_across_categories() -> None:
+    criterion = PreferenceCriterion(
+        criterion_id="fictional-criterion",
+        description="Criterio inteiramente ficticio",
+    )
+
+    with pytest.raises(ValidationError, match="criterion ids must be unique"):
+        PreferenceContent(
+            required_criteria=(criterion,),
+            preferred_criteria=(criterion,),
         )

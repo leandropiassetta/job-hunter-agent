@@ -17,7 +17,8 @@ A Fase 2, os Incrementos 3.1 e 3.2 e a Etapa 2 entregam uma base deterministica 
 - oportunidades nao destrutivas, matches e candidaturas isolados por usuario;
 - estado de sincronizacao e repositorios tipados em memoria;
 - `User`, `ResumeVersion` e `PreferenceVersion` isolados por usuario;
-- importacao local tipada e idempotente por hash de cada secao;
+- importacao TOML tipada e importacao textual `.txt` restritas a um diretorio local permitido;
+- hashes distintos para o artefato bruto e para o conteudo estruturado;
 - historicos imutaveis e ponteiros explicitos para as versoes atuais;
 - testes unitarios, de integracao e de contrato.
 
@@ -87,7 +88,7 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 - `config/retention.example.toml`: ciclo de vida e expurgo auditavel por classe de dado.
 - `.env.example`: caminhos e valores nao sensiveis.
 
-Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio, exceto o marcador `.gitkeep`, e ignorado pelo Git. Quando a persistencia for introduzida, as versoes estruturadas poderao ser importadas para o PostgreSQL local; o artefato original continuara fora do repositorio.
+Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio, exceto o marcador `.gitkeep`, e ignorado pelo Git. O adaptador local aceita o TOML estruturado ou um curriculo textual UTF-8 em `.txt`, exige uma raiz permitida e rejeita arquivo ausente, vazio, grande demais, com formato nao suportado ou fora dessa raiz. Quando a persistencia for introduzida, as versoes estruturadas poderao ser importadas para o PostgreSQL local; o artefato original continuara fora do repositorio e somente sua referencia relativa e hash serao registrados.
 
 O arquivo de exemplo de regras registra como proposta inicial:
 
@@ -126,7 +127,9 @@ Os comandos usam somente dados ficticios e geram:
 
 Um perfil local validado pode ser informado com `--profile config/local/candidate_profile.toml`. O arquivo permanece ignorado pelo Git.
 
-Esse argumento ainda usa o formato legado do pipeline ficticio. O novo `profile_import.example.toml` ja possui loader, casos de uso e repositorio em memoria, mas nao ganhou um comando que descartaria os dados ao encerrar o processo. Ele sera conectado ao fluxo local depois da persistencia PostgreSQL.
+Esse argumento ainda usa o formato legado do pipeline ficticio. O novo `profile_import.example.toml` ja possui loader, casos de uso granulares e repositorio em memoria, mas nao ganhou um comando que descartaria os dados ao encerrar o processo. Ele sera conectado ao fluxo local depois da persistencia PostgreSQL.
+
+No Profile versionado, repetir a versao ativa com o mesmo conteudo, fonte e ator e idempotente. Voltar de A para B e depois importar A cria uma terceira versao, pois representa restauracao historica. O mesmo conteudo vindo de outra fonte ou ator tambem cria uma versao para preservar proveniencia. Tentativas idempotentes sem mudanca ainda nao possuem recibo proprio de importacao.
 
 ## Qualidade
 

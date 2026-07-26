@@ -52,6 +52,7 @@ from job_hunter.domain.models import (
 from job_hunter.domain.profile import (
     LanguageCapability,
     PreferenceContent,
+    PreferenceCriterion,
     PreferenceVersion,
     ProfileSnapshot,
     ProfileSource,
@@ -61,6 +62,7 @@ from job_hunter.domain.profile import (
     ResumeSkill,
     ResumeVersion,
     RoleTarget,
+    TechnologyTarget,
     User,
     YearMonth,
 )
@@ -95,6 +97,7 @@ __all__ = [
     "MatchRecommendation",
     "Opportunity",
     "PreferenceContent",
+    "PreferenceCriterion",
     "PreferenceVersion",
     "ProfileSnapshot",
     "ProfileSource",
@@ -119,6 +122,7 @@ __all__ = [
     "SourceSyncState",
     "UserJobMatch",
     "User",
+    "TechnologyTarget",
     "WorkMode",
     "YearMonth",
     "LanguageCapability",

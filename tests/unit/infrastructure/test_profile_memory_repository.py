@@ -5,6 +5,11 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from job_hunter.application.profile_errors import (
+    ProfileConcurrencyError,
+    ProfileDuplicateError,
+    ProfileReferenceError,
+)
 from job_hunter.domain.enums import ProfileSourceKind
 from job_hunter.domain.profile import (
     PreferenceContent,
@@ -49,7 +54,7 @@ def test_repository_enforces_version_ownership_and_sequence(
         content=resume_content,
     )
 
-    with pytest.raises(ValueError, match="unknown user"):
+    with pytest.raises(ProfileReferenceError, match="unknown user"):
         repository.save_resume_version(first)
 
     repository.save_user(_user(profile_user_id, reference_time))
@@ -63,7 +68,7 @@ def test_repository_enforces_version_ownership_and_sequence(
         source=_source("b" * 64),
         content=resume_content,
     )
-    with pytest.raises(ValueError, match="sequential"):
+    with pytest.raises(ProfileConcurrencyError, match="sequential"):
         repository.save_resume_version(skipped)
 
     assert repository.get_resume_version(uuid4(), first.resume_version_id) is None
@@ -106,17 +111,80 @@ def test_repository_requires_valid_active_references_and_revision(
 
     stale_update = user.activate_versions(
         updated_at=reference_time + timedelta(minutes=2),
-        display_name="Outro Nome Ficticio",
+        resume_version_id=resume.resume_version_id,
     )
-    with pytest.raises(ValueError, match="revision"):
+    with pytest.raises(ProfileConcurrencyError, match="revision"):
         repository.save_user(stale_update)
+
+    regressive_timestamp = active.activate_versions(
+        updated_at=reference_time,
+    )
+    with pytest.raises(ProfileConcurrencyError, match="cannot move backwards"):
+        repository.save_user(regressive_timestamp)
 
     invalid_reference = active.activate_versions(
         updated_at=reference_time + timedelta(minutes=2),
         resume_version_id=uuid4(),
     )
-    with pytest.raises(ValueError, match="active resume"):
+    with pytest.raises(ProfileReferenceError, match="active resume"):
         repository.save_user(invalid_reference)
+
+
+def test_repository_rejects_duplicate_version_identifiers_and_numbers(
+    reference_time: datetime,
+    profile_user_id: UUID,
+    resume_content: ResumeContent,
+    preference_content: PreferenceContent,
+) -> None:
+    repository = InMemoryProfileRepository()
+    repository.save_user(_user(profile_user_id, reference_time))
+    first = ResumeVersion(
+        user_id=profile_user_id,
+        version_number=1,
+        created_at=reference_time,
+        created_by="test",
+        source=_source("a" * 64),
+        content=resume_content,
+    )
+    repository.save_resume_version(first)
+
+    with pytest.raises(ProfileDuplicateError, match="identifier"):
+        repository.save_resume_version(first)
+
+    duplicate_number = ResumeVersion(
+        user_id=profile_user_id,
+        version_number=1,
+        created_at=reference_time,
+        created_by="test",
+        source=_source("b" * 64),
+        content=resume_content,
+    )
+    with pytest.raises(ProfileDuplicateError, match="number"):
+        repository.save_resume_version(duplicate_number)
+
+    preferences = PreferenceVersion(
+        user_id=profile_user_id,
+        version_number=1,
+        created_at=reference_time,
+        created_by="test",
+        source=_source("c" * 64),
+        content=preference_content,
+    )
+    repository.save_preference_version(preferences)
+
+    with pytest.raises(ProfileDuplicateError, match="identifier"):
+        repository.save_preference_version(preferences)
+
+    duplicate_preference_number = PreferenceVersion(
+        user_id=profile_user_id,
+        version_number=1,
+        created_at=reference_time,
+        created_by="test",
+        source=_source("d" * 64),
+        content=preference_content,
+    )
+    with pytest.raises(ProfileDuplicateError, match="number"):
+        repository.save_preference_version(duplicate_preference_number)
 
 
 def test_repository_returns_deep_copies(

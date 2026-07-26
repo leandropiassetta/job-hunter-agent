@@ -77,7 +77,9 @@ Escopo:
 - modelar `PreferenceVersion` imutavel e contextual;
 - registrar origem, instante, autor e versao de cada alteracao;
 - criar casos de uso e portas estritamente necessarios para criar, consultar e substituir a versao ativa;
+- distinguir nome da conta de nome declarado no curriculo;
 - manter adaptadores em memoria para testes;
+- oferecer importacao local segura de TOML estruturado e curriculo textual `.txt`;
 - importar dados reais somente de arquivos locais ignorados pelo Git;
 - nunca promover extracao inferida a fato validado sem revisao humana.
 
@@ -91,7 +93,9 @@ Fora do escopo:
 Criterios de aceite:
 
 - uma alteracao cria nova versao e nao sobrescreve a anterior;
+- repeticao da versao ativa e idempotente, enquanto restauracao historica e nova proveniencia criam nova versao;
 - perfil e preferencias exigem `user_id`;
+- erros de conflito, concorrencia e referencia possuem taxonomia propria;
 - uma futura avaliacao consegue referenciar versoes exatas;
 - fixtures e exemplos permanecem inteiramente ficticios;
 - Ruff, MyPy e Pytest passam.
@@ -106,6 +110,7 @@ Escopo:
 - implementar adaptadores SQLAlchemy 2;
 - versionar schema com Alembic;
 - coordenar escritas transacionais por Unit of Work;
+- proteger `(user_id, version_number)` por restricao unica e tratar conflito concorrente sem usar o numero como identidade;
 - persistir inicialmente os agregados exigidos por Profile e pela proxima importacao de vagas;
 - manter query services separados de repositorios de escrita quando necessario;
 - adicionar testes de integracao contra PostgreSQL real;
@@ -116,6 +121,7 @@ Criterios de aceite:
 - reiniciar o processo nao perde dados;
 - migrations sobem e descem de forma testada quando a reversao for segura;
 - isolamento e unicidade sao protegidos no banco;
+- teste com falha forcada entre etapas comprova rollback total da importacao de Profile;
 - falha durante uma operacao atomica nao deixa estado parcial;
 - nenhum segredo ou dado pessoal entra no Git ou nos logs.
 

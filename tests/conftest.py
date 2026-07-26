@@ -37,7 +37,7 @@ def profile_user_id() -> UUID:
 @pytest.fixture
 def resume_content() -> ResumeContent:
     return ResumeContent(
-        display_name="Pessoa Ficticia",
+        candidate_name="Pessoa Ficticia",
         location=Location(country_code="BR", state_code="EX", city="Cidade Exemplo"),
         professional_summary="Resumo inteiramente ficticio.",
         experiences=(
