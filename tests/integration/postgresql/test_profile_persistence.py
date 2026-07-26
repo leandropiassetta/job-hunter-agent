@@ -7,6 +7,8 @@ from threading import Event
 from uuid import UUID
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
 
 from job_hunter.application.profile import (
@@ -47,7 +49,8 @@ def test_migration_reaches_declared_head(postgresql_engine: Engine) -> None:
     with postgresql_engine.connect() as connection:
         revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
 
-    assert revision == "20260726_0001"
+    declared_head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+    assert revision == declared_head
 
 
 def test_profile_survives_new_service_and_preserves_json_snapshots(

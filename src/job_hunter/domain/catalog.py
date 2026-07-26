@@ -1,16 +1,19 @@
-"""Shared job-catalog domain models for SaaS-ready in-memory validation."""
+"""Canonical job-catalog models with explicit tenant visibility."""
 
 from __future__ import annotations
 
+from urllib.parse import parse_qsl, urlsplit
 from uuid import UUID, uuid4
 
 from pydantic import AnyHttpUrl, AwareDatetime, ConfigDict, Field, field_validator, model_validator
 
 from job_hunter.domain.enums import (
+    CatalogVisibility,
     ConfidenceLevel,
     ContractType,
     JobAvailability,
     Seniority,
+    SourceAccessMethod,
     WorkMode,
 )
 from job_hunter.domain.models import (
@@ -45,17 +48,60 @@ def _unique_text(values: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(result)
 
 
-class SourcePostingObservation(ImmutableDomainModel):
-    """Immutable version of the data observed for one source publication."""
+def _validate_public_url(value: AnyHttpUrl | None) -> None:
+    if value is None:
+        return
+    if value.username is not None or value.password is not None:
+        raise ValueError("source posting URLs cannot contain credentials")
+    sensitive_query_keys = {
+        "access_token",
+        "api_key",
+        "auth_token",
+        "password",
+        "signature",
+        "token",
+        "x-amz-signature",
+    }
+    query_keys = {
+        key.casefold().replace("-", "_")
+        for key, _ in parse_qsl(urlsplit(str(value)).query, keep_blank_values=True)
+    }
+    if query_keys & sensitive_query_keys:
+        raise ValueError("source posting URLs cannot contain authentication parameters")
 
-    observation_id: UUID = Field(default_factory=uuid4)
-    source_posting_id: UUID
-    observed_at: AwareDatetime
-    source_published_at: AwareDatetime | None = None
-    original_url: AnyHttpUrl
-    content_hash: NonEmptyString
-    connector_version: NonEmptyString
-    schema_version: NonEmptyString
+
+class CatalogScope(ImmutableDomainModel):
+    """Security boundary for shared and tenant-owned catalog records."""
+
+    visibility: CatalogVisibility
+    owner_user_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def ownership_matches_visibility(self) -> CatalogScope:
+        if self.visibility is CatalogVisibility.PRIVATE and self.owner_user_id is None:
+            raise ValueError("private catalog scope requires an owner")
+        if self.visibility is CatalogVisibility.SHARED and self.owner_user_id is not None:
+            raise ValueError("shared catalog scope cannot have an owner")
+        return self
+
+    @classmethod
+    def private(cls, user_id: UUID) -> CatalogScope:
+        return cls(visibility=CatalogVisibility.PRIVATE, owner_user_id=user_id)
+
+    @classmethod
+    def shared(cls) -> CatalogScope:
+        return cls(visibility=CatalogVisibility.SHARED)
+
+    @property
+    def key(self) -> str:
+        if self.owner_user_id is None:
+            return "shared"
+        return f"user:{self.owner_user_id}"
+
+
+class SourcePostingContent(ImmutableDomainModel):
+    """Structured content preserved inside an immutable source observation."""
+
     availability: JobAvailability = JobAvailability.UNKNOWN
     title: NonEmptyString
     company: NonEmptyString
@@ -75,55 +121,64 @@ class SourcePostingObservation(ImmutableDomainModel):
     def normalize_requirements(cls, values: tuple[str, ...]) -> tuple[str, ...]:
         return _unique_text(values)
 
+
+class SourcePostingObservation(ImmutableDomainModel):
+    """Immutable version of the data observed for one source publication."""
+
+    observation_id: UUID = Field(default_factory=uuid4)
+    source_posting_id: UUID
+    observed_at: AwareDatetime
+    source_published_at: AwareDatetime | None = None
+    original_url: AnyHttpUrl | None = None
+    source_reference: NonEmptyString
+    payload_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    artifact_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    ingestion_method: SourceAccessMethod
+    adapter_version: NonEmptyString
+    schema_version: NonEmptyString
+    content: SourcePostingContent
+
     @model_validator(mode="after")
     def original_url_has_no_credentials(self) -> SourcePostingObservation:
-        if self.original_url.username is not None or self.original_url.password is not None:
-            raise ValueError("source posting URLs cannot contain credentials")
+        _validate_public_url(self.original_url)
         return self
 
 
 class SourcePosting(DomainModel):
-    """Current source-specific projection without discarding observation history."""
+    """Identity and current state of one source-specific publication."""
 
     source_posting_id: UUID = Field(default_factory=uuid4)
+    scope: CatalogScope
     source_id: NonEmptyString
     original_id: NonEmptyString
-    original_url: AnyHttpUrl
+    original_url: AnyHttpUrl | None = None
     first_discovered_at: AwareDatetime
-    last_synchronized_at: AwareDatetime
+    last_observed_at: AwareDatetime
     last_confirmed_open_at: AwareDatetime | None = None
     availability: JobAvailability = JobAvailability.UNKNOWN
     current_observation_id: UUID
-    observation_ids: tuple[UUID, ...] = Field(min_length=1)
-
-    @field_validator("observation_ids")
-    @classmethod
-    def unique_observation_ids(cls, values: tuple[UUID, ...]) -> tuple[UUID, ...]:
-        return _unique_uuids(values)
 
     @model_validator(mode="after")
     def valid_projection(self) -> SourcePosting:
-        if self.current_observation_id not in self.observation_ids:
-            raise ValueError("current observation must belong to the source posting")
-        if self.last_synchronized_at < self.first_discovered_at:
-            raise ValueError("last synchronization cannot precede first discovery")
+        if self.last_observed_at < self.first_discovered_at:
+            raise ValueError("last observation cannot precede first discovery")
         if self.last_confirmed_open_at is not None:
             if self.last_confirmed_open_at < self.first_discovered_at:
                 raise ValueError("open confirmation cannot precede first discovery")
-            if self.last_confirmed_open_at > self.last_synchronized_at:
-                raise ValueError("open confirmation cannot be after last synchronization")
-        if self.original_url.username is not None or self.original_url.password is not None:
-            raise ValueError("source posting URLs cannot contain credentials")
+            if self.last_confirmed_open_at > self.last_observed_at:
+                raise ValueError("open confirmation cannot be after last observation")
+        _validate_public_url(self.original_url)
         return self
 
-    def identity_key(self) -> tuple[str, str]:
-        return self.source_id, self.original_id
+    def identity_key(self) -> tuple[str, str, str]:
+        return self.scope.key, self.source_id, self.original_id
 
 
 class Opportunity(DomainModel):
     """Non-destructive group of source postings that may represent one opening."""
 
     opportunity_id: UUID = Field(default_factory=uuid4)
+    scope: CatalogScope
     source_posting_ids: tuple[UUID, ...] = Field(min_length=1)
     created_at: AwareDatetime
     updated_at: AwareDatetime

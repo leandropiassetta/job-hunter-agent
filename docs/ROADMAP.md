@@ -128,7 +128,7 @@ Criterios de aceite:
 
 ### Etapa 4 - Catalogo canonico e importacao manual privada
 
-**Status:** proxima.
+**Status:** concluida.
 
 Escopo:
 
@@ -156,6 +156,8 @@ Criterios de aceite:
 
 ### Etapa 5 - Matching deterministico e auditavel
 
+**Status:** proxima.
+
 Escopo:
 
 - gerar candidatos por filtros amplos e nao eliminatorios;
@@ -164,7 +166,7 @@ Escopo:
 - referenciar `ResumeVersion`, `PreferenceVersion`, observacao da vaga e versao das regras;
 - introduzir `UserOpportunityState` minimo;
 - criar `Application` minima somente ao registrar candidatura manual;
-- manter o indicador de entrevista identificado como heuristica.
+- manter o indicador de entrevista identificado como heuristica;
 - oferecer um comando local que execute o fluxo com Profile e vagas privadas
   persistidos;
 
@@ -173,7 +175,7 @@ Criterios de aceite:
 - stack ou idioma diferente nao elimina isoladamente uma vaga;
 - reavaliacao cria historico e nao sobrescreve o score anterior;
 - toda recomendacao pode ser reconstruida pelas versoes e evidencias;
-- `APPLIED` e derivado da candidatura e nao possui segunda fonte de verdade.
+- `APPLIED` e derivado da candidatura e nao possui segunda fonte de verdade;
 - o fluxo local usa dados reais ignorados pelo Git e produz resultado auditavel.
 
 ### Etapa 6 - FastAPI e dashboard local
@@ -188,7 +190,7 @@ Escopo:
 - permitir `SAVE`, `INTERESTED`, `IGNORE` e registro de candidatura manual;
 - manter uma identidade local segura para desenvolvimento sem transformar esse adaptador na autenticacao final do SaaS.
 
-Criterios de aceite do MVP pessoal e beta privado do motor:
+Criterios de aceite do MVP pessoal do analisador e beta privado do motor:
 
 - um usuario importa seu curriculo real sem coloca-lo no Git;
 - configura e versiona preferencias;
@@ -216,25 +218,7 @@ Criterios de aceite:
 - nenhuma leitura acessa destino privado, autenticacao nao aprovada ou CAPTCHA;
 - falhas sao explicitas e nao apagam observacoes anteriores.
 
-### Etapa 8 - Preparacao para beta publico
-
-Escopo:
-
-- implementar autenticacao e autorizacao multi-tenant;
-- definir deploy reproduzivel, backup, restauracao e recuperacao;
-- adicionar logs estruturados, metricas, alertas e redacao de dados sensiveis;
-- operacionalizar politicas de retencao, expurgo e exportacao de dados;
-- revisar seguranca, privacidade, termos da fonte integrada e limites de uso.
-
-Criterios de aceite do MVP publico Job Hunter:
-
-- isolamento entre usuarios e protegido e testado em todas as operacoes privadas;
-- backup e restauracao sao exercitados;
-- incidentes e falhas da fonte sao observaveis sem expor dados pessoais;
-- retencao e expurgo preservam dependencias e trilha minima auditavel;
-- o fluxo das Etapas 4 a 7 funciona no ambiente publicado.
-
-### Etapa 9 - Scheduler e workers
+### Etapa 8 - Scheduler e workers
 
 Escopo:
 
@@ -252,6 +236,24 @@ Criterios de aceite:
 - cache hit nao simula nova consulta remota;
 - workers concorrentes nao processam o mesmo lease indevidamente;
 - operacao possui metricas e logs estruturados sem segredos.
+
+### Etapa 9 - Preparacao para beta publico
+
+Escopo:
+
+- implementar autenticacao e autorizacao multi-tenant;
+- definir deploy reproduzivel, backup, restauracao e recuperacao;
+- adicionar logs estruturados, metricas, alertas e redacao de dados sensiveis;
+- operacionalizar politicas de retencao, expurgo e exportacao de dados;
+- revisar seguranca, privacidade, termos da fonte integrada e limites de uso.
+
+Criterios de aceite do MVP publico Job Hunter:
+
+- isolamento entre usuarios e protegido e testado em todas as operacoes privadas;
+- backup e restauracao sao exercitados;
+- incidentes e falhas da fonte sao observaveis sem expor dados pessoais;
+- retencao e expurgo preservam dependencias e trilha minima auditavel;
+- o fluxo das Etapas 4 a 8 funciona no ambiente publicado.
 
 ### Etapa 10 - Porta de IA em shadow mode
 

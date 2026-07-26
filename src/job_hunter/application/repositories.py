@@ -5,6 +5,7 @@ from uuid import UUID
 
 from job_hunter.domain.applications import Application
 from job_hunter.domain.catalog import (
+    CatalogScope,
     Opportunity,
     SourcePosting,
     SourcePostingObservation,
@@ -16,21 +17,50 @@ from job_hunter.domain.matching import MatchEvaluation, UserJobMatch
 class JobCatalogRepository(Protocol):
     def save_observation(self, observation: SourcePostingObservation) -> None: ...
 
-    def get_observation(self, observation_id: UUID) -> SourcePostingObservation | None: ...
+    def get_observation(
+        self,
+        scope: CatalogScope,
+        observation_id: UUID,
+    ) -> SourcePostingObservation | None: ...
+
+    def list_observations(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> list[SourcePostingObservation]: ...
 
     def save_posting(self, posting: SourcePosting) -> None: ...
 
-    def get_posting(self, source_posting_id: UUID) -> SourcePosting | None: ...
+    def get_posting(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> SourcePosting | None: ...
 
-    def get_posting_by_identity(self, source_id: str, original_id: str) -> SourcePosting | None: ...
+    def get_posting_by_identity(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+        original_id: str,
+    ) -> SourcePosting | None: ...
 
-    def list_postings(self) -> list[SourcePosting]: ...
+    def list_postings(self, scope: CatalogScope) -> list[SourcePosting]: ...
 
     def save_opportunity(self, opportunity: Opportunity) -> None: ...
 
-    def get_opportunity(self, opportunity_id: UUID) -> Opportunity | None: ...
+    def get_opportunity(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None: ...
 
-    def list_opportunities(self) -> list[Opportunity]: ...
+    def get_opportunity_by_posting(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> Opportunity | None: ...
+
+    def list_opportunities(self, scope: CatalogScope) -> list[Opportunity]: ...
 
 
 class SourceSyncStateRepository(Protocol):

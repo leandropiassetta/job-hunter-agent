@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 3 entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 4 entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -13,19 +13,24 @@ A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 3 entregam uma base determini
 - consolidacao conservadora de fontes por dominio e evidencia;
 - propostas que sempre exigem revisao e nunca habilitam uma fonte;
 - relatorio Markdown e comando CLI para a descoberta ficticia;
-- catalogo central com publicacoes e observacoes versionadas;
-- oportunidades nao destrutivas, matches e candidaturas isolados por usuario;
+- catalogo canonico com publicacoes, observacoes imutaveis e oportunidades;
+- escopos privados e compartilhados protegidos no dominio, repositorio e banco;
+- importacao manual privada, idempotente e sem acesso de rede;
+- oportunidades inicialmente individuais, preparadas para agrupamento futuro
+  auditavel;
+- modelos exploratorios de matches e candidaturas isolados por usuario;
 - estado de sincronizacao e repositorios tipados em memoria;
 - `User`, `ResumeVersion` e `PreferenceVersion` isolados por usuario;
 - importacao TOML tipada e importacao textual `.txt` restritas a um diretorio local permitido;
 - hashes distintos para o artefato bruto e para o conteudo estruturado;
 - historicos imutaveis e ponteiros explicitos para as versoes atuais;
 - PostgreSQL local por Docker Compose, schema versionado por Alembic e adaptador
-  SQLAlchemy 2 para Profile;
+  SQLAlchemy 2 para Profile e Catalog;
 - Unit of Work transacional com rollback total, bloqueio concorrente por usuario e
   erros de persistencia traduzidos para a aplicacao;
 - restricoes de banco para ownership, referencias ativas e numeros sequenciais;
 - ADR que separa modelos canonicos de projecoes reconstruiveis do scorer;
+- ADR que define visibilidade, ownership e importacao privada no Catalog;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -33,23 +38,21 @@ A revisao arquitetural tambem esta registrada em ADRs. O produto segue como mono
 Todo comportamento executavel continua sem acesso a fontes externas e usa
 somente dados ficticios por padrao.
 
-Ainda nao estao implementados o catalogo persistente, deduplicacao heuristica de
-vagas, matching persistente, FastAPI, fontes reais, cache, scheduler, Playwright,
-navegacao por IA ou automacao de candidatura.
+Ainda nao estao implementados deduplicacao heuristica, matching persistente,
+FastAPI, fontes reais, cache, scheduler, Playwright, navegacao por IA ou
+automacao de candidatura.
 
 ## Proximo incremento
 
-O proximo incremento implementara o catalogo canonico e a importacao manual
-privada:
+O proximo incremento implementara matching deterministico e auditavel:
 
-1. `SourcePostingObservation`, `SourcePosting` e `Opportunity` persistentes;
-2. visibilidade e ownership explicitos;
-3. relacao inicial de uma publicacao por oportunidade;
-4. importacao de conteudo fornecido pelo usuario, privada por padrao;
-5. proveniencia e texto original preservados sem persistir `JobPosting`.
+1. projecoes reconstruiveis de Profile e Catalog para o scorer;
+2. `MatchEvaluation` persistente com referencias canonicas exatas;
+3. historico de scores, justificativas, lacunas, riscos e transferibilidade;
+4. estado pessoal minimo por usuario e oportunidade;
+5. CLI local para Profile, importacao privada e matching com dados fora do Git.
 
-A leitura remota de URLs, conectores, IA e FastAPI continuam nas etapas
-seguintes, conforme o roadmap aprovado.
+A leitura remota de URLs, conectores, IA e FastAPI continuam nas etapas seguintes.
 
 ## Principios
 
@@ -93,6 +96,7 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 
 - `config/candidate_profile.example.toml`: perfil legado usado pelo pipeline ficticio de scoring.
 - `config/profile_import.example.toml`: documento versionado de Profile para importacao local.
+- `config/manual_job_import.example.toml`: vaga ficticia para importacao manual privada.
 - `config/business_rules.example.toml`: regras e prioridades iniciais configuraveis.
 - `config/sources.example.toml`: registro tipado e politicas das fontes permitidas.
 - `config/navigation.example.toml`: limites conceituais da navegacao adaptativa.
@@ -101,11 +105,13 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 
 Arquivos reais devem ficar em `config/local/`. Todo o conteudo desse diretorio,
 exceto o marcador `.gitkeep`, e ignorado pelo Git. O adaptador local aceita o
-TOML estruturado ou um curriculo textual UTF-8 em `.txt`, exige uma raiz
+TOML estruturado, uma vaga manual em TOML ou um curriculo textual UTF-8 em
+`.txt`, exige uma raiz
 permitida e rejeita arquivo ausente, vazio, grande demais, com formato nao
 suportado ou fora dessa raiz. As versoes estruturadas podem ser persistidas no
-PostgreSQL pelo adaptador de Profile; o artefato original continua fora do banco
-e do repositorio, com apenas sua referencia relativa e hash no snapshot.
+PostgreSQL pelos adaptadores de Profile e Catalog; o artefato original continua
+fora do banco e do repositorio, com apenas sua referencia relativa e hash no
+snapshot.
 
 O arquivo de exemplo de regras registra como proposta inicial:
 
@@ -145,11 +151,10 @@ Os comandos usam somente dados ficticios e geram:
 
 Um perfil local validado pode ser informado com `--profile config/local/candidate_profile.toml`. O arquivo permanece ignorado pelo Git.
 
-Esse argumento ainda usa o formato legado do pipeline ficticio. O novo
-`profile_import.example.toml` ja possui loader, casos de uso granulares e
-adaptadores transacionais, mas ainda nao ganhou CLI persistente. Ele sera
-conectado ao fluxo local depois que Catalog e Matching possuirem seus modelos
-canonicos.
+Esse argumento ainda usa o formato legado do pipeline ficticio.
+`profile_import.example.toml` e `manual_job_import.example.toml` ja possuem
+loaders e persistencia transacional, mas ainda nao ganharam CLI persistente. O
+proximo incremento conectara ambos ao matching local.
 
 Para preparar o PostgreSQL local:
 

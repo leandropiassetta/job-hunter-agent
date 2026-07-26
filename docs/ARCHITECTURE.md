@@ -3,14 +3,14 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2 e as Etapas 1 a 3 implementam dominio, configuracao,
-consolidacao, scoring, descoberta ficticia, catalogo experimental em memoria e
-Profile versionado com persistencia transacional. A revisao arquitetural esta
-registrada em `docs/adr/`.
+Incrementos 3.1 e 3.2 e as Etapas 1 a 4 implementam dominio, configuracao,
+consolidacao, scoring, descoberta ficticia, Profile versionado e Catalog
+canonico com persistencia transacional. A revisao arquitetural esta registrada
+em `docs/adr/`.
 
-O proximo incremento implementara o catalogo canonico, `Opportunity`,
-visibilidade e importacao manual privada. Fontes reais, API, scheduler, IA e
-Playwright entram depois, na ordem definida pelo roadmap.
+O proximo incremento implementara matching deterministico persistente e o fluxo
+local por CLI. Fontes reais, API, scheduler, IA e Playwright entram depois, na
+ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -68,12 +68,24 @@ SourceRegistry -> SourceSyncState -> SourcePosting -> SourcePostingObservation
           UserOpportunityState A                      UserOpportunityState B
 ```
 
-`SourcePosting` preserva a publicacao de cada canal. `Opportunity` apenas relaciona publicacoes provavelmente equivalentes; o agrupamento nunca apaga LinkedIn, Indeed, pagina oficial ou outra evidencia.
+`SourcePosting` preserva a publicacao de cada canal. `Opportunity` apenas
+relaciona publicacoes provavelmente equivalentes; o agrupamento nunca apaga
+LinkedIn, Indeed, pagina oficial ou outra evidencia. Nesta etapa cada publicacao
+possui sua propria oportunidade e nenhuma heuristica de deduplicacao e executada.
 
 `SourcePostingObservation` e append-only e registra cada versao observada. A
 projecao atual pode mudar, mas descricao, status e salario anteriores continuam
-reconstruiveis. A identidade inicial e `(source_id, original_id)`; fontes sem
-identificador estavel exigirao uma regra explicita posterior.
+reconstruiveis. `SourcePosting` guarda somente o ponteiro atual; a relacao das
+observacoes reconstrui o historico sem uma lista duplicada e crescente. A
+identidade e `(scope, source_id, original_id)`; fontes sem identificador estavel
+exigirao uma regra explicita posterior.
+
+`CatalogScope` define a fronteira de visibilidade. `PRIVATE` exige
+`owner_user_id`; `SHARED` nao admite owner. Toda consulta de repositorio recebe
+o escopo, e o banco impede que uma oportunidade relacione uma publicacao de
+outro escopo. O ownership privado usa `ON DELETE RESTRICT` para que exclusoes
+futuras passem pela politica de retencao, em vez de apagarem historico por
+cascata.
 
 `SourceSyncState` e estado operacional persistente, nao cache. Cursores, ultima tentativa, ultimo sucesso remoto, ultima mudanca, erros e proxima consulta permitida devem sobreviver a limpeza do cache.
 
@@ -91,9 +103,15 @@ Uma candidatura manual cria uma `Application` minima com usuario, oportunidade, 
 
 A importacao manual e um adaptador permanente. Conteudo informado pelo usuario e
 sua URL de proveniencia entram no mesmo pipeline canonico das fontes futuras.
-Essa entrada e privada por padrao e nao contamina o catalogo compartilhado. A
-Etapa 4 nao buscara a URL: qualquer acesso remoto posterior devera validar
+Essa entrada e privada por construcao e nao contamina o catalogo compartilhado.
+A URL armazenada e somente proveniencia e nao e acessada. Qualquer acesso remoto posterior devera validar
 destino privado, autenticacao, redirecionamentos, limites e politica da fonte.
+
+A chave de idempotencia e estavel dentro do escopo do usuario. Repetir o mesmo
+payload nao cria registros; alterar conteudo ou proveniencia cria uma nova
+`SourcePostingObservation` e atualiza atomicamente o ponteiro da publicacao. O
+arquivo local original permanece fora do banco, com referencia relativa e hash
+do artefato preservados.
 
 ### 3.4 Profile versionado
 
@@ -221,12 +239,12 @@ O adaptador em memoria usa copias profundas e commit explicito para validar os
 contratos sem compartilhar mutacoes acidentais. Ele permanece como ferramenta de
 teste, sem durabilidade ou concorrencia entre processos.
 
-Profile usa PostgreSQL, SQLAlchemy 2 e Alembic no fluxo persistente. O adaptador
-armazena snapshots JSONB versionados e mantem identidade, ownership, hashes,
-ordenacao e ponteiros ativos em colunas e restricoes explicitas. Casos de uso de
-escrita coordenam transacoes por Unit of Work. Consultas futuras do dashboard
-poderao usar query services e projecoes tipadas sem obrigar a reconstrucao de
-agregados de escrita.
+Profile e Catalog usam PostgreSQL, SQLAlchemy 2 e Alembic no fluxo persistente.
+Os adaptadores armazenam snapshots JSONB versionados e mantem identidade,
+ownership, hashes, ordenacao e ponteiros atuais em colunas e restricoes
+explicitas. Casos de uso de escrita coordenam transacoes por Unit of Work.
+Consultas futuras do dashboard poderao usar query services e projecoes tipadas
+sem obrigar a reconstrucao de agregados de escrita.
 
 ### Collectors
 
@@ -521,7 +539,8 @@ O primeiro fluxo real seguira a ordem registrada no roadmap:
 4. executar matching deterministico e auditavel;
 5. disponibilizar FastAPI e dashboard para concluir o MVP pessoal;
 6. integrar uma primeira fonte permitida com sincronizacao manual;
-7. adicionar autenticacao e controles operacionais para o MVP publico.
+7. automatizar sincronizacao por scheduler e workers;
+8. adicionar autenticacao e controles operacionais para o MVP publico.
 
 Scheduler, IA em shadow mode, segundo conector e Playwright entram depois desse
 fluxo. A descoberta ficticia ja implementada permanece como fundacao, mas nao
@@ -706,15 +725,17 @@ Casos incertos serao marcados como possiveis duplicidades. A consolidacao preser
 ## 12. Persistencia operacional
 
 PostgreSQL e usado no primeiro fluxo operacional persistente, inclusive no
-desenvolvimento local por Docker Compose. SQLAlchemy 2 implementa o adaptador de
-Profile e Alembic controla migrations. SQLite nao e referencia do fluxo
-operacional; mapas em memoria continuam atendendo testes unitarios que nao
+desenvolvimento local por Docker Compose. SQLAlchemy 2 implementa os adaptadores
+de Profile e Catalog, e Alembic controla migrations. SQLite nao e referencia do
+fluxo operacional; mapas em memoria continuam atendendo testes unitarios que nao
 exercitam persistencia.
 
-Escritas de Profile sao coordenadas por Unit of Work. Repositorios permanecem
-orientados a agregados e invariantes de armazenamento. Consultas do dashboard
-poderao usar projecoes e query services proprios, sem colocar regras de negocio
-no adaptador de leitura.
+Escritas de Profile e Catalog sao coordenadas por Unit of Work. A importacao
+manual bloqueia o usuario para serializar a chave de idempotencia dentro do
+escopo, insere observacao, publicacao, oportunidade e associacao na mesma
+transacao. Repositorios permanecem orientados a agregados e invariantes de
+armazenamento. Consultas do dashboard poderao usar projecoes e query services
+proprios, sem colocar regras de negocio no adaptador de leitura.
 
 As migrations seguem roll-forward como estrategia principal. Downgrade sera
 implementado e testado quando a transformacao for segura e operacionalmente

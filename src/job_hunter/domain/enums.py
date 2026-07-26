@@ -159,6 +159,11 @@ class JobAvailability(StrEnum):
     POSSIBLY_CLOSED = "possibly_closed"
 
 
+class CatalogVisibility(StrEnum):
+    PRIVATE = "private"
+    SHARED = "shared"
+
+
 class MatchAnalysisStatus(StrEnum):
     PENDING = "pending"
     COMPLETED = "completed"

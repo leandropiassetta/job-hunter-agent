@@ -19,3 +19,4 @@ Estados utilizados:
 - [ADR-0003: Importacao manual como entrada permanente](0003-manual-job-import.md)
 - [ADR-0004: Estado minimo entre usuario e oportunidade](0004-minimal-user-opportunity-state.md)
 - [ADR-0005: Modelos canonicos e projecoes reconstruiveis](0005-canonical-models-and-projections.md)
+- [ADR-0006: Catalogo com escopo e importacoes privadas](0006-scoped-catalog-and-private-imports.md)

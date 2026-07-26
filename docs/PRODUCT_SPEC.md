@@ -21,7 +21,7 @@ Mocks, repositorios em memoria e adaptadores locais continuarao validos para tes
 ## 2. Estado desta entrega
 
 O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1
-a 3. A revisao arquitetural esta formalizada em ADRs:
+a 4. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -45,12 +45,15 @@ a 3. A revisao arquitetural esta formalizada em ADRs:
 - PostgreSQL local, schema Alembic e adaptador SQLAlchemy 2 para Profile;
 - Unit of Work transacional com rollback, isolamento e concorrencia testados;
 - modelos canonicos separados das projecoes reconstruiveis do scorer;
+- Catalog canonico persistente com visibilidade e ownership explicitos;
+- importacao manual privada, idempotente e sem leitura remota da URL;
+- observacoes imutaveis com referencia, payload e hashes preservados;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento sera o catalogo canonico, com `Opportunity`, visibilidade e
-importacao manual privada. Ainda nao fazem parte desta entrega:
+O proximo incremento sera matching deterministico persistente e o fluxo local
+por CLI. Ainda nao fazem parte desta entrega:
 
-- catalogo e matching persistentes;
+- matching persistente;
 - API;
 - deduplicacao heuristica de vagas ou persistente;
 - fontes reais e acesso a rede;
@@ -83,14 +86,18 @@ Esses componentes continuam dependentes de autorizacao explicita para um novo in
 Vagas, publicacoes e evidencias publicas formam um catalogo compartilhado e sao coletadas uma unica vez quando a fonte permitir. Perfis, preferencias, matches, candidaturas, respostas aprovadas e memoria privada pertencem a um usuario e toda consulta deve exigir seu `user_id`.
 
 `SourcePosting` representa um canal especifico e usa inicialmente
-`(source_id, original_id)` como identidade. `SourcePostingObservation` preserva
-versoes observadas. `Opportunity` relaciona canais provaveis da mesma abertura
-sem apagar nenhum deles. A primeira implementacao persistente usara uma
+`(scope, source_id, original_id)` como identidade. `SourcePostingObservation`
+preserva versoes observadas. `Opportunity` relaciona canais provaveis da mesma
+abertura sem apagar nenhum deles. A primeira implementacao persistente usa uma
 oportunidade por publicacao; agrupamento heuristico sera uma evolucao posterior.
 
 Conteudo importado manualmente e privado por padrao. Somente dados comprovadamente
 publicos e com politica de uso adequada podem ser promovidos ao catalogo
 compartilhado.
+
+`CatalogScope` diferencia dados `PRIVATE`, com owner obrigatorio, e `SHARED`,
+sem owner. Repositorios exigem o escopo em consultas e o banco rejeita
+associacoes entre oportunidade e publicacao de escopos diferentes.
 
 `UserJobMatch` relaciona uma oportunidade compartilhada a um usuario, mas cada avaliacao devera preservar versoes do perfil, da vaga, das regras e do modelo.
 

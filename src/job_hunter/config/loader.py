@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from job_hunter.config.manual_job_models import LocalManualJobDocument
 from job_hunter.config.models import BusinessRules
 from job_hunter.config.profile_models import LocalProfileDocument
 from job_hunter.config.source_models import SourceRegistryConfig
@@ -38,6 +39,14 @@ def load_local_profile_document(path: Path) -> LocalProfileDocument:
 
 def parse_local_profile_document(data: bytes) -> LocalProfileDocument:
     return parse_toml_model(data, LocalProfileDocument)
+
+
+def load_local_manual_job_document(path: Path) -> LocalManualJobDocument:
+    return load_toml_model(path, LocalManualJobDocument)
+
+
+def parse_local_manual_job_document(data: bytes) -> LocalManualJobDocument:
+    return parse_toml_model(data, LocalManualJobDocument)
 
 
 def load_source_registry(path: Path) -> SourceRegistryConfig:

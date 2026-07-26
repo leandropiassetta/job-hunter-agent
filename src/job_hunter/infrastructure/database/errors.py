@@ -4,6 +4,13 @@ from typing import NoReturn
 
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
+from job_hunter.application.catalog_errors import (
+    CatalogConcurrencyError,
+    CatalogConflictError,
+    CatalogDuplicateError,
+    CatalogPersistenceError,
+    CatalogReferenceError,
+)
 from job_hunter.application.profile_errors import (
     ProfileConcurrencyError,
     ProfileConflictError,
@@ -58,3 +65,31 @@ def raise_profile_store_error(error: SQLAlchemyError) -> NoReturn:
             ) from error
 
     raise ProfilePersistenceError("profile operational store failed") from error
+
+
+def raise_catalog_store_error(error: SQLAlchemyError) -> NoReturn:
+    if isinstance(error, IntegrityError):
+        constraint = _constraint_name(error)
+        if constraint in {
+            "pk_catalog_opportunities",
+            "pk_catalog_opportunity_postings",
+            "pk_catalog_source_posting_observations",
+            "pk_catalog_source_postings",
+            "uq_catalog_membership_posting",
+            "uq_catalog_posting_scoped_identity",
+        }:
+            raise CatalogDuplicateError("catalog identity already exists") from error
+        if constraint is not None and constraint.startswith("fk_catalog_"):
+            raise CatalogReferenceError(
+                "catalog record references missing or foreign state"
+            ) from error
+        raise CatalogConflictError("catalog data violates a persistence invariant") from error
+
+    if isinstance(error, OperationalError):
+        sqlstate = getattr(error.orig, "sqlstate", None)
+        if sqlstate in _TRANSIENT_SQLSTATES:
+            raise CatalogConcurrencyError(
+                "catalog transaction failed because of a transient concurrency conflict"
+            ) from error
+
+    raise CatalogPersistenceError("catalog operational store failed") from error

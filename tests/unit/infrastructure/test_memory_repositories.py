@@ -1,15 +1,22 @@
 """Tests for in-memory SaaS repository adapters."""
 
-from datetime import datetime
+import hashlib
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
 from pydantic import AnyHttpUrl
 
+from job_hunter.application.catalog_errors import (
+    CatalogConflictError,
+    CatalogDuplicateError,
+)
 from job_hunter.domain.applications import Application, ApplicationTransition
 from job_hunter.domain.catalog import (
+    CatalogScope,
     Opportunity,
     SourcePosting,
+    SourcePostingContent,
     SourcePostingObservation,
     SourceSyncState,
 )
@@ -20,6 +27,7 @@ from job_hunter.domain.enums import (
     MatchAnalysisStatus,
     MatchRecommendation,
     PriorityLevel,
+    SourceAccessMethod,
 )
 from job_hunter.domain.matching import MatchEvaluation, UserJobMatch
 from job_hunter.infrastructure.memory_repositories import (
@@ -41,13 +49,17 @@ def _observation(
         source_posting_id=source_posting_id,
         observed_at=reference_time,
         original_url=AnyHttpUrl(f"https://{source_name}.example.test/jobs/{source_posting_id}"),
-        content_hash=content_hash,
-        connector_version="mock-1",
+        source_reference=source_name,
+        payload_sha256=hashlib.sha256(content_hash.encode()).hexdigest(),
+        ingestion_method=SourceAccessMethod.PUBLIC_PAGE,
+        adapter_version="mock-1",
         schema_version="1",
-        availability=JobAvailability.OPEN,
-        title="Software Engineer Ficticio",
-        company="Empresa Ficticia",
-        description="Descricao integral e ficticia da oportunidade.",
+        content=SourcePostingContent(
+            availability=JobAvailability.OPEN,
+            title="Software Engineer Ficticio",
+            company="Empresa Ficticia",
+            description="Descricao integral e ficticia da oportunidade.",
+        ),
     )
 
 
@@ -57,7 +69,9 @@ def _save_posting(
     *,
     source_id: str,
     original_id: str,
+    scope: CatalogScope | None = None,
 ) -> SourcePosting:
+    posting_scope = scope or CatalogScope.shared()
     source_posting_id = uuid4()
     observation = _observation(
         source_posting_id,
@@ -67,15 +81,15 @@ def _save_posting(
     )
     posting = SourcePosting(
         source_posting_id=source_posting_id,
+        scope=posting_scope,
         source_id=source_id,
         original_id=original_id,
         original_url=observation.original_url,
         first_discovered_at=reference_time,
-        last_synchronized_at=reference_time,
+        last_observed_at=reference_time,
         last_confirmed_open_at=reference_time,
         availability=JobAvailability.OPEN,
         current_observation_id=observation.observation_id,
-        observation_ids=(observation.observation_id,),
     )
     repository.save_observation(observation)
     repository.save_posting(posting)
@@ -162,14 +176,17 @@ def test_catalog_identity_is_source_and_original_id(
     duplicate_identity = duplicate_identity.model_copy(
         update={
             "current_observation_id": duplicate_observation.observation_id,
-            "observation_ids": (duplicate_observation.observation_id,),
         }
     )
 
-    with pytest.raises(ValueError, match="already identify another posting"):
+    with pytest.raises(CatalogDuplicateError, match="already identify another posting"):
         repository.save_posting(duplicate_identity)
 
-    loaded = repository.get_posting_by_identity("linkedin-ficticio", "job-100")
+    loaded = repository.get_posting_by_identity(
+        CatalogScope.shared(),
+        "linkedin-ficticio",
+        "job-100",
+    )
     assert loaded is not None
     assert loaded.source_posting_id == first.source_posting_id
 
@@ -184,9 +201,10 @@ def test_catalog_preserves_observation_versions(
         source_id="public-source",
         original_id="job-200",
     )
+    later = reference_time + timedelta(minutes=1)
     second = _observation(
         posting.source_posting_id,
-        reference_time,
+        later,
         source_name="public-source",
         content_hash="changed-content",
     )
@@ -194,15 +212,16 @@ def test_catalog_preserves_observation_versions(
     updated = posting.model_copy(
         update={
             "current_observation_id": second.observation_id,
-            "observation_ids": (*posting.observation_ids, second.observation_id),
+            "last_observed_at": later,
         }
     )
     repository.save_posting(updated)
 
-    assert repository.get_observation(posting.observation_ids[0]) is not None
-    assert repository.get_observation(second.observation_id) is not None
-    assert repository.get_posting(posting.source_posting_id) == updated
-    with pytest.raises(ValueError, match="observation history is append-only"):
+    scope = CatalogScope.shared()
+    assert len(repository.list_observations(scope, posting.source_posting_id)) == 2
+    assert repository.get_observation(scope, second.observation_id) is not None
+    assert repository.get_posting(scope, posting.source_posting_id) == updated
+    with pytest.raises(CatalogConflictError, match="cannot move backwards"):
         repository.save_posting(posting)
 
 
@@ -223,6 +242,7 @@ def test_opportunity_groups_channels_without_deleting_postings(
         original_id="job-987",
     )
     opportunity = Opportunity(
+        scope=CatalogScope.shared(),
         source_posting_ids=(linkedin.source_posting_id, indeed.source_posting_id),
         created_at=reference_time,
         updated_at=reference_time,
@@ -232,11 +252,14 @@ def test_opportunity_groups_channels_without_deleting_postings(
     )
     repository.save_opportunity(opportunity)
 
-    loaded = repository.get_opportunity(opportunity.opportunity_id)
+    loaded = repository.get_opportunity(
+        CatalogScope.shared(),
+        opportunity.opportunity_id,
+    )
     assert loaded is not None
     assert len(loaded.source_posting_ids) == 2
-    assert len(repository.list_postings()) == 2
-    with pytest.raises(ValueError, match="source posting history is append-only"):
+    assert len(repository.list_postings(CatalogScope.shared())) == 2
+    with pytest.raises(CatalogConflictError, match="source posting history is append-only"):
         repository.save_opportunity(
             opportunity.model_copy(update={"source_posting_ids": (linkedin.source_posting_id,)})
         )

@@ -8,14 +8,14 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from job_hunter.infrastructure.database.models import Base
+from job_hunter.infrastructure.database.catalog_models import CatalogSourcePostingRecord
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-target_metadata = Base.metadata
+target_metadata = CatalogSourcePostingRecord.metadata
 
 
 def _database_url() -> str:

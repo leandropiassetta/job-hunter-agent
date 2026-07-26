@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from uuid import UUID
 
+from job_hunter.application.catalog_errors import (
+    CatalogConflictError,
+    CatalogDuplicateError,
+    CatalogReferenceError,
+)
 from job_hunter.domain.applications import Application
 from job_hunter.domain.catalog import (
+    CatalogScope,
     Opportunity,
     SourcePosting,
     SourcePostingObservation,
@@ -23,82 +30,181 @@ class InMemoryJobCatalogRepository:
     def __init__(self) -> None:
         self._observations: dict[UUID, SourcePostingObservation] = {}
         self._postings: dict[UUID, SourcePosting] = {}
-        self._posting_ids_by_identity: dict[tuple[str, str], UUID] = {}
+        self._posting_ids_by_identity: dict[tuple[str, str, str], UUID] = {}
         self._opportunities: dict[UUID, Opportunity] = {}
+        self._opportunity_ids_by_posting: dict[UUID, UUID] = {}
 
     def save_observation(self, observation: SourcePostingObservation) -> None:
         existing = self._observations.get(observation.observation_id)
         if existing is not None and existing != observation:
-            raise ValueError("an observation identifier cannot be reused with different data")
+            raise CatalogConflictError(
+                "an observation identifier cannot be reused with different data"
+            )
         self._observations[observation.observation_id] = _copy(observation)
 
-    def get_observation(self, observation_id: UUID) -> SourcePostingObservation | None:
+    def get_observation(
+        self,
+        scope: CatalogScope,
+        observation_id: UUID,
+    ) -> SourcePostingObservation | None:
         observation = self._observations.get(observation_id)
-        return _copy(observation) if observation is not None else None
+        if observation is None:
+            return None
+        posting = self._postings.get(observation.source_posting_id)
+        if posting is None or posting.scope != scope:
+            return None
+        return _copy(observation)
+
+    def list_observations(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> list[SourcePostingObservation]:
+        posting = self._postings.get(source_posting_id)
+        if posting is None or posting.scope != scope:
+            return []
+        observations = sorted(
+            (
+                item
+                for item in self._observations.values()
+                if item.source_posting_id == source_posting_id
+            ),
+            key=lambda item: (item.observed_at, str(item.observation_id)),
+        )
+        return [_copy(item) for item in observations]
 
     def save_posting(self, posting: SourcePosting) -> None:
-        for observation_id in posting.observation_ids:
-            observation = self._observations.get(observation_id)
-            if observation is None:
-                raise ValueError("source posting references an unknown observation")
-            if observation.source_posting_id != posting.source_posting_id:
-                raise ValueError(
-                    "source posting references an observation owned by another posting"
-                )
+        observation = self._observations.get(posting.current_observation_id)
+        if observation is None:
+            raise CatalogReferenceError("source posting references an unknown observation")
+        if observation.source_posting_id != posting.source_posting_id:
+            raise CatalogReferenceError(
+                "source posting references an observation owned by another posting"
+            )
+        if observation.observed_at != posting.last_observed_at:
+            raise CatalogConflictError("source posting time must match its current observation")
 
         identity = posting.identity_key()
         identity_owner = self._posting_ids_by_identity.get(identity)
         if identity_owner is not None and identity_owner != posting.source_posting_id:
-            raise ValueError("source and original id already identify another posting")
+            raise CatalogDuplicateError(
+                "scope, source and original id already identify another posting"
+            )
 
         existing = self._postings.get(posting.source_posting_id)
         if existing is not None and existing.identity_key() != identity:
-            raise ValueError("source posting identity cannot be changed")
-        if existing is not None and not set(existing.observation_ids).issubset(
-            posting.observation_ids
+            raise CatalogConflictError("source posting identity cannot be changed")
+        if existing is not None and posting.first_discovered_at != existing.first_discovered_at:
+            raise CatalogConflictError("source posting discovery time cannot be changed")
+        if existing is not None and posting.last_observed_at < existing.last_observed_at:
+            raise CatalogConflictError("source posting observation time cannot move backwards")
+        if existing is not None and (
+            posting.current_observation_id != existing.current_observation_id
         ):
-            raise ValueError("source posting observation history is append-only")
+            current = self._observations.get(existing.current_observation_id)
+            if current is None:
+                raise CatalogReferenceError("stored current observation is missing")
+            if observation.observed_at <= current.observed_at:
+                raise CatalogConflictError(
+                    "a new current observation must be later than the previous one"
+                )
 
         self._posting_ids_by_identity[identity] = posting.source_posting_id
         self._postings[posting.source_posting_id] = _copy(posting)
 
-    def get_posting(self, source_posting_id: UUID) -> SourcePosting | None:
+    def get_posting(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> SourcePosting | None:
         posting = self._postings.get(source_posting_id)
-        return _copy(posting) if posting is not None else None
+        if posting is None or posting.scope != scope:
+            return None
+        return _copy(posting)
 
-    def get_posting_by_identity(self, source_id: str, original_id: str) -> SourcePosting | None:
-        posting_id = self._posting_ids_by_identity.get((source_id, original_id))
-        return self.get_posting(posting_id) if posting_id is not None else None
+    def get_posting_by_identity(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+        original_id: str,
+    ) -> SourcePosting | None:
+        posting_id = self._posting_ids_by_identity.get((scope.key, source_id, original_id))
+        return self.get_posting(scope, posting_id) if posting_id is not None else None
 
-    def list_postings(self) -> list[SourcePosting]:
+    def list_postings(self, scope: CatalogScope) -> list[SourcePosting]:
         postings = sorted(
-            self._postings.values(),
+            (item for item in self._postings.values() if item.scope == scope),
             key=lambda item: (item.source_id, item.original_id),
         )
         return [_copy(item) for item in postings]
 
     def save_opportunity(self, opportunity: Opportunity) -> None:
-        if any(item not in self._postings for item in opportunity.source_posting_ids):
-            raise ValueError("opportunity references an unknown source posting")
+        for posting_id in opportunity.source_posting_ids:
+            posting = self._postings.get(posting_id)
+            if posting is None:
+                raise CatalogReferenceError("opportunity references an unknown source posting")
+            if posting.scope != opportunity.scope:
+                raise CatalogReferenceError(
+                    "opportunity cannot reference a source posting from another scope"
+                )
+            owner = self._opportunity_ids_by_posting.get(posting_id)
+            if owner is not None and owner != opportunity.opportunity_id:
+                raise CatalogDuplicateError("source posting already belongs to another opportunity")
         existing = self._opportunities.get(opportunity.opportunity_id)
+        if existing is not None and existing.scope != opportunity.scope:
+            raise CatalogConflictError("opportunity scope cannot be changed")
         if existing is not None and not set(existing.source_posting_ids).issubset(
             opportunity.source_posting_ids
         ):
-            raise ValueError("opportunity source posting history is append-only")
+            raise CatalogConflictError("opportunity source posting history is append-only")
+        for posting_id in opportunity.source_posting_ids:
+            self._opportunity_ids_by_posting[posting_id] = opportunity.opportunity_id
         self._opportunities[opportunity.opportunity_id] = _copy(opportunity)
 
-    def get_opportunity(self, opportunity_id: UUID) -> Opportunity | None:
+    def get_opportunity(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None:
         opportunity = self._opportunities.get(opportunity_id)
-        return _copy(opportunity) if opportunity is not None else None
+        if opportunity is None or opportunity.scope != scope:
+            return None
+        return _copy(opportunity)
 
-    def list_opportunities(self) -> list[Opportunity]:
+    def get_opportunity_by_posting(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> Opportunity | None:
+        opportunity_id = self._opportunity_ids_by_posting.get(source_posting_id)
+        if opportunity_id is None:
+            return None
+        return self.get_opportunity(scope, opportunity_id)
+
+    def list_opportunities(self, scope: CatalogScope) -> list[Opportunity]:
         return [
             _copy(item)
             for item in sorted(
-                self._opportunities.values(),
+                (item for item in self._opportunities.values() if item.scope == scope),
                 key=lambda opportunity: str(opportunity.opportunity_id),
             )
         ]
+
+    def _clone(self) -> InMemoryJobCatalogRepository:
+        clone = InMemoryJobCatalogRepository()
+        clone._observations = deepcopy(self._observations)
+        clone._postings = deepcopy(self._postings)
+        clone._posting_ids_by_identity = deepcopy(self._posting_ids_by_identity)
+        clone._opportunities = deepcopy(self._opportunities)
+        clone._opportunity_ids_by_posting = deepcopy(self._opportunity_ids_by_posting)
+        return clone
+
+    def _replace_from(self, source: InMemoryJobCatalogRepository) -> None:
+        self._observations = deepcopy(source._observations)
+        self._postings = deepcopy(source._postings)
+        self._posting_ids_by_identity = deepcopy(source._posting_ids_by_identity)
+        self._opportunities = deepcopy(source._opportunities)
+        self._opportunity_ids_by_posting = deepcopy(source._opportunity_ids_by_posting)
 
 
 class InMemorySourceSyncStateRepository:

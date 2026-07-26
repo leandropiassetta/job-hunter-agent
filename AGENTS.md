@@ -2,11 +2,12 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 3 estao concluidos.
+- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 4 estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
+- Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
 - O UUID identifica uma versao. O numero sequencial e informativo, alocado sob bloqueio do usuario e protegido por unicidade no PostgreSQL.
-- O proximo incremento e o catalogo canonico, com `Opportunity`, visibilidade e importacao manual privada.
+- O proximo incremento e o matching deterministico persistente e seu fluxo local por CLI.
 - Nao antecipar API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
@@ -26,6 +27,8 @@
 - Usar PostgreSQL desde o primeiro fluxo operacional persistente; mapas em memoria continuam para testes unitarios.
 - Coordenar escritas relacionadas por Unit of Work e permitir query services tipados para leituras do dashboard.
 - Tratar modelos do scorer como projecoes reconstruiveis, sem identidade, persistencia ou ciclo de vida concorrente com os modelos canonicos.
+- Exigir `CatalogScope` em toda consulta de publicacao, observacao ou oportunidade; importacoes manuais sao privadas por padrao.
+- Nao persistir listas de observacoes dentro de `SourcePosting`; o historico e reconstruido pelos registros imutaveis.
 - Antes de cada incremento, responder:
   1. Esta implementacao continuara valida em producao?
   2. Existe acoplamento desnecessario?
