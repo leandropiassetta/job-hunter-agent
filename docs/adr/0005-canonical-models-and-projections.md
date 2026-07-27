@@ -21,6 +21,7 @@ Somente modelos canonicos possuem identidade persistente e ciclo de vida proprio
 - `SourcePostingObservation` representa uma observacao imutavel de uma fonte;
 - `SourcePosting` representa a identidade e o estado atual de uma publicacao;
 - `Opportunity` agrupa publicacoes sem apagar seus canais de origem;
+- `ScoringPolicyVersion` preserva uma versao completa das regras aplicadas;
 - `MatchEvaluation` registra uma avaliacao auditavel por usuario.
 
 O termo `SourceObservation` usado no ADR-0003 corresponde, a partir desta
@@ -68,7 +69,7 @@ migrations do catalogo.
 - `Opportunity` existira desde o primeiro catalogo, inicialmente com uma
   publicacao por oportunidade;
 - matching persistente referenciara as versoes exatas de curriculo, preferencias,
-  regras e observacao da vaga;
+  regras e todas as observacoes da vaga usadas na avaliacao;
 - mudancas em projecoes nao exigem migrations quando as fontes canonicas
   permanecerem compativeis.
 

@@ -156,16 +156,39 @@ Criterios de aceite:
 
 ### Etapa 5 - Matching deterministico e auditavel
 
+**Status:** em andamento.
+
+#### Etapa 5A - Contratos reproduziveis
+
+**Status:** concluida.
+
+Entregue:
+
+- acesso explicito a oportunidades privadas e compartilhadas;
+- `MatchEvaluationInput` com versoes exatas, instante e hash;
+- evidencias multi-fonte sem limitar a avaliacao a uma unica observacao;
+- `ScoringPolicyVersion` com snapshot canonico e SHA-256;
+- conversao pura de `ScoreEvaluation` para `MatchEvaluation`;
+- retry identificado separadamente de reavaliacao;
+- historico reconstruido pelas avaliacoes, sem lista duplicada em
+  `UserJobMatch`;
+- consistencia entre a projecao atual de `SourcePosting` e sua observacao.
+
+#### Etapa 5B - Matching persistente e fluxo local
+
 **Status:** proxima.
 
 Escopo:
 
 - gerar candidatos por filtros amplos e nao eliminatorios;
+- processar uma oportunidade explicita ou lotes paginados, sem varrer o produto
+  cartesiano de usuarios e vagas;
 - aplicar o scoring deterministico existente ao perfil e preferencias versionados;
 - persistir avaliacao, motivos, lacunas, competencias transferiveis e riscos;
-- referenciar `ResumeVersion`, `PreferenceVersion`, observacao da vaga e versao das regras;
-- introduzir `UserOpportunityState` minimo;
-- criar `Application` minima somente ao registrar candidatura manual;
+- persistir `ScoringPolicyVersion` uma vez e referencia-la nas avaliacoes;
+- referenciar `ResumeVersion`, `PreferenceVersion` e todas as observacoes usadas;
+- proteger o escopo da oportunidade por referencias no banco;
+- tornar retry idempotente e reavaliacao append-only;
 - manter o indicador de entrevista identificado como heuristica;
 - oferecer um comando local que execute o fluxo com Profile e vagas privadas
   persistidos;
@@ -174,8 +197,8 @@ Criterios de aceite:
 
 - stack ou idioma diferente nao elimina isoladamente uma vaga;
 - reavaliacao cria historico e nao sobrescreve o score anterior;
+- retry da mesma requisicao nao duplica a avaliacao;
 - toda recomendacao pode ser reconstruida pelas versoes e evidencias;
-- `APPLIED` e derivado da candidatura e nao possui segunda fonte de verdade;
 - o fluxo local usa dados reais ignorados pelo Git e produz resultado auditavel.
 
 ### Etapa 6 - FastAPI e dashboard local
@@ -187,6 +210,8 @@ Escopo:
 - usar query services e projecoes para as telas de leitura;
 - permitir importar curriculo, editar preferencias e importar conteudo de vaga;
 - exibir prioridades, motivos, fontes, lacunas, riscos e dados desconhecidos;
+- introduzir `UserOpportunityState` minimo;
+- criar `Application` minima somente ao registrar candidatura manual;
 - permitir `SAVE`, `INTERESTED`, `IGNORE` e registro de candidatura manual;
 - manter uma identidade local segura para desenvolvimento sem transformar esse adaptador na autenticacao final do SaaS.
 
@@ -197,6 +222,7 @@ Criterios de aceite do MVP pessoal do analisador e beta privado do motor:
 - importa vagas reais de forma privada;
 - executa matching e consulta justificativas no dashboard;
 - organiza oportunidades e registra candidatura manual;
+- `APPLIED` e derivado da candidatura e nao possui segunda fonte de verdade;
 - reinicia o sistema sem perder historico;
 - consegue reconstruir a origem e as versoes de cada recomendacao.
 

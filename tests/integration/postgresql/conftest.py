@@ -24,7 +24,10 @@ def _alembic_config(database_url: str) -> Config:
 @pytest.fixture(scope="session")
 def postgresql_engine() -> Iterator[Engine]:
     database_url = os.environ.get("JOB_HUNTER_TEST_DATABASE_URL")
+    postgresql_required = os.environ.get("JOB_HUNTER_REQUIRE_POSTGRES_TESTS") == "1"
     if not database_url:
+        if postgresql_required:
+            pytest.fail("JOB_HUNTER_TEST_DATABASE_URL is required in this environment")
         pytest.skip("JOB_HUNTER_TEST_DATABASE_URL is not configured")
 
     engine = create_database_engine(database_url)
@@ -33,6 +36,8 @@ def postgresql_engine() -> Iterator[Engine]:
             connection.execute(text("SELECT 1"))
     except SQLAlchemyError as error:
         engine.dispose()
+        if postgresql_required:
+            pytest.fail(f"required PostgreSQL test database is unavailable: {error}")
         pytest.skip(f"PostgreSQL test database is unavailable: {error}")
 
     migration_config = _alembic_config(database_url)

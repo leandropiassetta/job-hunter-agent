@@ -92,6 +92,7 @@ def test_completed_match_requires_a_current_evaluation(
         UserJobMatch(
             user_id=uuid4(),
             opportunity_id=uuid4(),
+            opportunity_scope=CatalogScope.shared(),
             analysis_status=MatchAnalysisStatus.COMPLETED,
             recommendation=MatchRecommendation.RECOMMENDED,
             created_at=reference_time,

@@ -2,12 +2,16 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 4 estao concluidos.
+- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 4 e a Etapa 5A estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
 - O UUID identifica uma versao. O numero sequencial e informativo, alocado sob bloqueio do usuario e protegido por unicidade no PostgreSQL.
-- O proximo incremento e o matching deterministico persistente e seu fluxo local por CLI.
+- Matching canonico registra escopo da oportunidade, evidencias multiplas, versoes
+  exatas, hash de entrada, politica completa e request idempotente; o historico
+  nao e duplicado dentro de `UserJobMatch`.
+- O proximo incremento e a Etapa 5B: persistencia transacional do matching,
+  projecoes do Profile e Catalog e fluxo local por CLI.
 - Nao antecipar API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.

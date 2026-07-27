@@ -10,7 +10,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
 from job_hunter.application.catalog import CatalogService
-from job_hunter.application.catalog_errors import CatalogReferenceError
+from job_hunter.application.catalog_errors import CatalogConflictError, CatalogReferenceError
 from job_hunter.application.profile import CreateUserCommand, ProfileService
 from job_hunter.domain.catalog import (
     CatalogScope,
@@ -202,3 +202,42 @@ def test_database_rejects_cross_scope_opportunity_membership(
                 "scope_key": CatalogScope.private(profile_user_id).key,
             },
         )
+
+
+def test_postgresql_rejects_a_current_projection_that_disagrees_with_observation(
+    postgresql_engine: Engine,
+    reference_time: datetime,
+) -> None:
+    posting_id = uuid4()
+    observation = SourcePostingObservation(
+        source_posting_id=posting_id,
+        observed_at=reference_time,
+        source_reference="projection-consistency-test",
+        payload_sha256="b" * 64,
+        ingestion_method=SourceAccessMethod.PUBLIC_PAGE,
+        adapter_version="test-1",
+        schema_version="1",
+        content=SourcePostingContent(
+            availability=JobAvailability.OPEN,
+            title="Vaga Ficticia",
+            company="Empresa Ficticia",
+            description="Conteudo ficticio para validar a projecao atual.",
+        ),
+    )
+    posting = SourcePosting(
+        source_posting_id=posting_id,
+        scope=CatalogScope.shared(),
+        source_id="public-source",
+        original_id="projection-test",
+        first_discovered_at=reference_time,
+        last_observed_at=reference_time,
+        availability=JobAvailability.CLOSED,
+        current_observation_id=observation.observation_id,
+    )
+
+    with (
+        pytest.raises(CatalogConflictError, match="availability must match"),
+        SqlAlchemyCatalogUnitOfWorkFactory(postgresql_engine)() as unit_of_work,
+    ):
+        unit_of_work.catalog.save_observation(observation)
+        unit_of_work.catalog.save_posting(posting)

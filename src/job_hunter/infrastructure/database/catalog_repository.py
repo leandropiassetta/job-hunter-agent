@@ -226,6 +226,15 @@ class SqlAlchemyJobCatalogRepository:
             )
         if observation.observed_at != posting.last_observed_at:
             raise CatalogConflictError("source posting time must match its current observation")
+        if JobAvailability(observation.content["availability"]) != posting.availability:
+            raise CatalogConflictError(
+                "source posting availability must match its current observation"
+            )
+        observation_url = (
+            AnyHttpUrl(observation.original_url) if observation.original_url is not None else None
+        )
+        if observation_url != posting.original_url:
+            raise CatalogConflictError("source posting URL must match its current observation")
 
         identity_statement = select(CatalogSourcePostingRecord.source_posting_id).where(
             CatalogSourcePostingRecord.scope_key == posting.scope.key,

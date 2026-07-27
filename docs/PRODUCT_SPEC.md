@@ -20,8 +20,8 @@ Mocks, repositorios em memoria e adaptadores locais continuarao validos para tes
 
 ## 2. Estado desta entrega
 
-O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1
-a 4. A revisao arquitetural esta formalizada em ADRs:
+O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1
+a 4 e os contratos da Etapa 5A. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -37,8 +37,10 @@ a 4. A revisao arquitetural esta formalizada em ADRs:
 - relatorio Markdown e comandos Typer para os fluxos ficticios;
 - catalogo central com publicacoes e observacoes versionadas;
 - oportunidades que preservam todos os canais de origem;
-- modelos exploratorios separados de matching e candidatura, ainda sem contrato de persistencia;
-- matches e candidaturas isolados por `user_id`;
+- matching canonico isolado por usuario e pelo escopo da oportunidade;
+- entradas de avaliacao reproduziveis com multiplas evidencias exatas;
+- regras de scoring preservadas em snapshots canonicos enderecados por conteudo;
+- candidatura detalhada mantida somente como modelo exploratorio sem persistencia;
 - portas e repositorios tipados em memoria;
 - `User`, curriculos e preferencias privados versionados;
 - importacao local idempotente com origem e hashes independentes por secao;
@@ -50,8 +52,8 @@ a 4. A revisao arquitetural esta formalizada em ADRs:
 - observacoes imutaveis com referencia, payload e hashes preservados;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento sera matching deterministico persistente e o fluxo local
-por CLI. Ainda nao fazem parte desta entrega:
+O proximo incremento sera a Etapa 5B, com matching deterministico persistente e
+fluxo local por CLI. Ainda nao fazem parte desta entrega:
 
 - matching persistente;
 - API;
@@ -99,7 +101,11 @@ compartilhado.
 sem owner. Repositorios exigem o escopo em consultas e o banco rejeita
 associacoes entre oportunidade e publicacao de escopos diferentes.
 
-`UserJobMatch` relaciona uma oportunidade compartilhada a um usuario, mas cada avaliacao devera preservar versoes do perfil, da vaga, das regras e do modelo.
+`UserJobMatch` relaciona uma oportunidade acessivel a um usuario. Oportunidades
+privadas somente podem ser avaliadas pelo proprio owner; oportunidades
+compartilhadas mantem scores separados por usuario. Cada avaliacao preserva as
+versoes exatas do curriculo, preferencias e regras, o algoritmo, o instante de
+referencia e todas as observacoes utilizadas.
 
 O estado pessoal inicial da oportunidade sera `NEW`, `SAVED`, `INTERESTED` ou `IGNORED`. Quando o usuario registrar uma candidatura realizada, o sistema criara uma `Application` minima. `APPLIED` sera uma projecao derivada dessa candidatura, nao um segundo estado persistido. O modelo detalhado de candidatura criado em memoria no Incremento 3.2 e exploratorio e nao define o schema operacional do MVP.
 

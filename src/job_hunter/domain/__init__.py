@@ -38,7 +38,15 @@ from job_hunter.domain.enums import (
     SourceLifecycleStatus,
     WorkMode,
 )
-from job_hunter.domain.matching import MatchEvaluation, UserJobMatch
+from job_hunter.domain.matching import (
+    MatchEvaluation,
+    MatchEvaluationEvidence,
+    MatchEvaluationInput,
+    MatchScoreComponent,
+    MatchScoreReason,
+    ScoringPolicyVersion,
+    UserJobMatch,
+)
 from job_hunter.domain.models import (
     CandidateProfileVersion,
     CollectionBatch,
@@ -94,7 +102,11 @@ __all__ = [
     "KnownSource",
     "MatchAnalysisStatus",
     "MatchEvaluation",
+    "MatchEvaluationEvidence",
+    "MatchEvaluationInput",
     "MatchRecommendation",
+    "MatchScoreComponent",
+    "MatchScoreReason",
     "Opportunity",
     "PreferenceContent",
     "PreferenceCriterion",
@@ -112,6 +124,7 @@ __all__ = [
     "SalaryPeriod",
     "SalaryReferenceType",
     "ScoreEvaluation",
+    "ScoringPolicyVersion",
     "Seniority",
     "SourceAccessMethod",
     "SourceCandidate",

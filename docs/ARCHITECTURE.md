@@ -3,12 +3,12 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2 e as Etapas 1 a 4 implementam dominio, configuracao,
+Incrementos 3.1 e 3.2, as Etapas 1 a 4 e a Etapa 5A implementam dominio, configuracao,
 consolidacao, scoring, descoberta ficticia, Profile versionado e Catalog
-canonico com persistencia transacional. A revisao arquitetural esta registrada
-em `docs/adr/`.
+canonico com persistencia transacional, alem dos contratos canonicos de
+matching reproduzivel. A revisao arquitetural esta registrada em `docs/adr/`.
 
-O proximo incremento implementara matching deterministico persistente e o fluxo
+O proximo incremento, Etapa 5B, implementara matching deterministico persistente e o fluxo
 local por CLI. Fontes reais, API, scheduler, IA e Playwright entram depois, na
 ordem definida pelo roadmap.
 
@@ -87,6 +87,11 @@ outro escopo. O ownership privado usa `ON DELETE RESTRICT` para que exclusoes
 futuras passem pela politica de retencao, em vez de apagarem historico por
 cascata.
 
+`UserJobMatch` registra o mesmo escopo da oportunidade. Um usuario somente pode
+avaliar uma oportunidade privada que lhe pertence; oportunidades compartilhadas
+podem originar matches independentes para varios usuarios. A Etapa 5B protegera
+essa regra com referencias compostas no PostgreSQL.
+
 `SourceSyncState` e estado operacional persistente, nao cache. Cursores, ultima tentativa, ultimo sucesso remoto, ultima mudanca, erros e proxima consulta permitida devem sobreviver a limpeza do cache.
 
 O coletor normaliza somente campos explicitos e preserva o conteudo original permitido ou seu hash. Enriquecimento por IA sera um processo posterior, versionado e reexecutavel, sem acesso a ferramentas ou autoridade para alterar politicas.
@@ -107,11 +112,14 @@ Essa entrada e privada por construcao e nao contamina o catalogo compartilhado.
 A URL armazenada e somente proveniencia e nao e acessada. Qualquer acesso remoto posterior devera validar
 destino privado, autenticacao, redirecionamentos, limites e politica da fonte.
 
-A chave de idempotencia e estavel dentro do escopo do usuario. Repetir o mesmo
-payload nao cria registros; alterar conteudo ou proveniencia cria uma nova
-`SourcePostingObservation` e atualiza atomicamente o ponteiro da publicacao. O
-arquivo local original permanece fora do banco, com referencia relativa e hash
-do artefato preservados.
+O campo atualmente chamado `idempotency_key` funciona como a identidade logica
+estavel da publicacao manual dentro do escopo do usuario. Ele nao representa a
+chave de retry de uma futura requisicao HTTP; a API devera separar esses dois
+conceitos e usar um nome como `manual_posting_key` no contrato externo. Repetir
+o mesmo payload nao cria registros; alterar conteudo ou proveniencia cria uma
+nova `SourcePostingObservation` e atualiza atomicamente o ponteiro da
+publicacao. O arquivo local original permanece fora do banco, com referencia
+relativa e hash do artefato preservados.
 
 ### 3.4 Profile versionado
 
@@ -161,6 +169,18 @@ ScoreEvaluation + referencias canonicas
 Uma projecao nao possui ciclo de vida proprio e nao pode ser persistida como
 segunda fonte de verdade. O dominio canonico nunca importa modelos do scorer.
 Esta decisao e suas consequencias estao registradas no ADR-0005.
+
+`MatchEvaluationInput` referencia as versoes exatas de curriculo, preferencias e
+politica, o algoritmo, o instante de referencia e uma ou mais observacoes da
+oportunidade. A avaliacao e append-only e possui uma chave de requisicao
+separada: retry e idempotente, enquanto uma reavaliacao deliberada cria historico.
+
+`ScoringPolicyVersion` preserva o JSON canonico completo e seu hash. O snapshot
+e armazenado uma vez por versao e referenciado pelas avaliacoes. `UserJobMatch`
+mantem somente o ponteiro para a avaliacao atual; a relacao das avaliacoes
+reconstroi o historico sem uma lista duplicada.
+
+Essas decisoes estao detalhadas no ADR-0007.
 
 ## 4. Estrutura de diretorios
 

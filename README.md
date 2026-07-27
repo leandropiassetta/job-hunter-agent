@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 4 entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 4 e a Etapa 5A entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -18,7 +18,10 @@ A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 4 entregam uma base determini
 - importacao manual privada, idempotente e sem acesso de rede;
 - oportunidades inicialmente individuais, preparadas para agrupamento futuro
   auditavel;
-- modelos exploratorios de matches e candidaturas isolados por usuario;
+- contratos canonicos de matching isolados por usuario e escopo da oportunidade;
+- entradas reproduziveis com evidencias multi-fonte, versoes exatas e hash;
+- snapshots canonicos e enderecados por conteudo das regras de scoring;
+- modelo detalhado de candidatura mantido apenas como exploracao sem persistencia;
 - estado de sincronizacao e repositorios tipados em memoria;
 - `User`, `ResumeVersion` e `PreferenceVersion` isolados por usuario;
 - importacao TOML tipada e importacao textual `.txt` restritas a um diretorio local permitido;
@@ -31,6 +34,7 @@ A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 4 entregam uma base determini
 - restricoes de banco para ownership, referencias ativas e numeros sequenciais;
 - ADR que separa modelos canonicos de projecoes reconstruiveis do scorer;
 - ADR que define visibilidade, ownership e importacao privada no Catalog;
+- ADR que define matching reproduzivel, multi-evidencia e idempotencia de retries;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -44,15 +48,16 @@ automacao de candidatura.
 
 ## Proximo incremento
 
-O proximo incremento implementara matching deterministico e auditavel:
+O proximo incremento, Etapa 5B, implementara matching deterministico e auditavel:
 
 1. projecoes reconstruiveis de Profile e Catalog para o scorer;
-2. `MatchEvaluation` persistente com referencias canonicas exatas;
-3. historico de scores, justificativas, lacunas, riscos e transferibilidade;
-4. estado pessoal minimo por usuario e oportunidade;
+2. persistencia de `ScoringPolicyVersion`, `UserJobMatch` e `MatchEvaluation`;
+3. historico append-only com retries idempotentes;
+4. processamento explicito e em lotes paginados, sem produto cartesiano global;
 5. CLI local para Profile, importacao privada e matching com dados fora do Git.
 
-A leitura remota de URLs, conectores, IA e FastAPI continuam nas etapas seguintes.
+Estado pessoal, candidatura manual, leitura remota, conectores, IA e FastAPI
+continuam nas etapas seguintes.
 
 ## Principios
 
@@ -153,8 +158,8 @@ Um perfil local validado pode ser informado com `--profile config/local/candidat
 
 Esse argumento ainda usa o formato legado do pipeline ficticio.
 `profile_import.example.toml` e `manual_job_import.example.toml` ja possuem
-loaders e persistencia transacional, mas ainda nao ganharam CLI persistente. O
-proximo incremento conectara ambos ao matching local.
+loaders e persistencia transacional, mas ainda nao ganharam CLI persistente. A
+Etapa 5B conectara ambos ao matching local.
 
 Para preparar o PostgreSQL local:
 
@@ -187,6 +192,10 @@ executa-los contra a instancia do Compose:
 export JOB_HUNTER_TEST_DATABASE_URL='postgresql+psycopg://job_hunter:local-development-only@127.0.0.1:55432/job_hunter_test'
 .venv/bin/pytest tests/integration/postgresql
 ```
+
+O workflow `Quality` configura PostgreSQL e define
+`JOB_HUNTER_REQUIRE_POSTGRES_TESTS=1`; nesse ambiente, banco ausente ou
+inacessivel falha a verificacao em vez de ignorar os testes.
 
 ## Privacidade
 

@@ -1,0 +1,61 @@
+name: Quality
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: job_hunter_test
+          POSTGRES_USER: job_hunter
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U job_hunter -d job_hunter_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      JOB_HUNTER_DATABASE_URL: postgresql+psycopg://job_hunter:ci-only-password@127.0.0.1:5432/job_hunter_test
+      JOB_HUNTER_TEST_DATABASE_URL: postgresql+psycopg://job_hunter:ci-only-password@127.0.0.1:5432/job_hunter_test
+      JOB_HUNTER_REQUIRE_POSTGRES_TESTS: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project
+        run: python -m pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check src tests
+
+      - name: Format
+        run: ruff format --check src tests
+
+      - name: Type check
+        run: mypy src tests
+
+      - name: Test
+        run: pytest
+
+      - name: Verify migrations
+        run: |
+          alembic upgrade head
+          alembic check

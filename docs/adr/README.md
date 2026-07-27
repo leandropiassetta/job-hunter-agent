@@ -20,3 +20,4 @@ Estados utilizados:
 - [ADR-0004: Estado minimo entre usuario e oportunidade](0004-minimal-user-opportunity-state.md)
 - [ADR-0005: Modelos canonicos e projecoes reconstruiveis](0005-canonical-models-and-projections.md)
 - [ADR-0006: Catalogo com escopo e importacoes privadas](0006-scoped-catalog-and-private-imports.md)
+- [ADR-0007: Matching reproduzivel, isolado e multi-evidencia](0007-reproducible-scoped-matching.md)

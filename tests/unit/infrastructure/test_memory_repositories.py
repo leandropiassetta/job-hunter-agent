@@ -27,9 +27,17 @@ from job_hunter.domain.enums import (
     MatchAnalysisStatus,
     MatchRecommendation,
     PriorityLevel,
+    RuleCategory,
     SourceAccessMethod,
 )
-from job_hunter.domain.matching import MatchEvaluation, UserJobMatch
+from job_hunter.domain.matching import (
+    MatchEvaluation,
+    MatchEvaluationEvidence,
+    MatchEvaluationInput,
+    MatchScoreComponent,
+    MatchScoreReason,
+    UserJobMatch,
+)
 from job_hunter.infrastructure.memory_repositories import (
     InMemoryApplicationRepository,
     InMemoryJobCatalogRepository,
@@ -104,24 +112,50 @@ def _evaluation(
     *,
     score: float,
 ) -> MatchEvaluation:
+    matching_input = MatchEvaluationInput.create(
+        user_id=user_id,
+        opportunity_id=opportunity_id,
+        opportunity_scope=CatalogScope.shared(),
+        resume_version_id=uuid4(),
+        preference_version_id=uuid4(),
+        scoring_policy_version_id=uuid4(),
+        algorithm_version="fictitious-scorer-1",
+        reference_time=reference_time,
+        evidence=(
+            MatchEvaluationEvidence(
+                source_posting_id=uuid4(),
+                source_posting_observation_id=uuid4(),
+                payload_sha256="a" * 64,
+            ),
+        ),
+    )
     return MatchEvaluation(
+        evaluation_request_id=uuid4(),
         match_id=match_id,
         user_id=user_id,
         opportunity_id=opportunity_id,
-        candidate_profile_id=f"profile-{user_id}",
-        candidate_profile_version=1,
-        job_projection_version=1,
-        rules_policy_id="fictitious-rules",
-        rules_revision=1,
-        input_hash=f"input-{user_id}-{opportunity_id}",
+        opportunity_scope=CatalogScope.shared(),
+        matching_input=matching_input,
         evaluated_at=reference_time,
         overall_score=score,
-        direct_fit_score=score,
-        transferability_score=score,
+        score_components=(
+            MatchScoreComponent(component_id="direct_fit", score=score),
+            MatchScoreComponent(component_id="transferability", score=score),
+        ),
+        interview_potential_heuristic=score,
         priority=PriorityLevel.HIGH,
         recommendation=MatchRecommendation.RECOMMENDED,
-        explanation="Avaliacao ficticia e explicavel.",
+        summary="Avaliacao ficticia e explicavel.",
+        score_reasons=(
+            MatchScoreReason(
+                rule_id="fictitious-rule",
+                category=RuleCategory.DIRECT_FIT,
+                impact=score,
+                explanation="Regra inteiramente ficticia.",
+            ),
+        ),
         confidence=ConfidenceLevel.MEDIUM,
+        confidence_reasons=("Confianca ficticia para teste.",),
     )
 
 
@@ -225,6 +259,29 @@ def test_catalog_preserves_observation_versions(
         repository.save_posting(posting)
 
 
+def test_catalog_current_projection_must_match_its_observation(
+    reference_time: datetime,
+) -> None:
+    repository = InMemoryJobCatalogRepository()
+    posting = _save_posting(
+        repository,
+        reference_time,
+        source_id="public-source",
+        original_id="job-projection",
+    )
+
+    with pytest.raises(CatalogConflictError, match="availability must match"):
+        repository.save_posting(posting.model_copy(update={"availability": JobAvailability.CLOSED}))
+    with pytest.raises(CatalogConflictError, match="URL must match"):
+        repository.save_posting(
+            posting.model_copy(
+                update={
+                    "original_url": AnyHttpUrl("https://public-source.example.test/jobs/different")
+                }
+            )
+        )
+
+
 def test_opportunity_groups_channels_without_deleting_postings(
     reference_time: datetime,
 ) -> None:
@@ -285,10 +342,10 @@ def test_user_matches_are_isolated_for_the_same_opportunity(
             match_id=match_id,
             user_id=user_id,
             opportunity_id=opportunity_id,
+            opportunity_scope=CatalogScope.shared(),
             analysis_status=MatchAnalysisStatus.COMPLETED,
             recommendation=evaluation.recommendation,
             current_evaluation_id=evaluation.evaluation_id,
-            evaluation_ids=(evaluation.evaluation_id,),
             created_at=reference_time,
             updated_at=reference_time,
         )
@@ -302,6 +359,92 @@ def test_user_matches_are_isolated_for_the_same_opportunity(
     assert first.match_id != second.match_id
     assert first.current_evaluation_id is not None
     assert repository.get_evaluation(users[1], first.current_evaluation_id) is None
+    current = repository.get_evaluation(users[0], first.current_evaluation_id)
+    assert current is not None
+    assert repository.list_evaluations(users[0], first.match_id) == [current]
+
+
+def test_match_retries_are_idempotent_and_reevaluation_is_append_only(
+    reference_time: datetime,
+) -> None:
+    repository = InMemoryUserJobMatchRepository()
+    user_id = uuid4()
+    opportunity_id = uuid4()
+    match_id = uuid4()
+    first = _evaluation(
+        match_id,
+        user_id,
+        opportunity_id,
+        reference_time,
+        score=70,
+    )
+    first_match = UserJobMatch(
+        match_id=match_id,
+        user_id=user_id,
+        opportunity_id=opportunity_id,
+        opportunity_scope=CatalogScope.shared(),
+        analysis_status=MatchAnalysisStatus.COMPLETED,
+        recommendation=first.recommendation,
+        current_evaluation_id=first.evaluation_id,
+        created_at=reference_time,
+        updated_at=reference_time,
+    )
+    repository.save_evaluation(first)
+    repository.save_evaluation(first)
+    repository.save_match(first_match)
+
+    later = reference_time + timedelta(minutes=1)
+    second = _evaluation(
+        match_id,
+        user_id,
+        opportunity_id,
+        later,
+        score=80,
+    )
+    repository.save_evaluation(second)
+    repository.save_match(
+        first_match.model_copy(
+            update={
+                "current_evaluation_id": second.evaluation_id,
+                "recommendation": second.recommendation,
+                "updated_at": later,
+            }
+        )
+    )
+
+    assert (
+        repository.get_evaluation_by_request(
+            user_id,
+            first.evaluation_request_id,
+        )
+        == first
+    )
+    assert repository.list_evaluations(user_id, match_id) == [first, second]
+    with pytest.raises(ValueError, match="request cannot create multiple"):
+        repository.save_evaluation(
+            second.model_copy(
+                update={
+                    "evaluation_id": uuid4(),
+                    "evaluation_request_id": first.evaluation_request_id,
+                }
+            )
+        )
+    other_user_id = uuid4()
+    other_user_evaluation = _evaluation(
+        uuid4(),
+        other_user_id,
+        opportunity_id,
+        reference_time,
+        score=60,
+    ).model_copy(update={"evaluation_request_id": first.evaluation_request_id})
+    repository.save_evaluation(other_user_evaluation)
+    assert (
+        repository.get_evaluation_by_request(
+            other_user_id,
+            first.evaluation_request_id,
+        )
+        == other_user_evaluation
+    )
 
 
 def test_application_and_sync_state_repositories_preserve_separate_state(

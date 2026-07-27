@@ -83,6 +83,12 @@ class InMemoryJobCatalogRepository:
             )
         if observation.observed_at != posting.last_observed_at:
             raise CatalogConflictError("source posting time must match its current observation")
+        if observation.content.availability != posting.availability:
+            raise CatalogConflictError(
+                "source posting availability must match its current observation"
+            )
+        if observation.original_url != posting.original_url:
+            raise CatalogConflictError("source posting URL must match its current observation")
 
         identity = posting.identity_key()
         identity_owner = self._posting_ids_by_identity.get(identity)
@@ -225,6 +231,7 @@ class InMemorySourceSyncStateRepository:
 class InMemoryUserJobMatchRepository:
     def __init__(self) -> None:
         self._evaluations: dict[UUID, MatchEvaluation] = {}
+        self._evaluation_ids_by_request: dict[tuple[UUID, UUID], UUID] = {}
         self._matches: dict[UUID, UserJobMatch] = {}
         self._match_ids_by_user_and_opportunity: dict[tuple[UUID, UUID], UUID] = {}
 
@@ -232,13 +239,42 @@ class InMemoryUserJobMatchRepository:
         existing = self._evaluations.get(evaluation.evaluation_id)
         if existing is not None and existing != evaluation:
             raise ValueError("an evaluation identifier cannot be reused with different data")
+        request_key = (evaluation.user_id, evaluation.evaluation_request_id)
+        request_owner = self._evaluation_ids_by_request.get(request_key)
+        if request_owner is not None and request_owner != evaluation.evaluation_id:
+            raise ValueError("an evaluation request cannot create multiple evaluations")
         self._evaluations[evaluation.evaluation_id] = _copy(evaluation)
+        self._evaluation_ids_by_request[request_key] = evaluation.evaluation_id
 
     def get_evaluation(self, user_id: UUID, evaluation_id: UUID) -> MatchEvaluation | None:
         evaluation = self._evaluations.get(evaluation_id)
         if evaluation is None or evaluation.user_id != user_id:
             return None
         return _copy(evaluation)
+
+    def get_evaluation_by_request(
+        self,
+        user_id: UUID,
+        evaluation_request_id: UUID,
+    ) -> MatchEvaluation | None:
+        evaluation_id = self._evaluation_ids_by_request.get((user_id, evaluation_request_id))
+        if evaluation_id is None:
+            return None
+        return self.get_evaluation(user_id, evaluation_id)
+
+    def list_evaluations(self, user_id: UUID, match_id: UUID) -> list[MatchEvaluation]:
+        evaluations = [
+            item
+            for item in self._evaluations.values()
+            if item.user_id == user_id and item.match_id == match_id
+        ]
+        return [
+            _copy(item)
+            for item in sorted(
+                evaluations,
+                key=lambda item: (item.evaluated_at, str(item.evaluation_id)),
+            )
+        ]
 
     def save_match(self, match: UserJobMatch) -> None:
         key = (match.user_id, match.opportunity_id)
@@ -251,19 +287,26 @@ class InMemoryUserJobMatchRepository:
             existing_key = (existing.user_id, existing.opportunity_id)
             if existing_key != key:
                 raise ValueError("match ownership and opportunity cannot be changed")
-            if not set(existing.evaluation_ids).issubset(match.evaluation_ids):
-                raise ValueError("match evaluation history is append-only")
+            if existing.opportunity_scope != match.opportunity_scope:
+                raise ValueError("match opportunity scope cannot be changed")
 
-        for evaluation_id in match.evaluation_ids:
-            evaluation = self._evaluations.get(evaluation_id)
+        if match.current_evaluation_id is not None:
+            evaluation = self._evaluations.get(match.current_evaluation_id)
             if evaluation is None:
                 raise ValueError("match references an unknown evaluation")
             if (
                 evaluation.match_id != match.match_id
                 or evaluation.user_id != match.user_id
                 or evaluation.opportunity_id != match.opportunity_id
+                or evaluation.opportunity_scope != match.opportunity_scope
             ):
                 raise ValueError("evaluation does not belong to the match")
+            if existing is not None and existing.current_evaluation_id is not None:
+                previous = self._evaluations.get(existing.current_evaluation_id)
+                if previous is None:
+                    raise ValueError("stored match references an unknown evaluation")
+                if evaluation.evaluated_at < previous.evaluated_at:
+                    raise ValueError("current match evaluation cannot move backwards")
 
         self._match_ids_by_user_and_opportunity[key] = match.match_id
         self._matches[match.match_id] = _copy(match)
