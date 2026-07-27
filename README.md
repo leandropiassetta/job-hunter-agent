@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 4 e a Etapa 5A entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 5 entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -21,6 +21,10 @@ A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 4 e a Etapa 5A entregam uma ba
 - contratos canonicos de matching isolados por usuario e escopo da oportunidade;
 - entradas reproduziveis com evidencias multi-fonte, versoes exatas e hash;
 - snapshots canonicos e enderecados por conteudo das regras de scoring;
+- projecoes reconstruiveis de Profile e Catalog para o scorer;
+- matching transacional, append-only e idempotente em memoria e PostgreSQL;
+- referencias protegidas para curriculo, preferencias, politica e evidencias;
+- relatorio auditavel e comando `local-match` para dados privados fora do Git;
 - modelo detalhado de candidatura mantido apenas como exploracao sem persistencia;
 - estado de sincronizacao e repositorios tipados em memoria;
 - `User`, `ResumeVersion` e `PreferenceVersion` isolados por usuario;
@@ -42,22 +46,16 @@ A revisao arquitetural tambem esta registrada em ADRs. O produto segue como mono
 Todo comportamento executavel continua sem acesso a fontes externas e usa
 somente dados ficticios por padrao.
 
-Ainda nao estao implementados deduplicacao heuristica, matching persistente,
-FastAPI, fontes reais, cache, scheduler, Playwright, navegacao por IA ou
+Ainda nao estao implementados deduplicacao heuristica, FastAPI, fontes reais,
+cache, scheduler, Playwright, navegacao por IA ou
 automacao de candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 5B, implementara matching deterministico e auditavel:
-
-1. projecoes reconstruiveis de Profile e Catalog para o scorer;
-2. persistencia de `ScoringPolicyVersion`, `UserJobMatch` e `MatchEvaluation`;
-3. historico append-only com retries idempotentes;
-4. processamento explicito e em lotes paginados, sem produto cartesiano global;
-5. CLI local para Profile, importacao privada e matching com dados fora do Git.
-
-Estado pessoal, candidatura manual, leitura remota, conectores, IA e FastAPI
-continuam nas etapas seguintes.
+O proximo incremento, Etapa 6, implementara FastAPI, query services e um
+dashboard local simples sobre os casos de uso existentes. Tambem introduzira
+somente o estado pessoal minimo e o registro de candidatura manual aprovados.
+Leitura remota, conectores, scheduler e IA continuam nas etapas seguintes.
 
 ## Principios
 
@@ -157,9 +155,8 @@ Os comandos usam somente dados ficticios e geram:
 Um perfil local validado pode ser informado com `--profile config/local/candidate_profile.toml`. O arquivo permanece ignorado pelo Git.
 
 Esse argumento ainda usa o formato legado do pipeline ficticio.
-`profile_import.example.toml` e `manual_job_import.example.toml` ja possuem
-loaders e persistencia transacional, mas ainda nao ganharam CLI persistente. A
-Etapa 5B conectara ambos ao matching local.
+`profile_import.example.toml` e `manual_job_import.example.toml` alimentam o
+fluxo persistente do comando `local-match`.
 
 Para preparar o PostgreSQL local:
 
@@ -168,6 +165,21 @@ docker compose up -d --wait postgres
 export JOB_HUNTER_DATABASE_URL='postgresql+psycopg://job_hunter:local-development-only@127.0.0.1:55432/job_hunter'
 .venv/bin/alembic upgrade head
 ```
+
+Para validar o fluxo completo com os exemplos ficticios:
+
+```bash
+.venv/bin/job-hunter local-match \
+  --profile config/profile_import.example.toml \
+  --job config/manual_job_import.example.toml \
+  --allowed-root config
+```
+
+Para dados reais, mantenha os arquivos em `config/local/` e execute o comando
+sem argumentos. O resultado local fica em
+`reports/generated/local_match.md`, tambem ignorado pelo Git. O comando imprime
+o `Request ID`; reutilize-o com `--request-id` para repetir a mesma avaliacao
+sem criar historico duplicado.
 
 As credenciais acima sao apenas defaults locais ficticios e podem ser
 substituidas por variaveis fora do Git. Migrations seguem roll-forward como

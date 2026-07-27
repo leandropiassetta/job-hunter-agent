@@ -109,6 +109,11 @@ class DeterministicScorer:
             for skill in job.technologies
             if normalize_text(skill)
         }
+        job_technologies.update(
+            canonical_name
+            for canonical_name, configured_aliases in aliases.items()
+            if any(contains_term(job_text, alias) for alias in configured_aliases)
+        )
         direct_technologies = sorted(job_technologies & candidate_technologies)
         if direct_technologies:
             technology_points = min(
@@ -136,6 +141,12 @@ class DeterministicScorer:
         different_primary_stack = bool(
             primary_technology and primary_technology not in professional_technologies
         )
+        inferred_stack_difference = bool(
+            primary_technology is None
+            and job_technologies
+            and not job_technologies.intersection(professional_technologies)
+        )
+        different_stack = different_primary_stack or inferred_stack_difference
         if different_primary_stack:
             direct_score += rules.scoring.stack_rules.unproven_primary_language_adjustment
             gap = (
@@ -155,6 +166,23 @@ class DeterministicScorer:
                     evidence=[job.primary_technology or "unknown"],
                 )
             )
+        elif inferred_stack_difference:
+            technical_gaps.extend(
+                f"No validated professional evidence for detected technology: {technology}."
+                for technology in sorted(job_technologies)
+            )
+            reasons.append(
+                ScoreReason(
+                    rule_id="gap.detected-stack-unproven",
+                    category=RuleCategory.GAP,
+                    impact=0,
+                    explanation=(
+                        "Detected job technologies have no validated professional match; "
+                        "this does not exclude the job."
+                    ),
+                    evidence=sorted(job_technologies),
+                )
+            )
 
         job_fundamentals: list[SignalRule] = []
         matched_fundamentals: list[SignalRule] = []
@@ -165,7 +193,7 @@ class DeterministicScorer:
                     matched_fundamentals.append(signal)
 
         transfer_score = sum(signal.points for signal in matched_fundamentals)
-        if different_primary_stack and primary_role:
+        if different_stack and primary_role:
             transfer_score += rules.scoring.technology.different_stack_transferability_base
             reasons.append(
                 ScoreReason(
@@ -260,7 +288,7 @@ class DeterministicScorer:
                     category=RuleCategory.RISK,
                     impact=adjustment,
                     explanation=risk,
-                    evidence=[job.location.city],
+                    evidence=[job.location.city or "unknown"],
                 )
             )
 
@@ -278,7 +306,11 @@ class DeterministicScorer:
                     category=RuleCategory.AVAILABILITY,
                     impact=-100,
                     explanation="The source confirms that the job no longer accepts applications.",
-                    evidence=[str(item.original_url) for item in job.observations],
+                    evidence=[
+                        str(item.original_url)
+                        for item in job.observations
+                        if item.original_url is not None
+                    ],
                 )
             )
 
@@ -299,7 +331,7 @@ class DeterministicScorer:
         human_review = bool(review_reasons)
         recommendation = self._recommendation(priority_score, active, human_review, rules)
         recommended_different_stack = bool(
-            different_primary_stack
+            different_stack
             and primary_role
             and len(matched_fundamentals) >= 2
             and active
@@ -346,6 +378,7 @@ class DeterministicScorer:
             [
                 *(item.skill for item in candidate.skill_evidence),
                 *(item.role for item in candidate.role_preference),
+                candidate.evidence_text or "",
             ]
         )
 
@@ -395,17 +428,17 @@ class DeterministicScorer:
                 category=RuleCategory.LOCATION,
                 impact=score,
                 explanation=explanation,
-                evidence=[job.location.city, job.work_mode.value],
+                evidence=[job.location.city or "unknown", job.work_mode.value],
             )
         )
         return score, reasons, reviews
 
     @staticmethod
     def _matching_location_group(job: JobPosting, rules: BusinessRules) -> LocationGroupRule | None:
-        city = normalize_text(job.location.city)
+        city = normalize_text(job.location.city or "")
         for group in rules.location_groups:
             if (
-                group.country_code.casefold() != job.location.country_code.casefold()
+                group.country_code.casefold() != (job.location.country_code or "").casefold()
                 or group.state_code.casefold() != (job.location.state_code or "").casefold()
             ):
                 continue

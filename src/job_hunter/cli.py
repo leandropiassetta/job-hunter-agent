@@ -1,13 +1,21 @@
 """Local CLI for the deterministic mock pipeline."""
 
 import asyncio
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
+from uuid import UUID, uuid4
 
 import typer
 
+from job_hunter.application.catalog import CatalogService
+from job_hunter.application.matching import (
+    EvaluateOpportunityCommand,
+    MatchingService,
+)
 from job_hunter.application.mock_pipeline import run_mock_pipeline
+from job_hunter.application.profile import ProfileService
 from job_hunter.application.source_discovery import SourceDiscoveryService
 from job_hunter.collectors.mock import build_fictitious_candidate, build_mock_collectors
 from job_hunter.config.loader import (
@@ -18,9 +26,18 @@ from job_hunter.config.loader import (
 from job_hunter.discovery.factory import known_sources_from_config
 from job_hunter.discovery.mock import build_mock_discovery_strategies
 from job_hunter.discovery.repository import InMemorySourceDiscoveryStore
+from job_hunter.infrastructure.database import (
+    SqlAlchemyCatalogUnitOfWorkFactory,
+    SqlAlchemyMatchingUnitOfWorkFactory,
+    SqlAlchemyProfileUnitOfWorkFactory,
+    create_database_engine,
+)
+from job_hunter.infrastructure.local_job_import import build_local_manual_job_import
+from job_hunter.infrastructure.local_profile_import import build_local_profile_import
 from job_hunter.reports.csv_report import render_csv_report
 from job_hunter.reports.discovery import render_discovery_markdown
 from job_hunter.reports.markdown import render_markdown_report
+from job_hunter.reports.matching import render_matching_markdown
 from job_hunter.reports.writer import write_report
 
 app = typer.Typer(
@@ -119,6 +136,95 @@ def mock_discovery_report(
     typer.echo(f"Candidates: {len(result.candidates)}")
     typer.echo(f"Proposals: {len(result.proposals)}")
     typer.echo(f"Known-source matches: {known_matches}")
+
+
+@app.command("local-match")
+def local_match(
+    profile_path: Annotated[
+        Path,
+        typer.Option("--profile", help="Private Profile TOML inside the allowed root."),
+    ] = Path("config/local/profile.toml"),
+    job_path: Annotated[
+        Path,
+        typer.Option("--job", help="Private manual-job TOML inside the allowed root."),
+    ] = Path("config/local/job.toml"),
+    allowed_root: Annotated[
+        Path,
+        typer.Option(
+            "--allowed-root",
+            help="Directory boundary for private local input files.",
+        ),
+    ] = Path("config/local"),
+    rules_path: Annotated[
+        Path,
+        typer.Option("--rules", help="Validated deterministic business-rules TOML."),
+    ] = Path("config/business_rules.example.toml"),
+    markdown_output: Annotated[
+        Path,
+        typer.Option("--markdown", help="Ignored local Markdown result."),
+    ] = Path("reports/generated/local_match.md"),
+    evaluation_request_id: Annotated[
+        UUID | None,
+        typer.Option(
+            "--request-id",
+            help="Reuse this UUID to retry the same evaluation idempotently.",
+        ),
+    ] = None,
+) -> None:
+    """Import private local inputs, evaluate one opportunity and persist the result."""
+
+    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
+    if not database_url:
+        raise typer.BadParameter(
+            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
+        )
+
+    recorded_at = datetime.now(UTC)
+    profile_command = build_local_profile_import(
+        profile_path,
+        allowed_root=allowed_root,
+        recorded_at=recorded_at,
+    )
+    job_command = build_local_manual_job_import(
+        job_path,
+        allowed_root=allowed_root,
+        recorded_at=recorded_at,
+    )
+    if profile_command.user_id != job_command.user_id:
+        raise typer.BadParameter("profile and job files must reference the same user_id")
+
+    engine = create_database_engine(database_url)
+    try:
+        profile_result = ProfileService(SqlAlchemyProfileUnitOfWorkFactory(engine)).import_profile(
+            profile_command
+        )
+        job_result = CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine)).import_manual_job(
+            job_command
+        )
+        request_id = evaluation_request_id or uuid4()
+        result = MatchingService(SqlAlchemyMatchingUnitOfWorkFactory(engine)).evaluate_opportunity(
+            EvaluateOpportunityCommand(
+                evaluation_request_id=request_id,
+                user_id=profile_result.user.user_id,
+                opportunity_id=job_result.opportunity.opportunity_id,
+                opportunity_scope=job_result.opportunity.scope,
+                evaluated_at=recorded_at,
+                rules=load_business_rules(rules_path),
+            )
+        )
+        write_report(
+            markdown_output,
+            render_matching_markdown(result.evaluation, job_result.observation),
+        )
+    finally:
+        engine.dispose()
+
+    typer.echo(f"Markdown: {markdown_output}")
+    typer.echo(f"Request ID: {result.evaluation.evaluation_request_id}")
+    typer.echo(f"Evaluation ID: {result.evaluation.evaluation_id}")
+    typer.echo(f"Score: {result.evaluation.overall_score:.2f}/100")
+    typer.echo(f"Recommendation: {result.evaluation.recommendation.value}")
+    typer.echo(f"Created: {'yes' if result.created else 'no'}")
 
 
 if __name__ == "__main__":

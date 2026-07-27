@@ -8,6 +8,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from job_hunter.infrastructure.database import matching_models  # noqa: F401
 from job_hunter.infrastructure.database.catalog_models import CatalogSourcePostingRecord
 
 config = context.config

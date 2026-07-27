@@ -21,3 +21,4 @@ Estados utilizados:
 - [ADR-0005: Modelos canonicos e projecoes reconstruiveis](0005-canonical-models-and-projections.md)
 - [ADR-0006: Catalogo com escopo e importacoes privadas](0006-scoped-catalog-and-private-imports.md)
 - [ADR-0007: Matching reproduzivel, isolado e multi-evidencia](0007-reproducible-scoped-matching.md)
+- [ADR-0008: Persistencia transacional do matching por identidade](0008-transactional-matching-persistence.md)

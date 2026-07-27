@@ -223,6 +223,12 @@ class CatalogOpportunityPostingRecord(Base):
             "source_posting_id",
             name="uq_catalog_membership_posting",
         ),
+        UniqueConstraint(
+            "opportunity_id",
+            "source_posting_id",
+            "scope_key",
+            name="uq_catalog_membership_evidence_scope",
+        ),
     )
 
     opportunity_id: Mapped[UUID] = mapped_column(

@@ -20,8 +20,8 @@ Mocks, repositorios em memoria e adaptadores locais continuarao validos para tes
 
 ## 2. Estado desta entrega
 
-O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1
-a 4 e os contratos da Etapa 5A. A revisao arquitetural esta formalizada em ADRs:
+O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1
+a 5. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -40,6 +40,10 @@ a 4 e os contratos da Etapa 5A. A revisao arquitetural esta formalizada em ADRs:
 - matching canonico isolado por usuario e pelo escopo da oportunidade;
 - entradas de avaliacao reproduziveis com multiplas evidencias exatas;
 - regras de scoring preservadas em snapshots canonicos enderecados por conteudo;
+- projecoes reconstruiveis de Profile e Catalog para o scorer;
+- matching persistente, transacional, append-only e idempotente por requisicao;
+- referencias relacionais para curriculo, preferencias, politica e evidencias;
+- comando local para importar dados privados, avaliar e gerar relatorio auditavel;
 - candidatura detalhada mantida somente como modelo exploratorio sem persistencia;
 - portas e repositorios tipados em memoria;
 - `User`, curriculos e preferencias privados versionados;
@@ -52,10 +56,9 @@ a 4 e os contratos da Etapa 5A. A revisao arquitetural esta formalizada em ADRs:
 - observacoes imutaveis com referencia, payload e hashes preservados;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento sera a Etapa 5B, com matching deterministico persistente e
-fluxo local por CLI. Ainda nao fazem parte desta entrega:
+O proximo incremento sera a Etapa 6, com FastAPI, query services e dashboard
+local. Ainda nao fazem parte desta entrega:
 
-- matching persistente;
 - API;
 - deduplicacao heuristica de vagas ou persistente;
 - fontes reais e acesso a rede;

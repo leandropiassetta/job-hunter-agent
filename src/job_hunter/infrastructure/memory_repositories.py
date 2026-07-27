@@ -18,7 +18,11 @@ from job_hunter.domain.catalog import (
     SourcePostingObservation,
     SourceSyncState,
 )
-from job_hunter.domain.matching import MatchEvaluation, UserJobMatch
+from job_hunter.domain.matching import (
+    MatchEvaluation,
+    ScoringPolicyVersion,
+    UserJobMatch,
+)
 from job_hunter.domain.models import DomainModel
 
 
@@ -235,6 +239,9 @@ class InMemoryUserJobMatchRepository:
         self._matches: dict[UUID, UserJobMatch] = {}
         self._match_ids_by_user_and_opportunity: dict[tuple[UUID, UUID], UUID] = {}
 
+    def lock_identity(self, user_id: UUID, opportunity_id: UUID) -> None:
+        """No-op: one in-memory Unit of Work is not shared by concurrent writers."""
+
     def save_evaluation(self, evaluation: MatchEvaluation) -> None:
         existing = self._evaluations.get(evaluation.evaluation_id)
         if existing is not None and existing != evaluation:
@@ -322,6 +329,61 @@ class InMemoryUserJobMatchRepository:
         return [
             _copy(item) for item in sorted(matches, key=lambda match: str(match.opportunity_id))
         ]
+
+    def _clone(self) -> InMemoryUserJobMatchRepository:
+        clone = InMemoryUserJobMatchRepository()
+        clone._evaluations = deepcopy(self._evaluations)
+        clone._evaluation_ids_by_request = deepcopy(self._evaluation_ids_by_request)
+        clone._matches = deepcopy(self._matches)
+        clone._match_ids_by_user_and_opportunity = deepcopy(self._match_ids_by_user_and_opportunity)
+        return clone
+
+    def _replace_from(self, source: InMemoryUserJobMatchRepository) -> None:
+        self._evaluations = deepcopy(source._evaluations)
+        self._evaluation_ids_by_request = deepcopy(source._evaluation_ids_by_request)
+        self._matches = deepcopy(source._matches)
+        self._match_ids_by_user_and_opportunity = deepcopy(
+            source._match_ids_by_user_and_opportunity
+        )
+
+
+class InMemoryScoringPolicyVersionRepository:
+    def __init__(self) -> None:
+        self._policies: dict[UUID, ScoringPolicyVersion] = {}
+
+    def save(self, policy: ScoringPolicyVersion) -> None:
+        existing = self._policies.get(policy.scoring_policy_version_id)
+        if existing is not None and existing != policy:
+            raise ValueError("a scoring policy identifier cannot be changed")
+        identity_owner = self.get_by_identity(policy.policy_id, policy.revision)
+        if (
+            identity_owner is not None
+            and identity_owner.scoring_policy_version_id != policy.scoring_policy_version_id
+        ):
+            raise ValueError("a policy revision cannot identify different rules")
+        self._policies[policy.scoring_policy_version_id] = _copy(policy)
+
+    def get(self, scoring_policy_version_id: UUID) -> ScoringPolicyVersion | None:
+        policy = self._policies.get(scoring_policy_version_id)
+        return _copy(policy) if policy is not None else None
+
+    def get_by_identity(
+        self,
+        policy_id: str,
+        revision: int,
+    ) -> ScoringPolicyVersion | None:
+        for policy in self._policies.values():
+            if policy.policy_id == policy_id and policy.revision == revision:
+                return _copy(policy)
+        return None
+
+    def _clone(self) -> InMemoryScoringPolicyVersionRepository:
+        clone = InMemoryScoringPolicyVersionRepository()
+        clone._policies = deepcopy(self._policies)
+        return clone
+
+    def _replace_from(self, source: InMemoryScoringPolicyVersionRepository) -> None:
+        self._policies = deepcopy(source._policies)
 
 
 class InMemoryApplicationRepository:

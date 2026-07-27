@@ -111,8 +111,8 @@ experimental de candidatura nao define o contrato persistente.
 - retries nao poluem o historico, enquanto reavaliacoes deliberadas permanecem
   auditaveis;
 - regras ficam armazenadas uma vez por versao, e nao uma vez por avaliacao;
-- a Etapa 5B ainda precisa definir tabelas, Unit of Work, repositorios PostgreSQL
-  e o caso de uso transacional.
+- tabelas, Unit of Work, repositorios PostgreSQL e o caso de uso transacional
+  foram definidos posteriormente pelo ADR-0008.
 
 ## Alternativas consideradas
 

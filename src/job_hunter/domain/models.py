@@ -47,9 +47,10 @@ class DomainModel(BaseModel):
 
 
 class Location(DomainModel):
-    country_code: CountryCode = "BR"
+    country_code: CountryCode | None = None
     state_code: str | None = None
-    city: NonEmptyString
+    city: NonEmptyString | None = None
+    region: str | None = None
 
     @field_validator("country_code", "state_code")
     @classmethod
@@ -129,6 +130,7 @@ class CandidateProfileVersion(DomainModel):
     display_name: NonEmptyString
     location: Location
     preferences: CandidatePreferences
+    evidence_text: str | None = None
     language_proficiency: dict[str, str] = Field(default_factory=dict)
     salary_expectation: SalaryExpectation = Field(default_factory=SalaryExpectation)
     skill_evidence: list[SkillEvidence] = Field(default_factory=list)
@@ -157,7 +159,7 @@ class SourceObservation(DomainModel):
     source_id: NonEmptyString
     source_name: NonEmptyString
     original_id: str | None = None
-    original_url: AnyHttpUrl
+    original_url: AnyHttpUrl | None = None
     source_published_at: AwareDatetime | None = None
     observed_at: AwareDatetime
     last_verified_at: AwareDatetime
@@ -175,7 +177,7 @@ class SourceObservation(DomainModel):
     primary_technology: str | None = None
     job_language: str | None = None
     is_open: bool | None = None
-    relocation_required: bool = False
+    relocation_required: bool | None = None
     salary_references: list[SalaryReference] = Field(default_factory=list)
     source_confidence: ConfidenceLevel = ConfidenceLevel.MEDIUM
 
@@ -268,7 +270,7 @@ class JobPosting(DomainModel):
     primary_technology: str | None = None
     job_language: str | None = None
     is_open: bool | None = None
-    relocation_required: bool = False
+    relocation_required: bool | None = None
     salary_references: list[SalaryReference] = Field(default_factory=list)
     published_at: AwareDatetime | None = None
     first_collected_at: AwareDatetime

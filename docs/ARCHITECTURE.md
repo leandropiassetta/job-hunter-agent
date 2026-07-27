@@ -3,14 +3,13 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2, as Etapas 1 a 4 e a Etapa 5A implementam dominio, configuracao,
-consolidacao, scoring, descoberta ficticia, Profile versionado e Catalog
-canonico com persistencia transacional, alem dos contratos canonicos de
-matching reproduzivel. A revisao arquitetural esta registrada em `docs/adr/`.
+Incrementos 3.1 e 3.2 e as Etapas 1 a 5 implementam dominio, configuracao,
+consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
+canonico e Matching reproduzivel com persistencia transacional.
 
-O proximo incremento, Etapa 5B, implementara matching deterministico persistente e o fluxo
-local por CLI. Fontes reais, API, scheduler, IA e Playwright entram depois, na
-ordem definida pelo roadmap.
+O proximo incremento, Etapa 6, implementara FastAPI, query services e dashboard
+local. Fontes reais, scheduler, IA e Playwright entram depois, na ordem definida
+pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -89,8 +88,9 @@ cascata.
 
 `UserJobMatch` registra o mesmo escopo da oportunidade. Um usuario somente pode
 avaliar uma oportunidade privada que lhe pertence; oportunidades compartilhadas
-podem originar matches independentes para varios usuarios. A Etapa 5B protegera
-essa regra com referencias compostas no PostgreSQL.
+podem originar matches independentes para varios usuarios. Referencias compostas
+no PostgreSQL protegem o escopo, o ownership e o pertencimento de cada evidencia
+a oportunidade avaliada.
 
 `SourceSyncState` e estado operacional persistente, nao cache. Cursores, ultima tentativa, ultimo sucesso remoto, ultima mudanca, erros e proxima consulta permitida devem sobreviver a limpeza do cache.
 
@@ -259,10 +259,13 @@ O adaptador em memoria usa copias profundas e commit explicito para validar os
 contratos sem compartilhar mutacoes acidentais. Ele permanece como ferramenta de
 teste, sem durabilidade ou concorrencia entre processos.
 
-Profile e Catalog usam PostgreSQL, SQLAlchemy 2 e Alembic no fluxo persistente.
+Profile, Catalog e Matching usam PostgreSQL, SQLAlchemy 2 e Alembic no fluxo persistente.
 Os adaptadores armazenam snapshots JSONB versionados e mantem identidade,
 ownership, hashes, ordenacao e ponteiros atuais em colunas e restricoes
-explicitas. Casos de uso de escrita coordenam transacoes por Unit of Work.
+explicitas. Matching preserva avaliacoes append-only e serializa somente o par
+usuario-oportunidade por advisory lock transacional, permitindo que outras
+oportunidades do mesmo usuario sejam processadas em paralelo. Casos de uso de
+escrita coordenam transacoes por Unit of Work.
 Consultas futuras do dashboard poderao usar query services e projecoes tipadas
 sem obrigar a reconstrucao de agregados de escrita.
 

@@ -1,14 +1,38 @@
-"""Pure mappings between canonical records and deterministic scorer projections."""
+"""Deterministic matching mappings and transactional use cases."""
 
 from __future__ import annotations
 
 from datetime import datetime
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
+from pydantic import AwareDatetime, ConfigDict
+
+from job_hunter.application.matching_errors import (
+    MatchingConflictError,
+    MatchingNotFoundError,
+    MatchingReferenceError,
+)
+from job_hunter.application.matching_projection import (
+    project_candidate_profile,
+    project_job_posting,
+)
+from job_hunter.application.matching_uow import MatchingUnitOfWorkFactory
+from job_hunter.application.profile_repository import ProfileRepository
+from job_hunter.application.repositories import (
+    JobCatalogRepository,
+    ScoringPolicyVersionRepository,
+    UserJobMatchRepository,
+)
 from job_hunter.config.models import BusinessRules
-from job_hunter.domain.catalog import Opportunity, SourcePostingObservation
+from job_hunter.domain.catalog import (
+    CatalogScope,
+    Opportunity,
+    SourcePosting,
+    SourcePostingObservation,
+)
 from job_hunter.domain.enums import (
     ConfidenceLevel,
+    MatchAnalysisStatus,
     MatchRecommendation,
     PriorityLevel,
     Recommendation,
@@ -20,9 +44,15 @@ from job_hunter.domain.matching import (
     MatchScoreComponent,
     MatchScoreReason,
     ScoringPolicyVersion,
+    UserJobMatch,
 )
-from job_hunter.domain.models import ScoreEvaluation
-from job_hunter.domain.profile import PreferenceVersion, ResumeVersion
+from job_hunter.domain.models import DomainModel, ScoreEvaluation
+from job_hunter.domain.profile import (
+    PreferenceVersion,
+    ProfileSnapshot,
+    ResumeVersion,
+)
+from job_hunter.scoring.scorer import DeterministicScorer
 
 ALGORITHM_VERSION = "deterministic-scorer-1"
 
@@ -41,6 +71,25 @@ _PRIORITIES = {
     Recommendation.LOW_PRIORITY: PriorityLevel.LOW,
     Recommendation.CLOSED: PriorityLevel.VERY_LOW,
 }
+
+
+class ImmutableMatchingCommand(DomainModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class EvaluateOpportunityCommand(ImmutableMatchingCommand):
+    evaluation_request_id: UUID
+    user_id: UUID
+    opportunity_id: UUID
+    opportunity_scope: CatalogScope
+    evaluated_at: AwareDatetime
+    rules: BusinessRules
+
+
+class EvaluateOpportunityResult(ImmutableMatchingCommand):
+    evaluation: MatchEvaluation
+    match: UserJobMatch
+    created: bool
 
 
 def build_scoring_policy_version(
@@ -183,3 +232,197 @@ def _validate_canonical_references(
         or score.rules_revision != scoring_policy.revision
     ):
         raise ValueError("score rules do not match the referenced scoring policy")
+
+
+class MatchingService:
+    """Evaluate one accessible opportunity and persist its full audit trail atomically."""
+
+    def __init__(
+        self,
+        unit_of_work_factory: MatchingUnitOfWorkFactory,
+        *,
+        scorer: DeterministicScorer | None = None,
+    ) -> None:
+        self._unit_of_work_factory = unit_of_work_factory
+        self._scorer = scorer or DeterministicScorer()
+
+    def evaluate_opportunity(
+        self,
+        command: EvaluateOpportunityCommand,
+    ) -> EvaluateOpportunityResult:
+        self._validate_scope(command)
+        with self._unit_of_work_factory() as unit_of_work:
+            unit_of_work.matches.lock_identity(command.user_id, command.opportunity_id)
+            existing_evaluation = unit_of_work.matches.get_evaluation_by_request(
+                command.user_id,
+                command.evaluation_request_id,
+            )
+            if existing_evaluation is not None:
+                return self._existing_result(unit_of_work.matches, command, existing_evaluation)
+
+            profile = self._load_profile(unit_of_work.profiles, command.user_id)
+            opportunity, observations, postings = self._load_opportunity(
+                unit_of_work.catalog,
+                command,
+            )
+            candidate_projection = project_candidate_profile(profile)
+            job_projection = project_job_posting(opportunity, postings, observations)
+            score = self._scorer.score(
+                job_projection,
+                candidate_projection,
+                command.rules,
+                evaluated_at=command.evaluated_at,
+            )
+            scoring_policy = build_scoring_policy_version(
+                command.rules,
+                created_at=command.evaluated_at,
+            )
+            scoring_policy = self._save_policy(unit_of_work.policies, scoring_policy)
+
+            match = unit_of_work.matches.get_match(command.user_id, command.opportunity_id)
+            if match is None:
+                match = UserJobMatch(
+                    match_id=_match_id(command.user_id, command.opportunity_id),
+                    user_id=command.user_id,
+                    opportunity_id=command.opportunity_id,
+                    opportunity_scope=command.opportunity_scope,
+                    created_at=command.evaluated_at,
+                    updated_at=command.evaluated_at,
+                )
+                unit_of_work.matches.save_match(match)
+            elif match.opportunity_scope != command.opportunity_scope:
+                raise MatchingConflictError("match opportunity scope cannot be changed")
+            elif command.evaluated_at < match.updated_at:
+                raise MatchingConflictError(
+                    "matching evaluation cannot precede current match state"
+                )
+
+            evaluation = build_match_evaluation(
+                score,
+                evaluation_request_id=command.evaluation_request_id,
+                match_id=match.match_id,
+                user_id=command.user_id,
+                opportunity=opportunity,
+                resume=profile.resume,
+                preferences=profile.preferences,
+                observations=tuple(observations),
+                scoring_policy=scoring_policy,
+            )
+            unit_of_work.matches.save_evaluation(evaluation)
+            completed_match = match.model_copy(
+                update={
+                    "analysis_status": MatchAnalysisStatus.COMPLETED,
+                    "recommendation": evaluation.recommendation,
+                    "current_evaluation_id": evaluation.evaluation_id,
+                    "updated_at": command.evaluated_at,
+                }
+            )
+            unit_of_work.matches.save_match(completed_match)
+            unit_of_work.commit()
+            return EvaluateOpportunityResult(
+                evaluation=evaluation,
+                match=completed_match,
+                created=True,
+            )
+
+    @staticmethod
+    def _validate_scope(command: EvaluateOpportunityCommand) -> None:
+        owner = command.opportunity_scope.owner_user_id
+        if owner is not None and owner != command.user_id:
+            raise MatchingReferenceError(
+                "matching cannot access another user's private opportunity"
+            )
+
+    @staticmethod
+    def _load_profile(repository: ProfileRepository, user_id: UUID) -> ProfileSnapshot:
+        user = repository.get_user(user_id)
+        if user is None:
+            raise MatchingNotFoundError("matching user was not found")
+        if user.active_resume_version_id is None or user.active_preference_version_id is None:
+            raise MatchingReferenceError("matching requires a complete active profile")
+        resume = repository.get_resume_version(user_id, user.active_resume_version_id)
+        preferences = repository.get_preference_version(
+            user_id,
+            user.active_preference_version_id,
+        )
+        if resume is None or preferences is None:
+            raise MatchingReferenceError("active profile versions are missing")
+        return ProfileSnapshot(user=user, resume=resume, preferences=preferences)
+
+    @staticmethod
+    def _load_opportunity(
+        repository: JobCatalogRepository,
+        command: EvaluateOpportunityCommand,
+    ) -> tuple[Opportunity, list[SourcePostingObservation], list[SourcePosting]]:
+        opportunity = repository.get_opportunity(
+            command.opportunity_scope,
+            command.opportunity_id,
+        )
+        if opportunity is None:
+            raise MatchingNotFoundError("matching opportunity was not found")
+        postings = []
+        observations = []
+        for posting_id in opportunity.source_posting_ids:
+            posting = repository.get_posting(command.opportunity_scope, posting_id)
+            if posting is None:
+                raise MatchingReferenceError("opportunity source posting is missing")
+            observation = repository.get_observation(
+                command.opportunity_scope,
+                posting.current_observation_id,
+            )
+            if observation is None:
+                raise MatchingReferenceError("current source posting observation is missing")
+            postings.append(posting)
+            observations.append(observation)
+        return opportunity, observations, postings
+
+    @staticmethod
+    def _save_policy(
+        repository: ScoringPolicyVersionRepository,
+        policy: ScoringPolicyVersion,
+    ) -> ScoringPolicyVersion:
+        existing = repository.get_by_identity(policy.policy_id, policy.revision)
+        if existing is not None:
+            existing_payload = existing.model_dump(exclude={"created_at"})
+            new_payload = policy.model_dump(exclude={"created_at"})
+            if existing_payload != new_payload:
+                raise MatchingConflictError(
+                    "scoring policy identifier cannot reference different rules"
+                )
+            return existing
+        existing_by_id = repository.get(policy.scoring_policy_version_id)
+        if existing_by_id is not None:
+            raise MatchingConflictError(
+                "scoring policy identifier cannot reference different rules"
+            )
+        repository.save(policy)
+        return policy
+
+    @staticmethod
+    def _existing_result(
+        repository: UserJobMatchRepository,
+        command: EvaluateOpportunityCommand,
+        evaluation: MatchEvaluation,
+    ) -> EvaluateOpportunityResult:
+        if (
+            evaluation.opportunity_id != command.opportunity_id
+            or evaluation.opportunity_scope != command.opportunity_scope
+        ):
+            raise MatchingConflictError(
+                "evaluation request identifier was already used for another opportunity"
+            )
+        match = repository.get_match(command.user_id, command.opportunity_id)
+        if match is None or match.current_evaluation_id is None:
+            raise MatchingReferenceError("idempotent evaluation has no current match state")
+        return EvaluateOpportunityResult(
+            evaluation=evaluation,
+            match=match,
+            created=False,
+        )
+
+
+def _match_id(user_id: UUID, opportunity_id: UUID) -> UUID:
+    return uuid5(
+        NAMESPACE_URL,
+        f"job-hunter:match:{user_id}:{opportunity_id}",
+    )

@@ -156,7 +156,7 @@ Criterios de aceite:
 
 ### Etapa 5 - Matching deterministico e auditavel
 
-**Status:** em andamento.
+**Status:** concluida.
 
 #### Etapa 5A - Contratos reproduziveis
 
@@ -176,7 +176,7 @@ Entregue:
 
 #### Etapa 5B - Matching persistente e fluxo local
 
-**Status:** proxima.
+**Status:** concluida.
 
 Escopo:
 
@@ -202,6 +202,8 @@ Criterios de aceite:
 - o fluxo local usa dados reais ignorados pelo Git e produz resultado auditavel.
 
 ### Etapa 6 - FastAPI e dashboard local
+
+**Status:** proxima.
 
 Escopo:
 

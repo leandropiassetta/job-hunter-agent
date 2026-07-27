@@ -11,7 +11,11 @@ from job_hunter.domain.catalog import (
     SourcePostingObservation,
     SourceSyncState,
 )
-from job_hunter.domain.matching import MatchEvaluation, UserJobMatch
+from job_hunter.domain.matching import (
+    MatchEvaluation,
+    ScoringPolicyVersion,
+    UserJobMatch,
+)
 
 
 class JobCatalogRepository(Protocol):
@@ -72,6 +76,8 @@ class SourceSyncStateRepository(Protocol):
 
 
 class UserJobMatchRepository(Protocol):
+    def lock_identity(self, user_id: UUID, opportunity_id: UUID) -> None: ...
+
     def save_evaluation(self, evaluation: MatchEvaluation) -> None: ...
 
     def get_evaluation(self, user_id: UUID, evaluation_id: UUID) -> MatchEvaluation | None: ...
@@ -89,6 +95,18 @@ class UserJobMatchRepository(Protocol):
     def get_match(self, user_id: UUID, opportunity_id: UUID) -> UserJobMatch | None: ...
 
     def list_matches(self, user_id: UUID) -> list[UserJobMatch]: ...
+
+
+class ScoringPolicyVersionRepository(Protocol):
+    def save(self, policy: ScoringPolicyVersion) -> None: ...
+
+    def get(self, scoring_policy_version_id: UUID) -> ScoringPolicyVersion | None: ...
+
+    def get_by_identity(
+        self,
+        policy_id: str,
+        revision: int,
+    ) -> ScoringPolicyVersion | None: ...
 
 
 class ApplicationRepository(Protocol):
