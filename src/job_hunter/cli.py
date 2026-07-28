@@ -8,7 +8,10 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 import typer
+import uvicorn
 
+from job_hunter.api import create_app
+from job_hunter.api.settings import ApiSettings
 from job_hunter.application.catalog import CatalogService
 from job_hunter.application.matching import (
     EvaluateOpportunityCommand,
@@ -225,6 +228,23 @@ def local_match(
     typer.echo(f"Score: {result.evaluation.overall_score:.2f}/100")
     typer.echo(f"Recommendation: {result.evaluation.recommendation.value}")
     typer.echo(f"Created: {'yes' if result.created else 'no'}")
+
+
+@app.command("serve")
+def serve(
+    port: Annotated[
+        int,
+        typer.Option("--port", min=1, max=65535, help="Local dashboard port."),
+    ] = 8000,
+) -> None:
+    """Run the authenticated dashboard on the local loopback interface."""
+    settings = ApiSettings.from_environment()
+    uvicorn.run(
+        create_app(settings),
+        host="127.0.0.1",
+        port=port,
+        access_log=False,
+    )
 
 
 if __name__ == "__main__":

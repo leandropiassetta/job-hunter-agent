@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -176,6 +177,12 @@ class CatalogOpportunityRecord(Base):
         CheckConstraint(
             "updated_at >= created_at",
             name="ck_catalog_opportunity_timestamp_order",
+        ),
+        Index(
+            "ix_catalog_opportunity_scope_updated",
+            "scope_key",
+            "updated_at",
+            "opportunity_id",
         ),
     )
 

@@ -76,6 +76,26 @@ def build_local_manual_job_import(
     if not raw_document or not raw_document.strip():
         raise EmptyLocalJobError("local manual job file is empty")
 
+    return build_manual_job_import_from_toml(
+        raw_document,
+        source_reference=reference,
+        recorded_at=recorded_at,
+    )
+
+
+def build_manual_job_import_from_toml(
+    raw_document: bytes,
+    *,
+    source_reference: str,
+    recorded_at: AwareDatetime,
+) -> ImportManualJobCommand:
+    """Build a private manual import from bounded bytes supplied by an adapter."""
+    if len(raw_document) > MAX_LOCAL_JOB_BYTES:
+        raise LocalJobFileTooLargeError("local manual job file exceeds the size limit")
+    if not raw_document or not raw_document.strip():
+        raise EmptyLocalJobError("local manual job file is empty")
+    if not source_reference.strip():
+        raise InvalidLocalJobDocumentError("local manual job source reference is empty")
     try:
         document = parse_local_manual_job_document(raw_document)
     except (UnicodeDecodeError, tomllib.TOMLDecodeError, ValidationError) as error:
@@ -87,7 +107,7 @@ def build_local_manual_job_import(
         recorded_at=recorded_at,
         original_url=document.original_url,
         source_published_at=document.source_published_at,
-        source_reference=reference,
+        source_reference=source_reference,
         artifact_sha256=hashlib.sha256(raw_document).hexdigest(),
         content=document.job,
     )

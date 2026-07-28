@@ -21,7 +21,7 @@ Mocks, repositorios em memoria e adaptadores locais continuarao validos para tes
 ## 2. Estado desta entrega
 
 O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1
-a 5. A revisao arquitetural esta formalizada em ADRs:
+a 6. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -54,12 +54,15 @@ a 5. A revisao arquitetural esta formalizada em ADRs:
 - Catalog canonico persistente com visibilidade e ownership explicitos;
 - importacao manual privada, idempotente e sem leitura remota da URL;
 - observacoes imutaveis com referencia, payload e hashes preservados;
+- FastAPI local com identidade configurada e imports privados;
+- read model paginado e dashboard para analise das oportunidades;
+- decisoes pessoais revisionadas e historico auditavel;
+- candidaturas manuais imutaveis por canal, com `APPLIED` derivado;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento sera a Etapa 6, com FastAPI, query services e dashboard
-local. Ainda nao fazem parte desta entrega:
+O proximo incremento sera a Etapa 7, com uma primeira fonte publica permitida,
+somente leitura e acionada manualmente. Ainda nao fazem parte desta entrega:
 
-- API;
 - deduplicacao heuristica de vagas ou persistente;
 - fontes reais e acesso a rede;
 - cache e scheduler;
@@ -110,7 +113,12 @@ compartilhadas mantem scores separados por usuario. Cada avaliacao preserva as
 versoes exatas do curriculo, preferencias e regras, o algoritmo, o instante de
 referencia e todas as observacoes utilizadas.
 
-O estado pessoal inicial da oportunidade sera `NEW`, `SAVED`, `INTERESTED` ou `IGNORED`. Quando o usuario registrar uma candidatura realizada, o sistema criara uma `Application` minima. `APPLIED` sera uma projecao derivada dessa candidatura, nao um segundo estado persistido. O modelo detalhado de candidatura criado em memoria no Incremento 3.2 e exploratorio e nao define o schema operacional do MVP.
+O estado pessoal inicial da oportunidade e `NEW`, `SAVED`, `INTERESTED` ou
+`IGNORED`. Quando o usuario registra uma candidatura realizada, o sistema cria
+um recibo `ManualApplication` minimo por canal. `APPLIED` e uma projecao
+derivada desses recibos, nao um segundo estado persistido. O modelo detalhado de
+candidatura criado em memoria no Incremento 3.2 e exploratorio e nao define o
+schema operacional do MVP.
 
 Cache contem apenas dados recriaveis. Cursores, checkpoints, vagas, matches, candidaturas e decisoes pertencem ao estado operacional. Repositorios apenas consultam e persistem; regras ficam no dominio e nos casos de uso.
 

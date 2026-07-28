@@ -1,0 +1,522 @@
+"""FastAPI composition root for the authenticated local dashboard."""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, cast
+from uuid import UUID
+
+from fastapi import (
+    Body,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
+from fastapi.responses import FileResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import Engine
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from job_hunter.api.schemas import (
+    EvaluateOpportunityRequest,
+    EvaluateOpportunityResponse,
+    JobImportResponse,
+    ProfileImportResponse,
+    RecordManualApplicationRequest,
+    RecordManualApplicationResponse,
+    SetDecisionRequest,
+    SetDecisionResponse,
+)
+from job_hunter.api.settings import ApiSettings
+from job_hunter.application.catalog import CatalogService
+from job_hunter.application.catalog_errors import (
+    CatalogConcurrencyError,
+    CatalogConflictError,
+    CatalogDuplicateError,
+    CatalogError,
+    CatalogNotFoundError,
+    CatalogPersistenceError,
+)
+from job_hunter.application.dashboard import (
+    DashboardFilters,
+    DashboardQueryService,
+    DashboardSession,
+    OpportunityDetail,
+    OpportunityPage,
+)
+from job_hunter.application.matching import (
+    EvaluateOpportunityCommand,
+    MatchingService,
+)
+from job_hunter.application.matching_errors import (
+    MatchingConcurrencyError,
+    MatchingConflictError,
+    MatchingDuplicateError,
+    MatchingError,
+    MatchingNotFoundError,
+    MatchingPersistenceError,
+)
+from job_hunter.application.opportunity_errors import (
+    OpportunityInteractionConcurrencyError,
+    OpportunityInteractionConflictError,
+    OpportunityInteractionDuplicateError,
+    OpportunityInteractionError,
+    OpportunityInteractionNotFoundError,
+    OpportunityInteractionPersistenceError,
+)
+from job_hunter.application.opportunity_interactions import (
+    OpportunityInteractionService,
+    RecordManualApplicationCommand,
+    SetOpportunityDecisionCommand,
+)
+from job_hunter.application.profile import ProfileService
+from job_hunter.application.profile_errors import (
+    ProfileConflictError,
+    ProfileError,
+    ProfileNotFoundError,
+    ProfilePersistenceError,
+)
+from job_hunter.config.loader import load_business_rules
+from job_hunter.domain.catalog import CatalogScope
+from job_hunter.domain.enums import (
+    JobAvailability,
+    MatchAnalysisStatus,
+    OpportunityDecision,
+)
+from job_hunter.infrastructure.database import (
+    SqlAlchemyCatalogUnitOfWorkFactory,
+    SqlAlchemyMatchingUnitOfWorkFactory,
+    SqlAlchemyOpportunityInteractionUnitOfWorkFactory,
+    SqlAlchemyProfileUnitOfWorkFactory,
+    create_database_engine,
+)
+from job_hunter.infrastructure.database.dashboard_query import (
+    DashboardQueryError,
+    InvalidDashboardCursorError,
+    SqlAlchemyDashboardQueryRepository,
+)
+from job_hunter.infrastructure.local_job_import import (
+    LocalJobFileTooLargeError,
+    LocalJobImportError,
+    build_manual_job_import_from_toml,
+)
+from job_hunter.infrastructure.local_profile_import import (
+    LocalProfileImportError,
+    ProfileImportFileTooLargeError,
+    build_profile_import_from_toml,
+)
+
+_bearer = HTTPBearer(auto_error=False)
+_static_root = Path(__file__).with_name("static")
+
+
+class _Container:
+    def __init__(self, settings: ApiSettings, engine: Engine) -> None:
+        self.settings = settings
+        self.engine = engine
+        self.rules = load_business_rules(settings.rules_path)
+        self.profile = ProfileService(SqlAlchemyProfileUnitOfWorkFactory(engine))
+        self.catalog = CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine))
+        self.matching = MatchingService(SqlAlchemyMatchingUnitOfWorkFactory(engine))
+        self.interactions = OpportunityInteractionService(
+            SqlAlchemyOpportunityInteractionUnitOfWorkFactory(engine)
+        )
+        self.dashboard = DashboardQueryService(SqlAlchemyDashboardQueryRepository(engine))
+
+
+async def _current_user(
+    request: Request,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(_bearer),
+    ],
+) -> UUID:
+    container = cast(_Container, request.app.state.container)
+    supplied = credentials.credentials if credentials is not None else ""
+    expected = container.settings.local_api_token.get_secret_value()
+    if (
+        credentials is None
+        or credentials.scheme.casefold() != "bearer"
+        or not secrets.compare_digest(supplied, expected)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="valid local bearer token required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return container.settings.local_user_id
+
+
+def _source_name(raw_value: str | None, fallback: str) -> str:
+    if raw_value is None:
+        return fallback
+    normalized = raw_value.replace("\\", "/").rsplit("/", maxsplit=1)[-1].strip()
+    if not normalized or len(normalized) > 128:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="source name is invalid",
+        )
+    return normalized
+
+
+def _scope(scope_key: str, user_id: UUID) -> CatalogScope:
+    if scope_key == "shared":
+        return CatalogScope.shared()
+    if scope_key == f"user:{user_id}":
+        return CatalogScope.private(user_id)
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="opportunity not found")
+
+
+def create_app(
+    settings: ApiSettings | None = None,
+    *,
+    engine: Engine | None = None,
+) -> FastAPI:
+    resolved_settings = settings or ApiSettings.from_environment()
+    owns_engine = engine is None
+    resolved_engine = engine or create_database_engine(resolved_settings.database_url)
+    container = _Container(resolved_settings, resolved_engine)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        if owns_engine:
+            resolved_engine.dispose()
+
+    application = FastAPI(
+        title="Job Hunter Agent",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    application.state.container = container
+    application.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=["127.0.0.1", "localhost", "testserver"],
+    )
+
+    @application.middleware("http")
+    async def security_headers(
+        request: Request,
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
+        )
+        return response
+
+    def require_opportunity(user_id: UUID, opportunity_id: UUID) -> OpportunityDetail:
+        opportunity = container.dashboard.get_opportunity(user_id, opportunity_id)
+        if opportunity is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="opportunity not found",
+            )
+        return opportunity
+
+    @application.exception_handler(InvalidDashboardCursorError)
+    async def invalid_cursor_handler(
+        _: Request,
+        error: InvalidDashboardCursorError,
+    ) -> Response:
+        return _json_error(status.HTTP_400_BAD_REQUEST, str(error))
+
+    @application.exception_handler(DashboardQueryError)
+    async def dashboard_error_handler(
+        _: Request,
+        __: DashboardQueryError,
+    ) -> Response:
+        return _json_error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "dashboard store is unavailable",
+        )
+
+    for error_type in (
+        ProfileError,
+        CatalogError,
+        MatchingError,
+        OpportunityInteractionError,
+        LocalProfileImportError,
+        LocalJobImportError,
+    ):
+        application.add_exception_handler(error_type, _domain_error_handler)
+
+    @application.get("/api/health", include_in_schema=False)
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @application.get("/api/v1/session", response_model=DashboardSession)
+    def session(user_id: Annotated[UUID, Depends(_current_user)]) -> DashboardSession:
+        result = container.dashboard.get_session(user_id)
+        if result is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="profile has not been imported",
+            )
+        return result
+
+    @application.get("/api/v1/opportunities", response_model=OpportunityPage)
+    def list_opportunities(
+        user_id: Annotated[UUID, Depends(_current_user)],
+        search: Annotated[str | None, Query(max_length=200)] = None,
+        decision: OpportunityDecision | None = None,
+        availability: JobAvailability | None = None,
+        analysis_status: MatchAnalysisStatus | None = None,
+        cursor: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    ) -> OpportunityPage:
+        return container.dashboard.list_opportunities(
+            user_id,
+            filters=DashboardFilters(
+                search=search,
+                decision=decision,
+                availability=availability,
+                analysis_status=analysis_status,
+            ),
+            cursor=cursor,
+            limit=limit,
+        )
+
+    @application.get(
+        "/api/v1/opportunities/{opportunity_id}",
+        response_model=OpportunityDetail,
+    )
+    def get_opportunity(
+        opportunity_id: UUID,
+        user_id: Annotated[UUID, Depends(_current_user)],
+    ) -> OpportunityDetail:
+        return require_opportunity(user_id, opportunity_id)
+
+    @application.post(
+        "/api/v1/profile/import",
+        response_model=ProfileImportResponse,
+    )
+    def import_profile(
+        document: Annotated[bytes, Body(media_type="application/toml")],
+        user_id: Annotated[UUID, Depends(_current_user)],
+        source_name: Annotated[str | None, Header(alias="X-Source-Name")] = None,
+    ) -> ProfileImportResponse:
+        command = build_profile_import_from_toml(
+            document,
+            source_reference=_source_name(source_name, "profile.toml"),
+            recorded_at=datetime.now(UTC),
+            actor="local-dashboard",
+        )
+        if command.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="profile user does not match the authenticated local user",
+            )
+        result = container.profile.import_profile(command)
+        return ProfileImportResponse(
+            user_id=result.user.user_id,
+            resume_version=result.resume_version.version_number,
+            preference_version=result.preference_version.version_number,
+            resume_created=result.resume_created,
+            preference_created=result.preference_created,
+        )
+
+    @application.post(
+        "/api/v1/opportunities/import",
+        response_model=JobImportResponse,
+    )
+    def import_opportunity(
+        document: Annotated[bytes, Body(media_type="application/toml")],
+        user_id: Annotated[UUID, Depends(_current_user)],
+        source_name: Annotated[str | None, Header(alias="X-Source-Name")] = None,
+    ) -> JobImportResponse:
+        command = build_manual_job_import_from_toml(
+            document,
+            source_reference=_source_name(source_name, "job.toml"),
+            recorded_at=datetime.now(UTC),
+        )
+        if command.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="job import user does not match the authenticated local user",
+            )
+        result = container.catalog.import_manual_job(command)
+        return JobImportResponse(
+            opportunity_id=result.opportunity.opportunity_id,
+            source_posting_id=result.posting.source_posting_id,
+            created=result.posting_created,
+        )
+
+    @application.post(
+        "/api/v1/opportunities/{opportunity_id}/evaluate",
+        response_model=EvaluateOpportunityResponse,
+    )
+    def evaluate_opportunity(
+        opportunity_id: UUID,
+        payload: EvaluateOpportunityRequest,
+        user_id: Annotated[UUID, Depends(_current_user)],
+    ) -> EvaluateOpportunityResponse:
+        detail = require_opportunity(user_id, opportunity_id)
+        evaluated_at = datetime.now(UTC)
+        result = container.matching.evaluate_opportunity(
+            EvaluateOpportunityCommand(
+                evaluation_request_id=payload.request_id,
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                opportunity_scope=_scope(detail.opportunity.scope_key, user_id),
+                evaluated_at=evaluated_at,
+                rules=container.rules,
+            )
+        )
+        return EvaluateOpportunityResponse(
+            evaluation_id=result.evaluation.evaluation_id,
+            score=result.evaluation.overall_score,
+            priority=result.evaluation.priority,
+            recommendation=result.evaluation.recommendation,
+            created=result.created,
+        )
+
+    @application.put(
+        "/api/v1/opportunities/{opportunity_id}/decision",
+        response_model=SetDecisionResponse,
+    )
+    def set_decision(
+        opportunity_id: UUID,
+        payload: SetDecisionRequest,
+        user_id: Annotated[UUID, Depends(_current_user)],
+    ) -> SetDecisionResponse:
+        detail = require_opportunity(user_id, opportunity_id)
+        result = container.interactions.set_decision(
+            SetOpportunityDecisionCommand(
+                change_request_id=payload.request_id,
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                opportunity_scope=_scope(detail.opportunity.scope_key, user_id),
+                decision=payload.decision,
+                expected_revision=payload.expected_revision,
+                changed_at=datetime.now(UTC),
+                actor="local-dashboard",
+                reason=payload.reason,
+            )
+        )
+        return SetDecisionResponse(
+            decision=result.decision,
+            revision=result.revision,
+            created=result.created,
+        )
+
+    @application.post(
+        "/api/v1/opportunities/{opportunity_id}/applications/manual",
+        response_model=RecordManualApplicationResponse,
+    )
+    def record_manual_application(
+        opportunity_id: UUID,
+        payload: RecordManualApplicationRequest,
+        user_id: Annotated[UUID, Depends(_current_user)],
+    ) -> RecordManualApplicationResponse:
+        detail = require_opportunity(user_id, opportunity_id)
+        recorded_at = datetime.now(UTC)
+        if payload.applied_at > recorded_at:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="application time cannot be in the future",
+            )
+        result = container.interactions.record_manual_application(
+            RecordManualApplicationCommand(
+                application_request_id=payload.request_id,
+                user_id=user_id,
+                opportunity_id=opportunity_id,
+                opportunity_scope=_scope(detail.opportunity.scope_key, user_id),
+                source_posting_id=payload.source_posting_id,
+                applied_at=payload.applied_at,
+                recorded_at=recorded_at,
+                actor="local-dashboard",
+                note=payload.note,
+            )
+        )
+        return RecordManualApplicationResponse(
+            application_id=result.application.application_id,
+            created=result.created,
+        )
+
+    application.mount(
+        "/assets",
+        StaticFiles(directory=_static_root),
+        name="assets",
+    )
+
+    @application.get("/", include_in_schema=False)
+    def dashboard() -> FileResponse:
+        return FileResponse(_static_root / "index.html")
+
+    return application
+
+
+async def _domain_error_handler(_: Request, error: Exception) -> Response:
+    if isinstance(
+        error,
+        (
+            ProfileNotFoundError,
+            CatalogNotFoundError,
+            MatchingNotFoundError,
+            OpportunityInteractionNotFoundError,
+        ),
+    ):
+        code = status.HTTP_404_NOT_FOUND
+    elif isinstance(
+        error,
+        (
+            ProfileConflictError,
+            CatalogConflictError,
+            CatalogDuplicateError,
+            CatalogConcurrencyError,
+            MatchingConflictError,
+            MatchingDuplicateError,
+            MatchingConcurrencyError,
+            OpportunityInteractionConflictError,
+            OpportunityInteractionDuplicateError,
+            OpportunityInteractionConcurrencyError,
+        ),
+    ):
+        code = status.HTTP_409_CONFLICT
+    elif isinstance(
+        error,
+        (
+            ProfileImportFileTooLargeError,
+            LocalJobFileTooLargeError,
+        ),
+    ):
+        code = status.HTTP_413_CONTENT_TOO_LARGE
+    elif isinstance(
+        error,
+        (
+            ProfilePersistenceError,
+            CatalogPersistenceError,
+            MatchingPersistenceError,
+            OpportunityInteractionPersistenceError,
+        ),
+    ):
+        return _json_error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "operational store is unavailable",
+        )
+    else:
+        code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    return _json_error(code, str(error))
+
+
+def _json_error(status_code: int, detail: str) -> Response:
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(status_code=status_code, content={"detail": detail})

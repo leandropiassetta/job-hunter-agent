@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 5 estao concluidos.
+- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 6 estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -14,9 +14,14 @@
   por usuario-oportunidade, avaliacoes append-only e CLI `local-match`.
 - Projecoes do scorer sao reconstruidas de Profile e Catalog; campos ausentes
   permanecem desconhecidos e nao recebem valores fabricados.
-- O proximo incremento e a Etapa 6: FastAPI, query services e dashboard local,
-  incluindo apenas o estado pessoal e o registro manual minimos aprovados.
-- Nao antecipar API, acesso a fontes reais, scheduler, cache, Playwright ou navegacao por IA fora da ordem aprovada no roadmap.
+- FastAPI e o dashboard usam identidade local configurada, query service
+  paginado e imports privados; esse bearer de loopback nao e autenticacao SaaS.
+- `UserOpportunityState` e revisionado; candidaturas manuais sao recibos
+  imutaveis por canal e `APPLIED` continua derivado.
+- O proximo incremento e a Etapa 7: uma primeira fonte publica permitida,
+  somente leitura e acionada manualmente.
+- Nao antecipar scheduler, cache, Playwright, navegacao por IA ou envio de
+  candidatura fora da ordem aprovada no roadmap.
 - Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.

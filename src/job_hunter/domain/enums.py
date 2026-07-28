@@ -180,6 +180,13 @@ class MatchRecommendation(StrEnum):
     NOT_RECOMMENDED = "not_recommended"
 
 
+class OpportunityDecision(StrEnum):
+    NEW = "new"
+    SAVED = "saved"
+    INTERESTED = "interested"
+    IGNORED = "ignored"
+
+
 class ApplicationStatus(StrEnum):
     PLANNED = "planned"
     QUEUED = "queued"

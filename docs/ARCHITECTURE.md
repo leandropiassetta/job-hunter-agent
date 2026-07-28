@@ -3,13 +3,13 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2 e as Etapas 1 a 5 implementam dominio, configuracao,
+Incrementos 3.1 e 3.2 e as Etapas 1 a 6 implementam dominio, configuracao,
 consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
-canonico e Matching reproduzivel com persistencia transacional.
+canonico, Matching reproduzivel, interacoes pessoais, API e dashboard local.
 
-O proximo incremento, Etapa 6, implementara FastAPI, query services e dashboard
-local. Fontes reais, scheduler, IA e Playwright entram depois, na ordem definida
-pelo roadmap.
+O proximo incremento, Etapa 7, implementara uma primeira fonte publica
+permitida, somente leitura e acionada manualmente. Scheduler, IA e Playwright
+entram depois, na ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -102,7 +102,12 @@ A coleta central usara planos de cobertura derivados da demanda agregada. Fontes
 
 Disponibilidade da publicacao, avaliacao de matching e decisao pessoal sao dimensoes independentes. O relacionamento inicial usa `NEW`, `SAVED`, `INTERESTED` ou `IGNORED`.
 
-Uma candidatura manual cria uma `Application` minima com usuario, oportunidade, publicacao, canal e instante. `APPLIED` e uma projecao derivada da existencia desse registro. A maquina detalhada de candidatura atualmente modelada em memoria e exploratoria, nao faz parte do contrato persistente do MVP e devera ser reavaliada antes de qualquer migration.
+Uma candidatura manual cria um recibo `ManualApplication` minimo com usuario,
+oportunidade, publicacao, canal e instante. `APPLIED` e uma projecao derivada da
+existencia de um ou mais recibos. Canais diferentes nao sao consolidados
+destrutivamente. A maquina detalhada de candidatura atualmente modelada em
+memoria e exploratoria, nao faz parte do contrato persistente do MVP e devera
+ser reavaliada antes de qualquer migration.
 
 ### 3.3 Importacao manual
 
@@ -209,7 +214,7 @@ docs/                # Decisoes, produto e evolucao
 scripts/             # Operacoes locais futuras
 ```
 
-Os diretorios `api`, `navigation` e `tests/replay` permanecem apenas estruturais.
+Os diretorios `navigation` e `tests/replay` permanecem apenas estruturais.
 
 ## 5. Limites dos modulos
 
@@ -259,15 +264,17 @@ O adaptador em memoria usa copias profundas e commit explicito para validar os
 contratos sem compartilhar mutacoes acidentais. Ele permanece como ferramenta de
 teste, sem durabilidade ou concorrencia entre processos.
 
-Profile, Catalog e Matching usam PostgreSQL, SQLAlchemy 2 e Alembic no fluxo persistente.
+Profile, Catalog, Matching e interacoes pessoais usam PostgreSQL, SQLAlchemy 2
+e Alembic no fluxo persistente.
 Os adaptadores armazenam snapshots JSONB versionados e mantem identidade,
 ownership, hashes, ordenacao e ponteiros atuais em colunas e restricoes
 explicitas. Matching preserva avaliacoes append-only e serializa somente o par
 usuario-oportunidade por advisory lock transacional, permitindo que outras
 oportunidades do mesmo usuario sejam processadas em paralelo. Casos de uso de
 escrita coordenam transacoes por Unit of Work.
-Consultas futuras do dashboard poderao usar query services e projecoes tipadas
-sem obrigar a reconstrucao de agregados de escrita.
+O dashboard usa um query service tipado e um adaptador de leitura PostgreSQL com
+paginacao por cursor. Escopo e usuario sao aplicados na consulta, sem obrigar a
+reconstrucao de agregados de escrita ou expor ORM na API.
 
 ### Collectors
 
@@ -349,7 +356,15 @@ Contera adaptadores para SQLAlchemy, PostgreSQL, HTTPX, cache, agenda, relogio e
 
 ### API
 
-FastAPI sera introduzido apenas quando houver casos de uso estaveis. Schemas HTTP nao serao reutilizados diretamente como entidades persistidas.
+FastAPI expoe os casos de uso estaveis e serve o dashboard local. A identidade
+atual combina usuario e bearer configurados por ambiente, sem aceitar
+`user_id` como autoridade do cliente. O processo fica em `127.0.0.1` e usa
+`TrustedHost`, CSP, `no-store` e token em `sessionStorage`.
+
+Esse adaptador nao e autenticacao de producao. Um provedor multi-tenant futuro
+substituira somente a dependencia de identidade. Schemas de mutacao HTTP nao
+sao entidades persistidas; as respostas de leitura usam read models da
+aplicacao, nunca registros SQLAlchemy.
 
 ### Reports
 
@@ -753,12 +768,14 @@ de Profile e Catalog, e Alembic controla migrations. SQLite nao e referencia do
 fluxo operacional; mapas em memoria continuam atendendo testes unitarios que nao
 exercitam persistencia.
 
-Escritas de Profile e Catalog sao coordenadas por Unit of Work. A importacao
+Escritas de Profile, Catalog, Matching e interacoes sao coordenadas por Unit of
+Work. A importacao
 manual bloqueia o usuario para serializar a chave de idempotencia dentro do
 escopo, insere observacao, publicacao, oportunidade e associacao na mesma
 transacao. Repositorios permanecem orientados a agregados e invariantes de
-armazenamento. Consultas do dashboard poderao usar projecoes e query services
-proprios, sem colocar regras de negocio no adaptador de leitura.
+armazenamento. Consultas do dashboard usam read models proprios, filtros e
+cursor opaco, sem colocar regras de negocio no adaptador de leitura. Vagas sem
+avaliacao permanecem na lista depois das vagas pontuadas.
 
 As migrations seguem roll-forward como estrategia principal. Downgrade sera
 implementado e testado quando a transformacao for segura e operacionalmente
@@ -791,8 +808,8 @@ Dependencias so entram quando houver uso concreto:
 - Pydantic para modelos e validacao;
 - Typer para comandos locais;
 - SQLAlchemy 2, Alembic e Psycopg para a persistencia implementada;
-- FastAPI para API futura;
-- HTTPX para integracoes HTTP permitidas;
+- FastAPI e Uvicorn para API e dashboard local implementados;
+- HTTPX no ambiente de teste da API e, futuramente, para integracoes permitidas;
 - BeautifulSoup para paginas publicas simples e autorizadas;
 - Playwright para navegacao futura somente em fontes e acoes permitidas;
 - PostgreSQL em producao;

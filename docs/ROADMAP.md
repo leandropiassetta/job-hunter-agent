@@ -203,19 +203,32 @@ Criterios de aceite:
 
 ### Etapa 6 - FastAPI e dashboard local
 
-**Status:** proxima.
+**Status:** concluida.
 
 Escopo:
 
 - expor casos de uso por schemas HTTP independentes do dominio e ORM;
 - exigir contexto de usuario em toda operacao privada;
 - usar query services e projecoes para as telas de leitura;
-- permitir importar curriculo, editar preferencias e importar conteudo de vaga;
+- permitir importar curriculo e preferencias versionadas e importar conteudo de vaga;
 - exibir prioridades, motivos, fontes, lacunas, riscos e dados desconhecidos;
 - introduzir `UserOpportunityState` minimo;
 - criar `Application` minima somente ao registrar candidatura manual;
 - permitir `SAVE`, `INTERESTED`, `IGNORE` e registro de candidatura manual;
 - manter uma identidade local segura para desenvolvimento sem transformar esse adaptador na autenticacao final do SaaS.
+
+Entregue:
+
+- API autenticada por identidade local configurada, sempre limitada ao loopback;
+- imports TOML por bytes limitados, sem expor caminhos locais ao servidor;
+- read model PostgreSQL com isolamento, filtros e paginacao por cursor;
+- dashboard responsivo sem dependencias ou ativos remotos;
+- decisoes pessoais revisionadas, idempotentes e auditaveis;
+- recibos imutaveis de candidatura por canal, com `APPLIED` derivado;
+- testes do fluxo completo com reinicio real da aplicacao e PostgreSQL.
+
+Limitacao conhecida: preferencias sao alteradas no TOML privado e versionadas
+por uma nova importacao. Um editor visual dedicado ainda nao foi implementado.
 
 Criterios de aceite do MVP pessoal do analisador e beta privado do motor:
 
@@ -229,6 +242,8 @@ Criterios de aceite do MVP pessoal do analisador e beta privado do motor:
 - consegue reconstruir a origem e as versoes de cada recomendacao.
 
 ### Etapa 7 - Primeira fonte permitida
+
+**Status:** proxima.
 
 Escopo:
 

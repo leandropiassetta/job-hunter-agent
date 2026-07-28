@@ -118,6 +118,28 @@ def build_local_profile_import(
         allowed_root=allowed_root,
         supported_suffix=".toml",
     )
+    return build_profile_import_from_toml(
+        raw_document,
+        source_reference=reference,
+        recorded_at=recorded_at,
+        actor=actor,
+    )
+
+
+def build_profile_import_from_toml(
+    raw_document: bytes,
+    *,
+    source_reference: str,
+    recorded_at: AwareDatetime,
+    actor: str = "local-profile-import",
+) -> ImportProfileCommand:
+    """Build a Profile command from bounded bytes supplied by a trusted adapter."""
+    if len(raw_document) > MAX_LOCAL_PROFILE_BYTES:
+        raise ProfileImportFileTooLargeError("local profile file exceeds the size limit")
+    if not raw_document or not raw_document.strip():
+        raise EmptyProfileImportError("local profile file is empty")
+    if not source_reference.strip():
+        raise InvalidProfileDocumentError("profile source reference is empty")
     try:
         document = parse_local_profile_document(raw_document)
     except (UnicodeDecodeError, tomllib.TOMLDecodeError, ValidationError) as error:
@@ -130,14 +152,14 @@ def build_local_profile_import(
         actor=actor,
         resume_source=ProfileSource(
             kind=ProfileSourceKind.LOCAL_FILE,
-            reference=reference,
+            reference=source_reference,
             content_sha256=_model_sha256(document.resume),
             artifact_sha256=artifact_sha256,
         ),
         resume=document.resume,
         preference_source=ProfileSource(
             kind=ProfileSourceKind.LOCAL_FILE,
-            reference=reference,
+            reference=source_reference,
             content_sha256=_model_sha256(document.preferences),
             artifact_sha256=artifact_sha256,
         ),

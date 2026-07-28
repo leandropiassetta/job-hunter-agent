@@ -53,7 +53,9 @@ def empty_profile_tables(postgresql_engine: Engine) -> Iterator[None]:
     with postgresql_engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE TABLE catalog_opportunity_postings, "
+                "TRUNCATE TABLE manual_applications, "
+                "user_opportunity_state_changes, user_opportunity_states, "
+                "catalog_opportunity_postings, "
                 "catalog_opportunities, catalog_source_posting_observations, "
                 "catalog_source_postings, profile_preference_versions, "
                 "profile_resume_versions, profile_users CASCADE"

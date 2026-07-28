@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 5 entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 6 entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -25,6 +25,11 @@ A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 5 entregam uma base determini
 - matching transacional, append-only e idempotente em memoria e PostgreSQL;
 - referencias protegidas para curriculo, preferencias, politica e evidencias;
 - relatorio auditavel e comando `local-match` para dados privados fora do Git;
+- FastAPI autenticada por identidade local configurada e limitada ao loopback;
+- read model PostgreSQL com filtros e paginacao por cursor;
+- dashboard responsivo para importar, avaliar e organizar oportunidades;
+- decisoes pessoais revisionadas com historico append-only;
+- recibos de candidatura manual por canal, com `APPLIED` derivado;
 - modelo detalhado de candidatura mantido apenas como exploracao sem persistencia;
 - estado de sincronizacao e repositorios tipados em memoria;
 - `User`, `ResumeVersion` e `PreferenceVersion` isolados por usuario;
@@ -46,16 +51,15 @@ A revisao arquitetural tambem esta registrada em ADRs. O produto segue como mono
 Todo comportamento executavel continua sem acesso a fontes externas e usa
 somente dados ficticios por padrao.
 
-Ainda nao estao implementados deduplicacao heuristica, FastAPI, fontes reais,
+Ainda nao estao implementados deduplicacao heuristica, fontes reais,
 cache, scheduler, Playwright, navegacao por IA ou
 automacao de candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 6, implementara FastAPI, query services e um
-dashboard local simples sobre os casos de uso existentes. Tambem introduzira
-somente o estado pessoal minimo e o registro de candidatura manual aprovados.
-Leitura remota, conectores, scheduler e IA continuam nas etapas seguintes.
+O proximo incremento, Etapa 7, implementara uma primeira fonte publica
+permitida, somente leitura e acionada manualmente. Scheduler, cache, navegacao e
+IA continuam nas etapas seguintes.
 
 ## Principios
 
@@ -181,6 +185,31 @@ sem argumentos. O resultado local fica em
 o `Request ID`; reutilize-o com `--request-id` para repetir a mesma avaliacao
 sem criar historico duplicado.
 
+### Dashboard local
+
+O dashboard reutiliza os mesmos casos de uso persistentes. O `user_id` do
+perfil e das vagas TOML deve ser igual a `JOB_HUNTER_LOCAL_USER_ID`.
+
+```bash
+export JOB_HUNTER_LOCAL_USER_ID='00000000-0000-4000-8000-000000000001'
+export JOB_HUNTER_LOCAL_API_TOKEN="$(openssl rand -hex 32)"
+.venv/bin/job-hunter serve
+```
+
+Abra `http://127.0.0.1:8000` e informe o token gerado. O dashboard permite:
+
+- importar perfil e preferencias de um TOML privado;
+- importar vagas TOML privadas;
+- executar matching deterministico;
+- consultar motivos, competencias transferiveis, lacunas e riscos;
+- salvar, marcar interesse ou ignorar uma oportunidade;
+- registrar uma candidatura manual no canal original.
+
+O servidor aceita somente loopback. O token fica em `sessionStorage`, nao deve
+ser commitado e nao substitui autenticacao de producao. Preferencias ainda sao
+editadas no TOML local e ganham nova versao ao reimportar o documento; nao
+existe editor visual dedicado nesta etapa.
+
 As credenciais acima sao apenas defaults locais ficticios e podem ser
 substituidas por variaveis fora do Git. Migrations seguem roll-forward como
 estrategia principal; downgrade existe somente quando a reversao e segura e
@@ -231,7 +260,7 @@ docs/                      Produto, arquitetura e roadmap
   adr/                     Decisoes arquiteturais e suas consequencias
 scripts/                   Operacoes locais futuras
 src/job_hunter/
-  api/                     FastAPI futuro
+  api/                     FastAPI, schemas e dashboard local
   application/             Casos de uso e portas de repositorio e Unit of Work
   collectors/              Contrato e adaptadores ficticios
   config/                  Carregamento e validacao TOML
@@ -252,5 +281,6 @@ tests/
 ## Ferramentas
 
 O projeto usa Python 3.12, Pydantic, Typer, SQLAlchemy 2, Alembic, Psycopg,
-PostgreSQL, Pytest, Ruff e MyPy. FastAPI, HTTPX, Playwright e dependencias de IA
-so serao adicionadas quando houver uso concreto e permitido.
+PostgreSQL, FastAPI, Uvicorn, HTTPX para testes, Pytest, Ruff e MyPy. Playwright
+e dependencias de IA so serao adicionadas quando houver uso concreto e
+permitido.

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Job Hunter</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="product-name">Job Hunter</p>
+        <p class="product-context" id="profile-context">Sessao local</p>
+      </div>
+      <div class="header-actions">
+        <span class="connection-state" id="connection-state">Desconectado</span>
+        <button class="button button-quiet" id="change-token" type="button">Trocar token</button>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Filtros e importacoes">
+      <label class="search-field">
+        <span>Buscar</span>
+        <input id="search" type="search" placeholder="Cargo, empresa ou descricao">
+      </label>
+      <label>
+        <span>Decisao</span>
+        <select id="decision-filter">
+          <option value="">Todas</option>
+          <option value="new">Nova</option>
+          <option value="saved">Salva</option>
+          <option value="interested">Interessante</option>
+          <option value="ignored">Ignorada</option>
+        </select>
+      </label>
+      <label>
+        <span>Disponibilidade</span>
+        <select id="availability-filter">
+          <option value="">Todas</option>
+          <option value="open">Aberta</option>
+          <option value="unknown">Desconhecida</option>
+          <option value="possibly_closed">Possivelmente encerrada</option>
+          <option value="closed">Encerrada</option>
+        </select>
+      </label>
+      <div class="toolbar-actions">
+        <button class="button button-secondary" id="import-profile" type="button">
+          Importar perfil
+        </button>
+        <button class="button button-primary" id="import-job" type="button">
+          Importar vaga
+        </button>
+      </div>
+    </section>
+
+    <section class="summary-band" aria-label="Resumo da lista">
+      <div>
+        <strong id="visible-count">0</strong>
+        <span>oportunidades exibidas</span>
+      </div>
+      <div>
+        <strong id="evaluated-count">0</strong>
+        <span>avaliadas nesta pagina</span>
+      </div>
+      <div>
+        <strong id="applied-count">0</strong>
+        <span>com candidatura registrada</span>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <section class="opportunity-list" aria-label="Oportunidades">
+        <div class="section-heading">
+          <div>
+            <h1>Oportunidades</h1>
+            <p>Ordenadas por aderencia e atualizacao</p>
+          </div>
+          <button class="button button-quiet" id="refresh" type="button">Atualizar</button>
+        </div>
+        <div id="opportunity-rows" class="rows" aria-live="polite"></div>
+        <button class="button load-more" id="load-more" type="button" hidden>
+          Carregar mais
+        </button>
+      </section>
+
+      <aside class="detail-pane" id="detail-pane" aria-label="Detalhes da oportunidade">
+        <div class="empty-detail">
+          <p class="empty-title">Selecione uma oportunidade</p>
+          <p>A analise, as lacunas e o historico aparecerao aqui.</p>
+        </div>
+      </aside>
+    </main>
+
+    <dialog id="token-dialog">
+      <form method="dialog" id="token-form">
+        <div class="dialog-heading">
+          <h2>Acesso local</h2>
+          <p>Informe o token configurado em <code>JOB_HUNTER_LOCAL_API_TOKEN</code>.</p>
+        </div>
+        <label>
+          <span>Token</span>
+          <input id="token-input" type="password" minlength="24" autocomplete="off" required>
+        </label>
+        <p class="form-error" id="token-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="button button-primary" value="default" type="submit">Conectar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="import-dialog">
+      <form method="dialog" id="import-form">
+        <div class="dialog-heading">
+          <h2 id="import-title">Importar</h2>
+          <p id="import-description"></p>
+        </div>
+        <label>
+          <span>Arquivo TOML</span>
+          <input id="import-file" type="file" accept=".toml,application/toml" required>
+        </label>
+        <p class="form-error" id="import-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="button button-quiet" value="cancel" type="button" id="cancel-import">
+            Cancelar
+          </button>
+          <button class="button button-primary" value="default" type="submit">
+            Importar
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="application-dialog">
+      <form method="dialog" id="application-form">
+        <div class="dialog-heading">
+          <h2>Registrar candidatura manual</h2>
+          <p>O registro confirma uma candidatura feita fora do Job Hunter.</p>
+        </div>
+        <label>
+          <span>Data e hora</span>
+          <input id="applied-at" type="datetime-local" required>
+        </label>
+        <label>
+          <span>Observacao opcional</span>
+          <textarea id="application-note" rows="3" maxlength="4000"></textarea>
+        </label>
+        <p class="form-error" id="application-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="button button-quiet" value="cancel" type="button" id="cancel-application">
+            Cancelar
+          </button>
+          <button class="button button-primary" value="default" type="submit">
+            Registrar
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script src="/assets/app.js" defer></script>
+  </body>
+</html>

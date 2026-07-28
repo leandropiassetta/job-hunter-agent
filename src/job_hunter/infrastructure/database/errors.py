@@ -18,6 +18,13 @@ from job_hunter.application.matching_errors import (
     MatchingPersistenceError,
     MatchingReferenceError,
 )
+from job_hunter.application.opportunity_errors import (
+    OpportunityInteractionConcurrencyError,
+    OpportunityInteractionConflictError,
+    OpportunityInteractionDuplicateError,
+    OpportunityInteractionPersistenceError,
+    OpportunityInteractionReferenceError,
+)
 from job_hunter.application.profile_errors import (
     ProfileConcurrencyError,
     ProfileConflictError,
@@ -129,3 +136,41 @@ def raise_matching_store_error(error: SQLAlchemyError) -> NoReturn:
             ) from error
 
     raise MatchingPersistenceError("matching operational store failed") from error
+
+
+def raise_opportunity_interaction_store_error(error: SQLAlchemyError) -> NoReturn:
+    if isinstance(error, IntegrityError):
+        constraint = _constraint_name(error)
+        if constraint in {
+            "pk_manual_applications",
+            "pk_user_opportunity_state_changes",
+            "pk_user_opportunity_states",
+            "uq_manual_application_channel",
+            "uq_manual_application_request",
+            "uq_user_opportunity_change_request",
+            "uq_user_opportunity_state_identity",
+        }:
+            raise OpportunityInteractionDuplicateError(
+                "opportunity interaction identity already exists"
+            ) from error
+        if constraint is not None and (
+            constraint.startswith("fk_manual_application_")
+            or constraint.startswith("fk_user_opportunity_")
+        ):
+            raise OpportunityInteractionReferenceError(
+                "opportunity interaction references missing or foreign state"
+            ) from error
+        raise OpportunityInteractionConflictError(
+            "opportunity interaction violates a persistence invariant"
+        ) from error
+
+    if isinstance(error, OperationalError):
+        sqlstate = getattr(error.orig, "sqlstate", None)
+        if sqlstate in _TRANSIENT_SQLSTATES:
+            raise OpportunityInteractionConcurrencyError(
+                "opportunity interaction failed because of a transient conflict"
+            ) from error
+
+    raise OpportunityInteractionPersistenceError(
+        "opportunity interaction operational store failed"
+    ) from error
