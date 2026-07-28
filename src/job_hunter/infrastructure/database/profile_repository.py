@@ -158,6 +158,15 @@ class SqlAlchemyProfileRepository:
         record = _store_call(lambda: self._session.get(ProfileUserRecord, user_id))
         return _user_from_record(record) if record is not None else None
 
+    def get_user_for_share(self, user_id: UUID) -> User | None:
+        statement = (
+            select(ProfileUserRecord)
+            .where(ProfileUserRecord.user_id == user_id)
+            .with_for_update(read=True)
+        )
+        record = _store_call(lambda: self._session.scalar(statement))
+        return _user_from_record(record) if record is not None else None
+
     def get_user_for_update(self, user_id: UUID) -> User | None:
         statement = (
             select(ProfileUserRecord).where(ProfileUserRecord.user_id == user_id).with_for_update()

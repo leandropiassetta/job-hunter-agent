@@ -9,6 +9,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from job_hunter.infrastructure.database import (
+    matching_operational_models,  # noqa: F401
     matching_models,  # noqa: F401
     operational_models,  # noqa: F401
     opportunity_models,  # noqa: F401

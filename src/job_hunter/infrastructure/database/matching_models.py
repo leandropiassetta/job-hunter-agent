@@ -139,6 +139,11 @@ class MatchingEvaluationRecord(Base):
             name="uq_matching_evaluation_match_id",
         ),
         UniqueConstraint(
+            "user_id",
+            "evaluation_id",
+            name="uq_matching_evaluation_user_id",
+        ),
+        UniqueConstraint(
             "evaluation_id",
             "opportunity_id",
             "opportunity_scope_key",
@@ -217,6 +222,7 @@ class MatchingEvaluationRecord(Base):
         nullable=False,
     )
     algorithm_version: Mapped[str] = mapped_column(String(128), nullable=False)
+    freshness_rule_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     reference_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     input_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

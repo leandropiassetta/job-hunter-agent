@@ -7,6 +7,10 @@ from pydantic import AwareDatetime
 
 from job_hunter.application.public_sources import PublicSourceBatchCacheEntry
 from job_hunter.domain.catalog import SourceSyncState
+from job_hunter.domain.matching_operations import (
+    MatchReevaluationAttempt,
+    MatchReevaluationJob,
+)
 from job_hunter.domain.operations import SourceSyncAttempt, SourceSyncJob
 
 
@@ -60,3 +64,47 @@ class PublicSourceCacheRepository(Protocol):
     def get(self, cache_key: str) -> PublicSourceBatchCacheEntry | None: ...
 
     def purge_expired(self, now: AwareDatetime, *, limit: int) -> int: ...
+
+
+class MatchReevaluationJobRepository(Protocol):
+    def lock_identity(self, user_id: UUID, opportunity_id: UUID) -> None: ...
+
+    def save(self, job: MatchReevaluationJob) -> None: ...
+
+    def get(self, job_id: UUID) -> MatchReevaluationJob | None: ...
+
+    def get_for_update(self, job_id: UUID) -> MatchReevaluationJob | None: ...
+
+    def get_by_idempotency_key(
+        self,
+        idempotency_key: str,
+    ) -> MatchReevaluationJob | None: ...
+
+    def get_active(
+        self,
+        user_id: UUID,
+        opportunity_id: UUID,
+    ) -> MatchReevaluationJob | None: ...
+
+    def next_available_for_update(
+        self,
+        now: AwareDatetime,
+        *,
+        user_id: UUID | None,
+    ) -> MatchReevaluationJob | None: ...
+
+    def expired_leases_for_update(
+        self,
+        now: AwareDatetime,
+        *,
+        user_id: UUID | None,
+        limit: int,
+    ) -> list[MatchReevaluationJob]: ...
+
+
+class MatchReevaluationAttemptRepository(Protocol):
+    def save(self, attempt: MatchReevaluationAttempt) -> None: ...
+
+    def get(self, attempt_id: UUID) -> MatchReevaluationAttempt | None: ...
+
+    def list_for_job(self, job_id: UUID) -> list[MatchReevaluationAttempt]: ...

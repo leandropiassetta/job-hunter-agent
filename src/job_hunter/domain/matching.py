@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 from datetime import date
+from enum import StrEnum
 from typing import Any, Self
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
@@ -127,6 +128,147 @@ class MatchEvaluationEvidence(ImmutableMatchRecord):
     payload_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class MatchInvalidationCause(StrEnum):
+    RESUME_VERSION_CHANGED = "resume_version_changed"
+    PREFERENCE_VERSION_CHANGED = "preference_version_changed"
+    OPPORTUNITY_EVIDENCE_CHANGED = "opportunity_evidence_changed"
+    SCORING_POLICY_CHANGED = "scoring_policy_changed"
+    ALGORITHM_CHANGED = "algorithm_changed"
+    FRESHNESS_BAND_CHANGED = "freshness_band_changed"
+
+
+class MatchDependencySnapshot(ImmutableMatchRecord):
+    """Canonical dependencies that can make an existing evaluation stale."""
+
+    user_id: UUID
+    opportunity_id: UUID
+    opportunity_scope: CatalogScope
+    resume_version_id: UUID
+    preference_version_id: UUID
+    scoring_policy_version_id: UUID
+    algorithm_version: NonEmptyString
+    freshness_rule_id: NonEmptyString
+    evidence: tuple[MatchEvaluationEvidence, ...] = Field(min_length=1)
+    dependency_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        user_id: UUID,
+        opportunity_id: UUID,
+        opportunity_scope: CatalogScope,
+        resume_version_id: UUID,
+        preference_version_id: UUID,
+        scoring_policy_version_id: UUID,
+        algorithm_version: str,
+        freshness_rule_id: str,
+        evidence: tuple[MatchEvaluationEvidence, ...],
+    ) -> MatchDependencySnapshot:
+        ordered_evidence = tuple(
+            sorted(
+                evidence,
+                key=lambda item: (
+                    str(item.source_posting_id),
+                    str(item.source_posting_observation_id),
+                ),
+            )
+        )
+        payload = cls._fingerprint_payload(
+            user_id=user_id,
+            opportunity_id=opportunity_id,
+            opportunity_scope=opportunity_scope,
+            resume_version_id=resume_version_id,
+            preference_version_id=preference_version_id,
+            scoring_policy_version_id=scoring_policy_version_id,
+            algorithm_version=algorithm_version,
+            freshness_rule_id=freshness_rule_id,
+            evidence=ordered_evidence,
+        )
+        return cls(
+            user_id=user_id,
+            opportunity_id=opportunity_id,
+            opportunity_scope=opportunity_scope,
+            resume_version_id=resume_version_id,
+            preference_version_id=preference_version_id,
+            scoring_policy_version_id=scoring_policy_version_id,
+            algorithm_version=algorithm_version,
+            freshness_rule_id=freshness_rule_id,
+            evidence=ordered_evidence,
+            dependency_sha256=hashlib.sha256(_canonical_json(payload).encode()).hexdigest(),
+        )
+
+    @field_validator("evidence")
+    @classmethod
+    def evidence_is_unique(
+        cls,
+        values: tuple[MatchEvaluationEvidence, ...],
+    ) -> tuple[MatchEvaluationEvidence, ...]:
+        posting_ids = [item.source_posting_id for item in values]
+        observation_ids = [item.source_posting_observation_id for item in values]
+        if len(posting_ids) != len(set(posting_ids)):
+            raise ValueError("matching dependencies accept one observation per source posting")
+        if len(observation_ids) != len(set(observation_ids)):
+            raise ValueError("matching dependency observations must be unique")
+        return tuple(
+            sorted(
+                values,
+                key=lambda item: (
+                    str(item.source_posting_id),
+                    str(item.source_posting_observation_id),
+                ),
+            )
+        )
+
+    @model_validator(mode="after")
+    def hash_matches_dependencies(self) -> Self:
+        if (
+            self.opportunity_scope.owner_user_id is not None
+            and self.opportunity_scope.owner_user_id != self.user_id
+        ):
+            raise ValueError("matching dependencies cannot use another user's opportunity")
+        payload = self._fingerprint_payload(
+            user_id=self.user_id,
+            opportunity_id=self.opportunity_id,
+            opportunity_scope=self.opportunity_scope,
+            resume_version_id=self.resume_version_id,
+            preference_version_id=self.preference_version_id,
+            scoring_policy_version_id=self.scoring_policy_version_id,
+            algorithm_version=self.algorithm_version,
+            freshness_rule_id=self.freshness_rule_id,
+            evidence=self.evidence,
+        )
+        actual_hash = hashlib.sha256(_canonical_json(payload).encode()).hexdigest()
+        if actual_hash != self.dependency_sha256:
+            raise ValueError("matching dependency hash does not match its references")
+        return self
+
+    @staticmethod
+    def _fingerprint_payload(
+        *,
+        user_id: UUID,
+        opportunity_id: UUID,
+        opportunity_scope: CatalogScope,
+        resume_version_id: UUID,
+        preference_version_id: UUID,
+        scoring_policy_version_id: UUID,
+        algorithm_version: str,
+        freshness_rule_id: str,
+        evidence: tuple[MatchEvaluationEvidence, ...],
+    ) -> dict[str, Any]:
+        return {
+            "algorithm_version": algorithm_version,
+            "evidence": [item.model_dump(mode="json") for item in evidence],
+            "freshness_rule_id": freshness_rule_id,
+            "opportunity_id": str(opportunity_id),
+            "opportunity_scope": opportunity_scope.model_dump(mode="json"),
+            "preference_version_id": str(preference_version_id),
+            "resume_version_id": str(resume_version_id),
+            "scoring_policy_version_id": str(scoring_policy_version_id),
+            "user_id": str(user_id),
+        }
+
+
 class MatchEvaluationInput(ImmutableMatchRecord):
     """References and reference time that make a score reproducible."""
 
@@ -137,6 +279,7 @@ class MatchEvaluationInput(ImmutableMatchRecord):
     preference_version_id: UUID
     scoring_policy_version_id: UUID
     algorithm_version: NonEmptyString
+    freshness_rule_id: NonEmptyString | None = None
     reference_time: AwareDatetime
     evidence: tuple[MatchEvaluationEvidence, ...] = Field(min_length=1)
     input_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -154,6 +297,7 @@ class MatchEvaluationInput(ImmutableMatchRecord):
         algorithm_version: str,
         reference_time: AwareDatetime,
         evidence: tuple[MatchEvaluationEvidence, ...],
+        freshness_rule_id: str | None = None,
     ) -> MatchEvaluationInput:
         ordered_evidence = tuple(
             sorted(
@@ -172,6 +316,7 @@ class MatchEvaluationInput(ImmutableMatchRecord):
             preference_version_id=preference_version_id,
             scoring_policy_version_id=scoring_policy_version_id,
             algorithm_version=algorithm_version,
+            freshness_rule_id=freshness_rule_id,
             reference_time=reference_time,
             evidence=ordered_evidence,
         )
@@ -184,6 +329,7 @@ class MatchEvaluationInput(ImmutableMatchRecord):
             preference_version_id=preference_version_id,
             scoring_policy_version_id=scoring_policy_version_id,
             algorithm_version=algorithm_version,
+            freshness_rule_id=freshness_rule_id,
             reference_time=reference_time,
             evidence=ordered_evidence,
             input_sha256=input_sha256,
@@ -226,6 +372,7 @@ class MatchEvaluationInput(ImmutableMatchRecord):
             preference_version_id=self.preference_version_id,
             scoring_policy_version_id=self.scoring_policy_version_id,
             algorithm_version=self.algorithm_version,
+            freshness_rule_id=self.freshness_rule_id,
             reference_time=self.reference_time,
             evidence=self.evidence,
         )
@@ -244,10 +391,11 @@ class MatchEvaluationInput(ImmutableMatchRecord):
         preference_version_id: UUID,
         scoring_policy_version_id: UUID,
         algorithm_version: str,
+        freshness_rule_id: str | None,
         reference_time: AwareDatetime,
         evidence: tuple[MatchEvaluationEvidence, ...],
     ) -> dict[str, Any]:
-        return {
+        payload = {
             "algorithm_version": algorithm_version,
             "evidence": [item.model_dump(mode="json") for item in evidence],
             "opportunity_id": str(opportunity_id),
@@ -258,6 +406,9 @@ class MatchEvaluationInput(ImmutableMatchRecord):
             "scoring_policy_version_id": str(scoring_policy_version_id),
             "user_id": str(user_id),
         }
+        if freshness_rule_id is not None:
+            payload["freshness_rule_id"] = freshness_rule_id
+        return payload
 
 
 class MatchScoreComponent(ImmutableMatchRecord):

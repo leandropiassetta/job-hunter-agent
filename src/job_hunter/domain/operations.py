@@ -10,12 +10,15 @@ from pydantic import AwareDatetime, ConfigDict, Field, model_validator
 from job_hunter.domain.models import DomainModel
 
 
-class SyncJobStatus(StrEnum):
+class OperationalJobStatus(StrEnum):
     PENDING = "pending"
     RUNNING = "running"
     RETRY_SCHEDULED = "retry_scheduled"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+
+
+SyncJobStatus = OperationalJobStatus
 
 
 class SyncAttemptOutcome(StrEnum):
@@ -36,7 +39,7 @@ class SourceSyncJob(DomainModel):
     source_config_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     scheduled_for: AwareDatetime
     available_at: AwareDatetime
-    status: SyncJobStatus = SyncJobStatus.PENDING
+    status: OperationalJobStatus = OperationalJobStatus.PENDING
     attempt_count: int = Field(default=0, ge=0)
     max_attempts: int = Field(ge=1, le=10)
     poll_interval_seconds: int = Field(ge=60, le=604_800)

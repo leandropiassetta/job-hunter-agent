@@ -324,6 +324,22 @@ class SqlAlchemyJobCatalogRepository:
         record = _store_call(lambda: self._session.scalar(statement))
         return _posting_from_record(record) if record is not None else None
 
+    def get_posting_for_share(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> SourcePosting | None:
+        statement = (
+            select(CatalogSourcePostingRecord)
+            .where(
+                CatalogSourcePostingRecord.scope_key == scope.key,
+                CatalogSourcePostingRecord.source_posting_id == source_posting_id,
+            )
+            .with_for_update(read=True)
+        )
+        record = _store_call(lambda: self._session.scalar(statement))
+        return _posting_from_record(record) if record is not None else None
+
     def get_posting_by_identity(
         self,
         scope: CatalogScope,
@@ -411,6 +427,13 @@ class SqlAlchemyJobCatalogRepository:
     ) -> Opportunity | None:
         return self._opportunity_from_id(scope, opportunity_id)
 
+    def get_opportunity_for_share(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None:
+        return self._opportunity_from_id(scope, opportunity_id, for_share=True)
+
     def get_opportunity_by_posting(
         self,
         scope: CatalogScope,
@@ -461,11 +484,15 @@ class SqlAlchemyJobCatalogRepository:
         self,
         scope: CatalogScope,
         opportunity_id: UUID,
+        *,
+        for_share: bool = False,
     ) -> Opportunity | None:
         statement = select(CatalogOpportunityRecord).where(
             CatalogOpportunityRecord.scope_key == scope.key,
             CatalogOpportunityRecord.opportunity_id == opportunity_id,
         )
+        if for_share:
+            statement = statement.with_for_update(read=True)
         record = _store_call(lambda: self._session.scalar(statement))
         if record is None:
             return None

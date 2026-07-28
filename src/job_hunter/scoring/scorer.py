@@ -360,6 +360,18 @@ class DeterministicScorer:
             recommended_despite_stack_difference=recommended_different_stack,
         )
 
+    def freshness_rule_id(
+        self,
+        job: JobPosting,
+        rules: BusinessRules,
+        *,
+        evaluated_at: datetime,
+    ) -> str:
+        """Return the exact freshness rule that would be used by scoring."""
+
+        _, reason, _ = self._freshness_score(job, rules, evaluated_at)
+        return reason.rule_id
+
     @staticmethod
     def _job_text(job: JobPosting) -> str:
         return " ".join(

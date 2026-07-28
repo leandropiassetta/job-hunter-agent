@@ -48,6 +48,12 @@ class JobCatalogRepository(Protocol):
         source_posting_id: UUID,
     ) -> SourcePosting | None: ...
 
+    def get_posting_for_share(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> SourcePosting | None: ...
+
     def get_posting_by_identity(
         self,
         scope: CatalogScope,
@@ -60,6 +66,12 @@ class JobCatalogRepository(Protocol):
     def save_opportunity(self, opportunity: Opportunity) -> None: ...
 
     def get_opportunity(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None: ...
+
+    def get_opportunity_for_share(
         self,
         scope: CatalogScope,
         opportunity_id: UUID,
@@ -102,6 +114,14 @@ class UserJobMatchRepository(Protocol):
     def get_match(self, user_id: UUID, opportunity_id: UUID) -> UserJobMatch | None: ...
 
     def list_matches(self, user_id: UUID) -> list[UserJobMatch]: ...
+
+    def list_matches_page(
+        self,
+        user_id: UUID,
+        *,
+        after_opportunity_id: UUID | None,
+        limit: int,
+    ) -> list[UserJobMatch]: ...
 
 
 class ScoringPolicyVersionRepository(Protocol):

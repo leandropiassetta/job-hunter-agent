@@ -19,6 +19,15 @@ from job_hunter.application.matching import (
     EvaluateOpportunityCommand,
     MatchingService,
 )
+from job_hunter.application.matching_invalidation import MatchingInvalidationService
+from job_hunter.application.matching_operations import (
+    MatchReevaluationOperationsService,
+)
+from job_hunter.application.matching_worker import (
+    MatchingReevaluationScheduler,
+    MatchingReevaluationWorker,
+    MatchingWorkerRunStatus,
+)
 from job_hunter.application.mock_pipeline import run_mock_pipeline
 from job_hunter.application.operations import SourceOperationsService
 from job_hunter.application.profile import ProfileService
@@ -37,6 +46,7 @@ from job_hunter.collectors.mock import build_fictitious_candidate, build_mock_co
 from job_hunter.config.loader import (
     load_business_rules,
     load_candidate_profile,
+    load_matching_operations,
     load_source_registry,
 )
 from job_hunter.discovery.factory import known_sources_from_config
@@ -461,6 +471,117 @@ def run_greenhouse_worker(
         **result.model_dump(mode="json"),
     )
     if result.status is SourceWorkerRunStatus.FAILED:
+        raise typer.Exit(code=1)
+
+
+@app.command("schedule-matching-reevaluation")
+def schedule_matching_reevaluation(
+    user_id: Annotated[
+        UUID,
+        typer.Option(
+            "--user-id",
+            help="Explicit user boundary for existing matching relationships.",
+        ),
+    ],
+    rules_path: Annotated[
+        Path,
+        typer.Option("--rules", help="Validated deterministic business-rules TOML."),
+    ] = Path("config/business_rules.example.toml"),
+    operations_path: Annotated[
+        Path,
+        typer.Option(
+            "--operations",
+            envvar="JOB_HUNTER_MATCHING_OPERATIONS_PATH",
+            help="Validated matching worker settings TOML.",
+        ),
+    ] = Path("config/matching_operations.example.toml"),
+    after_opportunity_id: Annotated[
+        UUID | None,
+        typer.Option(
+            "--after-opportunity-id",
+            help="Opportunity UUID cursor returned by the previous scheduler page.",
+        ),
+    ] = None,
+) -> None:
+    """Schedule stale existing matches for one explicit user and one page."""
+
+    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
+    if not database_url:
+        raise typer.BadParameter(
+            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
+        )
+    engine = create_database_engine(database_url)
+    try:
+        result = MatchingReevaluationScheduler(
+            MatchingInvalidationService(SqlAlchemyMatchingUnitOfWorkFactory(engine)),
+            MatchReevaluationOperationsService(SqlAlchemyOperationalUnitOfWorkFactory(engine)),
+            load_matching_operations(operations_path),
+        ).schedule_user(
+            user_id=user_id,
+            rules=load_business_rules(rules_path),
+            inspected_at=datetime.now(UTC),
+            after_opportunity_id=after_opportunity_id,
+        )
+    finally:
+        engine.dispose()
+
+    _emit_operational_event(
+        "matching_reevaluation_scheduled",
+        **result.model_dump(mode="json"),
+    )
+    if result.errors:
+        raise typer.Exit(code=2)
+
+
+@app.command("run-matching-worker")
+def run_matching_worker(
+    user_id: Annotated[
+        UUID,
+        typer.Option(
+            "--user-id",
+            help="Explicit user boundary for the matching job claim.",
+        ),
+    ],
+    rules_path: Annotated[
+        Path,
+        typer.Option("--rules", help="Validated deterministic business-rules TOML."),
+    ] = Path("config/business_rules.example.toml"),
+    worker_id: Annotated[
+        str | None,
+        typer.Option(
+            "--worker-id",
+            help="Stable identity for this worker process.",
+        ),
+    ] = None,
+) -> None:
+    """Claim and execute at most one deterministic matching re-evaluation."""
+
+    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
+    if not database_url:
+        raise typer.BadParameter(
+            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
+        )
+    effective_worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
+    engine = create_database_engine(database_url)
+    try:
+        matching_factory = SqlAlchemyMatchingUnitOfWorkFactory(engine)
+        result = MatchingReevaluationWorker(
+            MatchingInvalidationService(matching_factory),
+            MatchingService(matching_factory),
+            MatchReevaluationOperationsService(SqlAlchemyOperationalUnitOfWorkFactory(engine)),
+            load_business_rules(rules_path),
+        ).run_once(
+            worker_id=effective_worker_id,
+            user_id=user_id,
+        )
+    finally:
+        engine.dispose()
+
+    _emit_operational_event(
+        "matching_reevaluation_worker_run",
+        **result.model_dump(mode="json"),
+    )
+    if result.status is MatchingWorkerRunStatus.FAILED:
         raise typer.Exit(code=1)
 
 

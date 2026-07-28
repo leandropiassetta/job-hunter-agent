@@ -289,7 +289,7 @@ Limitacoes conhecidas:
 
 ### Etapa 8 - Scheduler e workers
 
-**Status:** em andamento.
+**Status:** concluida.
 
 Escopo:
 
@@ -345,7 +345,7 @@ Limitacoes conhecidas:
 
 #### Etapa 8B - Reavaliacao assincrona de matching
 
-**Status:** proxima.
+**Status:** concluida.
 
 Escopo:
 
@@ -356,6 +356,33 @@ Escopo:
 - adicionar um tipo de job independente de `source_sync`;
 - reutilizar os contratos de lease e retry sem acoplar Matching ao conector;
 - preservar idempotencia de retry e historico append-only de reavaliacao.
+
+Entregue:
+
+- ADR de invalidacao por snapshot canonico de dependencias;
+- causas explicitas para mudanca de curriculo, preferencias, evidencias,
+  politica, algoritmo e faixa configurada de frescor;
+- hash que exclui o instante bruto e evita reavaliacao enquanto a faixa de
+  frescor nao mudar;
+- selecao paginada somente sobre `UserJobMatch` existentes de um usuario
+  informado, sem produto cartesiano ou varredura global;
+- jobs e tentativas de reavaliacao independentes de `source_sync`;
+- coalescencia de um job ativo por usuario-oportunidade, claim concorrente,
+  lease, recuperacao, retry, backoff e jitter;
+- `evaluation_request_id` deterministico por usuario, oportunidade e snapshot;
+- revalidacao do snapshot sob o lock de identidade e locks compartilhados das
+  dependencias durante o scoring;
+- comandos one-shot `schedule-matching-reevaluation` e
+  `run-matching-worker`;
+- testes unitarios e concorrentes contra PostgreSQL real.
+
+Limitacoes conhecidas:
+
+- novas oportunidades nao criam matches iniciais automaticamente;
+- alteracoes sao detectadas por varredura paginada sob demanda, nao por outbox;
+- scheduler e worker dependem de cron, `CronJob` ou supervisor externo;
+- ainda nao ha heartbeat, metricas ou alertas;
+- o comando exige `user_id` explicito e nao executa varredura global.
 
 ### Etapa 9 - Preparacao para beta publico
 

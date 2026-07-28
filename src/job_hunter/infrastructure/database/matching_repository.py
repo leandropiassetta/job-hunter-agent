@@ -113,6 +113,7 @@ def _evaluation_from_records(
             preference_version_id=record.preference_version_id,
             scoring_policy_version_id=record.scoring_policy_version_id,
             algorithm_version=record.algorithm_version,
+            freshness_rule_id=record.freshness_rule_id,
             reference_time=record.reference_time,
             evidence=evidence,
             input_sha256=record.input_sha256,
@@ -240,6 +241,7 @@ class SqlAlchemyUserJobMatchRepository:
                 preference_version_id=matching_input.preference_version_id,
                 scoring_policy_version_id=matching_input.scoring_policy_version_id,
                 algorithm_version=matching_input.algorithm_version,
+                freshness_rule_id=matching_input.freshness_rule_id,
                 reference_time=matching_input.reference_time,
                 input_sha256=matching_input.input_sha256,
                 evaluated_at=evaluation.evaluated_at,
@@ -383,6 +385,24 @@ class SqlAlchemyUserJobMatchRepository:
             .where(MatchingUserJobMatchRecord.user_id == user_id)
             .order_by(MatchingUserJobMatchRecord.opportunity_id)
         )
+        records = _store_call(lambda: self._session.scalars(statement).all())
+        return [_match_from_record(record) for record in records]
+
+    def list_matches_page(
+        self,
+        user_id: UUID,
+        *,
+        after_opportunity_id: UUID | None,
+        limit: int,
+    ) -> list[UserJobMatch]:
+        statement = select(MatchingUserJobMatchRecord).where(
+            MatchingUserJobMatchRecord.user_id == user_id
+        )
+        if after_opportunity_id is not None:
+            statement = statement.where(
+                MatchingUserJobMatchRecord.opportunity_id > after_opportunity_id
+            )
+        statement = statement.order_by(MatchingUserJobMatchRecord.opportunity_id).limit(limit)
         records = _store_call(lambda: self._session.scalars(statement).all())
         return [_match_from_record(record) for record in records]
 

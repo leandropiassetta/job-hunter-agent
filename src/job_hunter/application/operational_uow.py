@@ -4,6 +4,8 @@ from types import TracebackType
 from typing import Protocol, Self
 
 from job_hunter.application.operational_repositories import (
+    MatchReevaluationAttemptRepository,
+    MatchReevaluationJobRepository,
     OperationalSourceSyncStateRepository,
     PublicSourceCacheRepository,
     SourceSyncAttemptRepository,
@@ -16,6 +18,8 @@ class OperationalUnitOfWork(Protocol):
     attempts: SourceSyncAttemptRepository
     states: OperationalSourceSyncStateRepository
     cache: PublicSourceCacheRepository
+    match_jobs: MatchReevaluationJobRepository
+    match_attempts: MatchReevaluationAttemptRepository
 
     def __enter__(self) -> Self: ...
 

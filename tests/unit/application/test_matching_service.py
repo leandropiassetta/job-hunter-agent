@@ -111,9 +111,29 @@ def test_matching_is_idempotent_and_reevaluation_is_append_only(
     assert second.match.analysis_status is MatchAnalysisStatus.COMPLETED
     assert second.evaluation.matching_input.resume_version_id
     assert second.evaluation.matching_input.preference_version_id
+    assert second.evaluation.matching_input.freshness_rule_id
     assert second.evaluation.matching_input.evidence[0].payload_sha256
     assert len(factory.matches.list_evaluations(command.user_id, first.match.match_id)) == 2
     assert len(factory.policies._policies) == 1
+
+
+def test_old_request_cannot_masquerade_as_current_result(
+    reference_time: datetime,
+    rules: BusinessRules,
+) -> None:
+    service, command, _ = _prepared_matching(reference_time, rules)
+    service.evaluate_opportunity(command)
+    service.evaluate_opportunity(
+        command.model_copy(
+            update={
+                "evaluation_request_id": uuid4(),
+                "evaluated_at": reference_time + timedelta(minutes=1),
+            }
+        )
+    )
+
+    with pytest.raises(MatchingConflictError, match="no longer identifies"):
+        service.evaluate_opportunity(command)
 
 
 def test_backend_job_with_another_stack_remains_eligible(

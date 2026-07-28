@@ -188,7 +188,15 @@ class SourceOperationsService:
                 command.remote_succeeded or command.served_from_cache
             )
             if can_retry:
-                retry_at = command.finished_at + timedelta(seconds=_retry_delay_seconds(job))
+                retry_at = command.finished_at + timedelta(
+                    seconds=operational_retry_delay_seconds(
+                        job_id=job.job_id,
+                        attempt_count=job.attempt_count,
+                        base_backoff_seconds=job.base_backoff_seconds,
+                        max_backoff_seconds=job.max_backoff_seconds,
+                        jitter_seconds=job.jitter_seconds,
+                    )
+                )
                 status = SyncJobStatus.RETRY_SCHEDULED
                 completed_at = None
                 available_at = retry_at
@@ -277,7 +285,16 @@ class SourceOperationsService:
                     raise OperationalConflictError("expired job attempt is missing or completed")
                 can_retry = job.attempt_count < job.max_attempts
                 available_at = (
-                    now + timedelta(seconds=_retry_delay_seconds(job))
+                    now
+                    + timedelta(
+                        seconds=operational_retry_delay_seconds(
+                            job_id=job.job_id,
+                            attempt_count=job.attempt_count,
+                            base_backoff_seconds=job.base_backoff_seconds,
+                            max_backoff_seconds=job.max_backoff_seconds,
+                            jitter_seconds=job.jitter_seconds,
+                        )
+                    )
                     if can_retry
                     else job.available_at
                 )
@@ -472,16 +489,23 @@ def _job_idempotency_key(source_id: str, slot: datetime) -> str:
     return hashlib.sha256(f"source_sync\x1f{source_id}\x1f{slot.isoformat()}".encode()).hexdigest()
 
 
-def _retry_delay_seconds(job: SourceSyncJob) -> int:
-    exponent: int = max(job.attempt_count - 1, 0)
+def operational_retry_delay_seconds(
+    *,
+    job_id: UUID,
+    attempt_count: int,
+    base_backoff_seconds: int,
+    max_backoff_seconds: int,
+    jitter_seconds: int,
+) -> int:
+    exponent: int = max(attempt_count - 1, 0)
     backoff: int = min(
-        job.max_backoff_seconds,
-        job.base_backoff_seconds * (2**exponent),
+        max_backoff_seconds,
+        base_backoff_seconds * (2**exponent),
     )
-    if job.jitter_seconds == 0:
+    if jitter_seconds == 0:
         return backoff
-    digest = hashlib.sha256(f"{job.job_id}:{job.attempt_count}".encode()).digest()
-    jitter = int.from_bytes(digest[:4], "big") % (job.jitter_seconds + 1)
+    digest = hashlib.sha256(f"{job_id}:{attempt_count}".encode()).digest()
+    jitter = int.from_bytes(digest[:4], "big") % (jitter_seconds + 1)
     return backoff + jitter
 
 

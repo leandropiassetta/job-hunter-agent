@@ -3,14 +3,13 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2, as Etapas 1 a 7 e a Etapa 8A implementam dominio, configuracao,
+Incrementos 3.1 e 3.2 e as Etapas 1 a 8 implementam dominio, configuracao,
 consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
 canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
 uma primeira fonte publica permitida com sincronizacao operacional.
 
-O proximo incremento, Etapa 8B, definira a politica de invalidacao e a
-reavaliacao assincrona de matching. IA e Playwright entram depois, na ordem
-definida pelo roadmap.
+O proximo incremento, Etapa 9, adicionara os controles operacionais do beta
+publico. IA e Playwright entram depois, na ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -607,10 +606,11 @@ O primeiro fluxo real seguira a ordem registrada no roadmap:
 7. automatizar sincronizacao por scheduler e workers;
 8. adicionar autenticacao e controles operacionais para o MVP publico.
 
-A sincronizacao por scheduler e worker one-shot foi habilitada na Etapa 8A. A
-reavaliacao assincrona de matching, IA em shadow mode, segundo conector e
-Playwright entram depois desse fluxo. A descoberta ficticia ja implementada
-permanece como fundacao, mas nao habilita fontes nem antecipa navegacao.
+A sincronizacao por scheduler e worker one-shot foi habilitada na Etapa 8A, e a
+reavaliacao assincrona de matching na Etapa 8B. IA em shadow mode, segundo
+conector e Playwright entram depois desse fluxo. A descoberta ficticia ja
+implementada permanece como fundacao, mas nao habilita fontes nem antecipa
+navegacao.
 
 ### Descoberta configuravel
 
@@ -714,6 +714,33 @@ Ainda nao existe heartbeat durante um lote. O lease deve exceder o timeout HTTP
 e o tempo esperado de importacao; heartbeat sera introduzido se a duracao ou o
 volume observado exigirem renovacao segura.
 
+### Invalidacao e reavaliacao de matching
+
+Uma avaliacao atual e comparada a um `MatchDependencySnapshot` reconstruivel.
+O snapshot referencia as versoes ativas de curriculo e preferencias, a politica
+de scoring, o algoritmo, as observacoes atuais da oportunidade e a regra de
+frescor aplicavel. O instante bruto nao participa do hash; o tempo invalida o
+resultado apenas ao atravessar uma faixa configurada de frescor.
+
+O scheduler recebe `user_id`, pagina somente seus `UserJobMatch` existentes e
+agenda as relacoes cujo hash mudou. Ele nao lista usuarios, nao combina todo o
+catalogo com todos os perfis e nao cria matches iniciais. Cada job preserva a
+avaliacao anterior, o hash esperado e as causas explicitas da invalidacao.
+
+Jobs e tentativas de reavaliacao usam tabelas e portas proprias. Eles
+compartilham apenas o contrato de lifecycle operacional com a sincronizacao de
+fontes: claim com `SKIP LOCKED`, lease recuperavel, retry limitado, backoff e
+jitter. No maximo um job nao terminal pode existir por usuario-oportunidade.
+
+Antes do scoring, o worker reconstrui as dependencias mais recentes. O caso de
+uso de Matching confirma novamente o hash sob o advisory lock da identidade e
+mantem locks compartilhados no usuario, nas publicacoes e na oportunidade ate o
+commit. Avaliacoes concorrentes podem ler as mesmas dependencias; uma escrita no
+mesmo perfil ou vaga aguarda. Mudanca na composicao da oportunidade durante a
+aquisicao gera erro transitorio. O request id deterministico por snapshot
+permite recuperar uma avaliacao ja persistida sem criar outra se o worker cair
+antes de concluir o job.
+
 ### Cache
 
 O cache operacional e acessado por uma porta independente. A implementacao
@@ -815,7 +842,8 @@ de Profile e Catalog, e Alembic controla migrations. SQLite nao e referencia do
 fluxo operacional; mapas em memoria continuam atendendo testes unitarios que nao
 exercitam persistencia.
 
-Escritas de Profile, Catalog, Matching, interacoes e operacoes de fonte sao
+Escritas de Profile, Catalog, Matching, interacoes e operacoes de fonte ou
+reavaliacao sao
 coordenadas por Unit of Work. A importacao
 manual bloqueia o usuario para serializar a chave de idempotencia dentro do
 escopo, insere observacao, publicacao, oportunidade e associacao na mesma
@@ -824,12 +852,11 @@ armazenamento. Consultas do dashboard usam read models proprios, filtros e
 cursor opaco, sem colocar regras de negocio no adaptador de leitura. Vagas sem
 avaliacao permanecem na lista depois das vagas pontuadas.
 
-Jobs, tentativas, leases, estado por fonte e cache recriavel possuem tabelas
-separadas. O scheduler serializa a identidade de cada janela por advisory lock;
-workers concorrentes reivindicam jobs disponiveis com `SKIP LOCKED`. Operacoes
-externas acontecem fora da transacao. A fila atual processa somente
-`source_sync`; Matching nao depende desse modelo e so sera integrado depois de
-uma politica explicita de selecao e invalidacao.
+Jobs de fonte e de matching possuem modelos e tabelas separados. Ambos usam
+leases e `SKIP LOCKED`, mas nenhum repositorio operacional executa regras do
+dominio. O scheduler de fontes serializa a janela por fonte; o de matching
+serializa usuario-oportunidade e seleciona somente relacoes existentes. Cache
+recriavel e estado duravel permanecem separados.
 
 As migrations seguem roll-forward como estrategia principal. Downgrade sera
 implementado e testado quando a transformacao for segura e operacionalmente

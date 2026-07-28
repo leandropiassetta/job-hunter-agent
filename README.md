@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 7 e a Etapa 8A entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 8 entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -57,6 +57,14 @@ A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 7 e a Etapa 8A entregam uma ba
 - tentativas e estado operacional por fonte persistidos separadamente;
 - cache recriavel de lotes normalizados, com TTL e expurgo configuraveis;
 - eventos operacionais JSON sem segredos ou payloads;
+- snapshots de dependencias que invalidam matching por curriculo, preferencias,
+  evidencias, regras, algoritmo ou faixa de frescor;
+- selecao paginada somente sobre matches existentes de um usuario explicito;
+- fila independente de reavaliacao, com jobs, tentativas, leases, retries e
+  idempotencia persistidos;
+- revalidacao do snapshot sob o lock do match e locks compartilhados das
+  dependencias antes de pontuar;
+- scheduler e worker one-shot de reavaliacao com comandos operacionais proprios;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -66,14 +74,16 @@ atual exige `sync-greenhouse` ou `run-greenhouse-worker` e uma configuracao
 local habilitada e aprovada.
 
 Ainda nao estao implementados deduplicacao heuristica entre fontes, fontes
-adicionais, reavaliacao assincrona de matching, heartbeat de jobs, revalidacao
-HTTP do cache, Playwright, navegacao por IA ou automacao de candidatura.
+adicionais, matching inicial automatico para novas oportunidades, heartbeat de
+jobs, revalidacao HTTP do cache, Playwright, navegacao por IA ou automacao de
+candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 8B, definira quando uma avaliacao fica obsoleta e
-executara reavaliacoes de matching fora do processo HTTP, sem varrer o produto
-cartesiano de usuarios e vagas. Navegacao e IA continuam nas etapas seguintes.
+O proximo incremento, Etapa 9, preparara o beta publico com autenticacao e
+autorizacao multi-tenant, deploy reproduzivel, backup e restauracao,
+observabilidade, retencao e expurgo. Navegacao e IA continuam nas etapas
+seguintes.
 
 ## Principios
 
@@ -120,6 +130,8 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 - `config/manual_job_import.example.toml`: vaga ficticia para importacao manual privada.
 - `config/greenhouse_source.example.toml`: board Greenhouse ficticio, revisado
   e desabilitado por padrao.
+- `config/matching_operations.example.toml`: lote, retries, backoff, jitter e
+  lease da reavaliacao de matching.
 - `config/business_rules.example.toml`: regras e prioridades iniciais configuraveis.
 - `config/sources.example.toml`: registro tipado e politicas das fontes permitidas.
 - `config/navigation.example.toml`: limites conceituais da navegacao adaptativa.
@@ -186,6 +198,32 @@ Um cron, `CronJob` ou supervisor externo deve repetir esses comandos. O cache
 armazena apenas o lote normalizado e recriavel. Uso de cache nao e registrado
 como novo sucesso remoto. Ainda nao ha heartbeat de lease, revalidacao por
 `ETag`/`Last-Modified`, metricas ou alertas.
+
+### Reavaliacao de matching
+
+Quando curriculo, preferencias, observacoes da vaga, regras, algoritmo ou faixa
+de frescor mudarem, execute o scheduler para um usuario explicito. Cada chamada
+processa uma pagina de matches existentes e retorna `next_cursor` no evento
+JSON quando houver outra pagina:
+
+```bash
+.venv/bin/job-hunter schedule-matching-reevaluation \
+  --user-id 00000000-0000-4000-8000-000000000001
+.venv/bin/job-hunter run-matching-worker \
+  --user-id 00000000-0000-4000-8000-000000000001
+```
+
+O primeiro comando apenas agenda avaliacoes obsoletas; o segundo recupera
+leases expirados e processa no maximo um job. O worker reconstroi as
+dependencias mais recentes e confirma seu hash sob o lock do match, mantendo
+locks compartilhados no perfil e na vaga ate o commit.
+Retries reutilizam um `evaluation_request_id` deterministico, evitando duplicar
+o historico quando uma avaliacao foi persistida antes de uma falha operacional.
+
+Esse fluxo nao cria matches para vagas nunca avaliadas e nao lista usuarios
+globalmente. Matching inicial continua sendo iniciado pelo usuario no dashboard
+ou pelo comando `local-match`. Um executor externo deve repetir os comandos e
+percorrer os cursores; ainda nao existe daemon interno ou heartbeat de lease.
 
 ## Execucao local
 

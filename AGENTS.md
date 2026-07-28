@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 7 e a Etapa 8A
+- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 8
   estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
@@ -24,8 +24,11 @@
 - A Etapa 8A implementa fila transacional no PostgreSQL, scheduler e worker
   one-shot, leases recuperaveis, retries com backoff e jitter, cache recriavel
   e estado operacional por fonte.
-- O proximo incremento e a Etapa 8B: definir a selecao e a invalidacao para
-  reavaliacao assincrona de matching antes de reutilizar a fila operacional.
+- A Etapa 8B implementa invalidacao versionada de matches existentes, jobs e
+  tentativas persistentes independentes, scheduler paginado por usuario
+  explicito e worker one-shot com revalidacao sob lock.
+- O proximo incremento e a Etapa 9: preparar autenticacao multi-tenant, deploy,
+  backup, observabilidade, retencao e expurgo para o beta publico.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Acesso externo exige o

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from job_hunter.config.greenhouse_models import GreenhouseSourceConfig
 from job_hunter.config.manual_job_models import LocalManualJobDocument
+from job_hunter.config.matching_operations_models import MatchingOperationsConfig
 from job_hunter.config.models import BusinessRules
 from job_hunter.config.profile_models import LocalProfileDocument
 from job_hunter.config.source_models import SourceRegistryConfig
@@ -56,3 +57,7 @@ def load_source_registry(path: Path) -> SourceRegistryConfig:
 
 def load_greenhouse_source(path: Path) -> GreenhouseSourceConfig:
     return load_toml_model(path, GreenhouseSourceConfig)
+
+
+def load_matching_operations(path: Path) -> MatchingOperationsConfig:
+    return load_toml_model(path, MatchingOperationsConfig)

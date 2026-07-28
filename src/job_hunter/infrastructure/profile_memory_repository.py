@@ -47,6 +47,9 @@ class InMemoryProfileRepository:
         user = self._users.get(user_id)
         return _copy(user) if user is not None else None
 
+    def get_user_for_share(self, user_id: UUID) -> User | None:
+        return self.get_user(user_id)
+
     def get_user_for_update(self, user_id: UUID) -> User | None:
         return self.get_user(user_id)
 

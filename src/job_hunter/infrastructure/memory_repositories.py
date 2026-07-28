@@ -140,6 +140,13 @@ class InMemoryJobCatalogRepository:
             return None
         return _copy(posting)
 
+    def get_posting_for_share(
+        self,
+        scope: CatalogScope,
+        source_posting_id: UUID,
+    ) -> SourcePosting | None:
+        return self.get_posting(scope, source_posting_id)
+
     def get_posting_by_identity(
         self,
         scope: CatalogScope,
@@ -188,6 +195,13 @@ class InMemoryJobCatalogRepository:
         if opportunity is None or opportunity.scope != scope:
             return None
         return _copy(opportunity)
+
+    def get_opportunity_for_share(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None:
+        return self.get_opportunity(scope, opportunity_id)
 
     def get_opportunity_by_posting(
         self,
@@ -337,6 +351,27 @@ class InMemoryUserJobMatchRepository:
         return [
             _copy(item) for item in sorted(matches, key=lambda match: str(match.opportunity_id))
         ]
+
+    def list_matches_page(
+        self,
+        user_id: UUID,
+        *,
+        after_opportunity_id: UUID | None,
+        limit: int,
+    ) -> list[UserJobMatch]:
+        matches = sorted(
+            (
+                item
+                for item in self._matches.values()
+                if item.user_id == user_id
+                and (
+                    after_opportunity_id is None
+                    or item.opportunity_id.int > after_opportunity_id.int
+                )
+            ),
+            key=lambda match: match.opportunity_id.int,
+        )[:limit]
+        return [_copy(item) for item in matches]
 
     def _clone(self) -> InMemoryUserJobMatchRepository:
         clone = InMemoryUserJobMatchRepository()
