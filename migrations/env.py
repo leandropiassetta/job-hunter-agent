@@ -10,6 +10,7 @@ from sqlalchemy import engine_from_config, pool
 
 from job_hunter.infrastructure.database import (
     matching_models,  # noqa: F401
+    operational_models,  # noqa: F401
     opportunity_models,  # noqa: F401
 )
 from job_hunter.infrastructure.database.catalog_models import CatalogSourcePostingRecord

@@ -125,7 +125,10 @@ class GreenhouseJobBoardConnector:
 
     async def collect(self, *, retrieved_at: AwareDatetime) -> PublicCollectionBatch:
         if not self._config.enabled or not self._config.access_approved:
-            raise GreenhouseConnectorError("Greenhouse source is not enabled and approved")
+            raise GreenhouseConnectorError(
+                "Greenhouse source is not enabled and approved",
+                code="source_not_approved",
+            )
 
         endpoint = (
             f"https://{GREENHOUSE_API_HOST}/v1/boards/{self._config.board_token}/jobs?content=true"
@@ -153,7 +156,9 @@ class GreenhouseJobBoardConnector:
             raise
         except httpx.HTTPError as error:
             raise GreenhouseConnectorError(
-                f"Greenhouse request failed for source {self._config.source_id}"
+                f"Greenhouse request failed for source {self._config.source_id}",
+                code="network_error",
+                retryable=True,
             ) from error
 
         return self._parse_batch(
@@ -164,17 +169,28 @@ class GreenhouseJobBoardConnector:
 
     async def _read_response(self, response: httpx.Response) -> bytes:
         if response.request.url.host != GREENHOUSE_API_HOST:
-            raise GreenhouseConnectorError("Greenhouse response came from an unexpected host")
+            raise GreenhouseConnectorError(
+                "Greenhouse response came from an unexpected host",
+                code="unexpected_host",
+            )
         if response.is_redirect:
-            raise GreenhouseConnectorError("Greenhouse redirects are not followed")
+            raise GreenhouseConnectorError(
+                "Greenhouse redirects are not followed",
+                code="redirect_rejected",
+            )
         if response.status_code != 200:
             raise GreenhouseConnectorError(
-                f"Greenhouse returned unexpected HTTP status {response.status_code}"
+                f"Greenhouse returned unexpected HTTP status {response.status_code}",
+                code="http_status",
+                retryable=response.status_code == 429 or response.status_code >= 500,
             )
 
         content_type = response.headers.get("content-type", "")
         if content_type.split(";", 1)[0].strip().casefold() != "application/json":
-            raise GreenhouseConnectorError("Greenhouse response is not JSON")
+            raise GreenhouseConnectorError(
+                "Greenhouse response is not JSON",
+                code="unexpected_content_type",
+            )
 
         content_length = response.headers.get("content-length")
         if content_length is not None:
@@ -182,19 +198,29 @@ class GreenhouseJobBoardConnector:
                 declared_size = int(content_length)
             except ValueError as error:
                 raise GreenhouseConnectorError(
-                    "Greenhouse returned an invalid Content-Length"
+                    "Greenhouse returned an invalid Content-Length",
+                    code="invalid_content_length",
                 ) from error
             if declared_size < 0:
-                raise GreenhouseConnectorError("Greenhouse returned an invalid Content-Length")
+                raise GreenhouseConnectorError(
+                    "Greenhouse returned an invalid Content-Length",
+                    code="invalid_content_length",
+                )
             if declared_size > self._config.max_response_bytes:
-                raise GreenhouseConnectorError("Greenhouse response exceeds the size limit")
+                raise GreenhouseConnectorError(
+                    "Greenhouse response exceeds the size limit",
+                    code="response_too_large",
+                )
 
         chunks: list[bytes] = []
         received = 0
         async for chunk in response.aiter_bytes():
             received += len(chunk)
             if received > self._config.max_response_bytes:
-                raise GreenhouseConnectorError("Greenhouse response exceeds the size limit")
+                raise GreenhouseConnectorError(
+                    "Greenhouse response exceeds the size limit",
+                    code="response_too_large",
+                )
             chunks.append(chunk)
         return b"".join(chunks)
 
@@ -208,13 +234,22 @@ class GreenhouseJobBoardConnector:
         try:
             document = json.loads(raw_response)
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise GreenhouseConnectorError("Greenhouse returned invalid JSON") from error
+            raise GreenhouseConnectorError(
+                "Greenhouse returned invalid JSON",
+                code="invalid_json",
+            ) from error
         if not isinstance(document, dict) or not isinstance(document.get("jobs"), list):
-            raise GreenhouseConnectorError("Greenhouse response has an invalid jobs envelope")
+            raise GreenhouseConnectorError(
+                "Greenhouse response has an invalid jobs envelope",
+                code="invalid_envelope",
+            )
 
         raw_jobs: list[Any] = document["jobs"]
         if len(raw_jobs) > self._config.max_jobs:
-            raise GreenhouseConnectorError("Greenhouse response exceeds the configured job limit")
+            raise GreenhouseConnectorError(
+                "Greenhouse response exceeds the configured job limit",
+                code="job_limit_exceeded",
+            )
 
         records: list[PublicJobRecord] = []
         errors: list[PublicCollectionError] = []

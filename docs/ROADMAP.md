@@ -289,7 +289,7 @@ Limitacoes conhecidas:
 
 ### Etapa 8 - Scheduler e workers
 
-**Status:** proxima.
+**Status:** em andamento.
 
 Escopo:
 
@@ -307,6 +307,55 @@ Criterios de aceite:
 - cache hit nao simula nova consulta remota;
 - workers concorrentes nao processam o mesmo lease indevidamente;
 - operacao possui metricas e logs estruturados sem segredos.
+
+#### Etapa 8A - Sincronizacao operacional por fonte
+
+**Status:** concluida.
+
+Entregue:
+
+- ADR que seleciona uma fila transacional no PostgreSQL sem introduzir um
+  broker antes de haver necessidade operacional;
+- jobs de sincronizacao idempotentes por fonte e janela de agendamento;
+- coalescencia que mantem no maximo um job nao terminal por fonte;
+- claim concorrente com `FOR UPDATE SKIP LOCKED`, lease persistente e
+  recuperacao auditavel de execucoes abandonadas;
+- tentativas persistentes, retries limitados, backoff exponencial e jitter
+  deterministico;
+- estado por fonte que distingue tentativa, sucesso remoto, cache, mudanca de
+  dados e falha;
+- cache PostgreSQL de lotes normalizados e recriaveis, com TTL e expurgo
+  independentes do estado operacional;
+- comandos one-shot `schedule-greenhouse` e `run-greenhouse-worker`, adequados
+  para invocacao por cron ou `CronJob`;
+- configuracao local de frequencia, cache, retry e lease, fora do Git;
+- testes unitarios e concorrentes contra PostgreSQL real.
+
+Limitacoes conhecidas:
+
+- o scheduler e o worker nao sao daemons; a repeticao e responsabilidade do
+  ambiente de execucao;
+- ainda nao ha heartbeat de lease; a configuracao exige lease maior que o
+  timeout HTTP e deve considerar o tempo total do lote;
+- a Job Board API usada nao fornece cursor, `ETag` ou `Last-Modified` ao
+  adaptador atual;
+- o cache usa TTL configurado e nao implementa revalidacao HTTP;
+- logs operacionais existem como eventos JSON da CLI, mas metricas e alertas
+  pertencem a Etapa 9.
+
+#### Etapa 8B - Reavaliacao assincrona de matching
+
+**Status:** proxima.
+
+Escopo:
+
+- definir quais alteracoes de vaga, curriculo, preferencias ou politica
+  invalidam uma avaliacao;
+- selecionar matches por demanda e paginacao, sem produto cartesiano entre
+  usuarios e oportunidades;
+- adicionar um tipo de job independente de `source_sync`;
+- reutilizar os contratos de lease e retry sem acoplar Matching ao conector;
+- preservar idempotencia de retry e historico append-only de reavaliacao.
 
 ### Etapa 9 - Preparacao para beta publico
 

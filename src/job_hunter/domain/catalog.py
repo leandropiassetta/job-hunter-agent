@@ -204,6 +204,7 @@ class SourceSyncState(DomainModel):
     source_id: NonEmptyString
     last_attempt_at: AwareDatetime | None = None
     last_remote_success_at: AwareDatetime | None = None
+    last_cache_hit_at: AwareDatetime | None = None
     last_data_change_at: AwareDatetime | None = None
     next_allowed_at: AwareDatetime | None = None
     cursor: str | None = None
@@ -211,6 +212,7 @@ class SourceSyncState(DomainModel):
     last_modified: str | None = None
     consecutive_failures: int = Field(default=0, ge=0)
     last_error_code: str | None = None
+    last_job_id: UUID | None = None
 
     @model_validator(mode="after")
     def valid_timeline(self) -> SourceSyncState:
@@ -224,4 +226,6 @@ class SourceSyncState(DomainModel):
                 raise ValueError("data change requires a remote success")
             if self.last_data_change_at > self.last_remote_success_at:
                 raise ValueError("data change cannot be after remote success")
+        if self.last_cache_hit_at is not None and self.last_attempt_at is None:
+            raise ValueError("cache hit requires a recorded attempt")
         return self

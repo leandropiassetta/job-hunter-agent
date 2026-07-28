@@ -16,7 +16,11 @@ from pydantic import (
 )
 
 from job_hunter.application.catalog import CatalogService, ImportPublicJobCommand
-from job_hunter.application.catalog_errors import CatalogError
+from job_hunter.application.catalog_errors import (
+    CatalogConcurrencyError,
+    CatalogError,
+    CatalogPersistenceError,
+)
 from job_hunter.domain.catalog import SourcePostingContent
 from job_hunter.domain.enums import SourceAccessMethod
 from job_hunter.domain.models import DomainModel
@@ -39,6 +43,7 @@ class PublicCollectionError(ImmutablePublicSourceModel):
     original_id: str | None = Field(default=None, max_length=200)
     code: str = Field(min_length=1, max_length=100)
     message: str = Field(min_length=1, max_length=500)
+    retryable: bool = False
 
 
 class PublicCollectionBatch(ImmutablePublicSourceModel):
@@ -50,6 +55,8 @@ class PublicCollectionBatch(ImmutablePublicSourceModel):
     schema_version: str = Field(min_length=1, max_length=50)
     response_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     total_reported: int = Field(ge=0)
+    served_from_cache: bool = False
+    cache_stored_at: AwareDatetime | None = None
     records: tuple[PublicJobRecord, ...] = ()
     errors: tuple[PublicCollectionError, ...] = ()
 
@@ -60,6 +67,26 @@ class PublicCollectionBatch(ImmutablePublicSourceModel):
             raise ValueError("public collection records must have unique original ids")
         if len(self.records) + len(self.errors) > self.total_reported:
             raise ValueError("processed records cannot exceed the reported source total")
+        if self.served_from_cache != (self.cache_stored_at is not None):
+            raise ValueError("cache marker and storage time must agree")
+        return self
+
+
+class PublicSourceBatchCacheEntry(ImmutablePublicSourceModel):
+    cache_key: str = Field(pattern=r"^[a-f0-9]{64}$")
+    source_id: str = Field(min_length=1, max_length=100)
+    stored_at: AwareDatetime
+    expires_at: AwareDatetime
+    batch: PublicCollectionBatch
+
+    @model_validator(mode="after")
+    def valid_cache_entry(self) -> PublicSourceBatchCacheEntry:
+        if self.expires_at < self.stored_at:
+            raise ValueError("cache expiration cannot precede storage")
+        if self.batch.source_id != self.source_id:
+            raise ValueError("cache entry source must match its batch")
+        if self.batch.served_from_cache:
+            raise ValueError("a cached batch must preserve its original remote origin")
         return self
 
 
@@ -69,6 +96,17 @@ class PublicSourceConnector(Protocol):
 
 class PublicSourceConnectorError(RuntimeError):
     """Base error for failures that prevent obtaining a trustworthy batch."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "connector_error",
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.retryable = retryable
 
 
 class PublicImportStatus(StrEnum):
@@ -122,6 +160,12 @@ class PublicSourceSyncService:
         retrieved_at: AwareDatetime,
     ) -> PublicSourceSyncResult:
         batch = await self._connector.collect(retrieved_at=retrieved_at)
+        return self.import_batch(batch)
+
+    def import_batch(
+        self,
+        batch: PublicCollectionBatch,
+    ) -> PublicSourceSyncResult:
         outcomes: list[PublicImportOutcome] = []
         errors = list(batch.errors)
         created_count = 0
@@ -160,6 +204,10 @@ class PublicSourceSyncService:
                             "public record is incompatible with the canonical catalog"
                             if isinstance(error, ValidationError)
                             else str(error)
+                        ),
+                        retryable=isinstance(
+                            error,
+                            (CatalogConcurrencyError, CatalogPersistenceError),
                         ),
                     )
                 )

@@ -3,14 +3,14 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2 e as Etapas 1 a 7 implementam dominio, configuracao,
+Incrementos 3.1 e 3.2, as Etapas 1 a 7 e a Etapa 8A implementam dominio, configuracao,
 consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
 canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
-uma primeira fonte publica permitida.
+uma primeira fonte publica permitida com sincronizacao operacional.
 
-O proximo incremento, Etapa 8, implementara scheduler, workers e estado
-operacional de sincronizacao. IA e Playwright entram depois, na ordem definida
-pelo roadmap.
+O proximo incremento, Etapa 8B, definira a politica de invalidacao e a
+reavaliacao assincrona de matching. IA e Playwright entram depois, na ordem
+definida pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -93,7 +93,11 @@ podem originar matches independentes para varios usuarios. Referencias compostas
 no PostgreSQL protegem o escopo, o ownership e o pertencimento de cada evidencia
 a oportunidade avaliada.
 
-`SourceSyncState` e estado operacional persistente, nao cache. Cursores, ultima tentativa, ultimo sucesso remoto, ultima mudanca, erros e proxima consulta permitida devem sobreviver a limpeza do cache.
+`SourceSyncState` e estado operacional persistente, nao cache. Ultima tentativa,
+ultimo sucesso remoto, ultimo uso de cache, ultima mudanca, erro e proxima
+consulta permitida sobrevivem a limpeza do cache. Os campos de cursor e
+validadores HTTP existem no contrato, mas o conector Greenhouse atual nao os
+preenche porque a listagem usada nao os fornece ao adaptador.
 
 O coletor normaliza somente campos explicitos e preserva o conteudo original permitido ou seu hash. Enriquecimento por IA sera um processo posterior, versionado e reexecutavel, sem acesso a ferramentas ou autoridade para alterar politicas.
 
@@ -603,9 +607,10 @@ O primeiro fluxo real seguira a ordem registrada no roadmap:
 7. automatizar sincronizacao por scheduler e workers;
 8. adicionar autenticacao e controles operacionais para o MVP publico.
 
-Scheduler, IA em shadow mode, segundo conector e Playwright entram depois desse
-fluxo. A descoberta ficticia ja implementada permanece como fundacao, mas nao
-habilita fontes nem antecipa navegacao.
+A sincronizacao por scheduler e worker one-shot foi habilitada na Etapa 8A. A
+reavaliacao assincrona de matching, IA em shadow mode, segundo conector e
+Playwright entram depois desse fluxo. A descoberta ficticia ja implementada
+permanece como fundacao, mas nao habilita fontes nem antecipa navegacao.
 
 ### Descoberta configuravel
 
@@ -690,17 +695,36 @@ Integridade referencial sera verificada novamente antes de cada lote para evitar
 
 ### Monitoramento por fonte
 
-Um agendador monitorara continuamente apenas instancias habilitadas, conforme a frequencia configurada para cada uma. Ele aplicara politica individual de limite, timeout, retry e backoff. A indisponibilidade de uma fonte abre falha apenas para aquela instancia.
+Na Etapa 8A, cada invocacao do scheduler avalia uma instancia habilitada e cria
+no maximo um job idempotente. O ambiente executa periodicamente esse comando,
+por exemplo com cron ou `CronJob`. O worker reivindica no maximo um job e nao
+mantem transacao aberta durante HTTP ou importacao.
+
+A fila transacional usa PostgreSQL, `FOR UPDATE SKIP LOCKED`, leases
+persistentes e recuperacao de leases expirados. A agenda e serializada por
+fonte e coalesce novas janelas enquanto existir um job nao terminal da mesma
+fonte. Tentativas, resultado, retry, backoff e jitter sao auditaveis. A
+indisponibilidade de uma fonte abre falha apenas para aquela instancia.
 
 APIs oficiais e feeds publicos tem precedencia. Consultas incrementais, cursores e filtros estaveis devem ser usados quando suportados para reduzir trafego e latencia.
 
 O sistema diferenciara tentativa, sucesso remoto, resposta sem alteracao, mudanca detectada e uso de cache. Essa distincao sera exibida em diagnosticos e relatorios operacionais.
 
+Ainda nao existe heartbeat durante um lote. O lease deve exceder o timeout HTTP
+e o tempo esperado de importacao; heartbeat sera introduzido se a duracao ou o
+volume observado exigirem renovacao segura.
+
 ### Cache
 
-O cache sera acessado por uma porta independente da biblioteca ou backend escolhido. A politica sera definida por fonte e tipo de requisicao.
+O cache operacional e acessado por uma porta independente. A implementacao
+atual persiste no PostgreSQL apenas o `PublicCollectionBatch` normalizado,
+recriavel e sem credenciais. A chave inclui fonte, hash da configuracao, versao
+do adaptador e versao do schema. TTL e expurgo sao configuraveis por fonte.
 
-Comportamentos previstos:
+Uma leitura do cache e registrada como tal e preserva o instante da coleta
+remota original. Ela nao atualiza `last_remote_success_at`.
+
+Comportamentos futuros:
 
 - chave composta por fonte, endpoint, consulta normalizada, pagina e escopo nao secreto;
 - TTL configuravel e invalidacao por mudanca de regras ou schema;
@@ -791,14 +815,21 @@ de Profile e Catalog, e Alembic controla migrations. SQLite nao e referencia do
 fluxo operacional; mapas em memoria continuam atendendo testes unitarios que nao
 exercitam persistencia.
 
-Escritas de Profile, Catalog, Matching e interacoes sao coordenadas por Unit of
-Work. A importacao
+Escritas de Profile, Catalog, Matching, interacoes e operacoes de fonte sao
+coordenadas por Unit of Work. A importacao
 manual bloqueia o usuario para serializar a chave de idempotencia dentro do
 escopo, insere observacao, publicacao, oportunidade e associacao na mesma
 transacao. Repositorios permanecem orientados a agregados e invariantes de
 armazenamento. Consultas do dashboard usam read models proprios, filtros e
 cursor opaco, sem colocar regras de negocio no adaptador de leitura. Vagas sem
 avaliacao permanecem na lista depois das vagas pontuadas.
+
+Jobs, tentativas, leases, estado por fonte e cache recriavel possuem tabelas
+separadas. O scheduler serializa a identidade de cada janela por advisory lock;
+workers concorrentes reivindicam jobs disponiveis com `SKIP LOCKED`. Operacoes
+externas acontecem fora da transacao. A fila atual processa somente
+`source_sync`; Matching nao depende desse modelo e so sera integrado depois de
+uma politica explicita de selecao e invalidacao.
 
 As migrations seguem roll-forward como estrategia principal. Downgrade sera
 implementado e testado quando a transformacao for segura e operacionalmente

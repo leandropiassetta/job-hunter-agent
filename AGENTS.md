@@ -2,7 +2,8 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 7 estao concluidos.
+- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 7 e a Etapa 8A
+  estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -20,11 +21,16 @@
   imutaveis por canal e `APPLIED` continua derivado.
 - A Etapa 7 integra a Job Board API publica oficial do Greenhouse por um
   conector generico, somente leitura, acionado manualmente e testado sem rede.
-- O proximo incremento e a Etapa 8: scheduler, workers e estado operacional de
-  sincronizacao. Nao antecipar Playwright, navegacao por IA ou envio de
-  candidatura fora da ordem aprovada no roadmap.
+- A Etapa 8A implementa fila transacional no PostgreSQL, scheduler e worker
+  one-shot, leases recuperaveis, retries com backoff e jitter, cache recriavel
+  e estado operacional por fonte.
+- O proximo incremento e a Etapa 8B: definir a selecao e a invalidacao para
+  reavaliacao assincrona de matching antes de reutilizar a fila operacional.
+  Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
+  ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Acesso externo exige o
-  comando explicito `sync-greenhouse` e uma fonte local habilitada e aprovada.
+  comando explicito `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte
+  local habilitada e aprovada.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.

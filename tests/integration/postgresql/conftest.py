@@ -55,6 +55,8 @@ def empty_profile_tables(postgresql_engine: Engine) -> Iterator[None]:
             text(
                 "TRUNCATE TABLE manual_applications, "
                 "user_opportunity_state_changes, user_opportunity_states, "
+                "source_sync_attempts, source_sync_states, source_sync_jobs, "
+                "public_source_batch_cache, "
                 "catalog_opportunity_postings, "
                 "catalog_opportunities, catalog_source_posting_observations, "
                 "catalog_source_postings, profile_preference_versions, "

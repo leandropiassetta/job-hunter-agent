@@ -1,7 +1,9 @@
 """Local CLI for the deterministic mock pipeline."""
 
 import asyncio
+import json
 import os
+import socket
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -18,12 +20,18 @@ from job_hunter.application.matching import (
     MatchingService,
 )
 from job_hunter.application.mock_pipeline import run_mock_pipeline
+from job_hunter.application.operations import SourceOperationsService
 from job_hunter.application.profile import ProfileService
 from job_hunter.application.public_sources import (
     PublicSourceConnectorError,
     PublicSourceSyncService,
 )
 from job_hunter.application.source_discovery import SourceDiscoveryService
+from job_hunter.application.source_worker import (
+    PublicSourceJobWorker,
+    PublicSourceScheduler,
+    SourceWorkerRunStatus,
+)
 from job_hunter.collectors.greenhouse import GreenhouseJobBoardConnector
 from job_hunter.collectors.mock import build_fictitious_candidate, build_mock_collectors
 from job_hunter.config.loader import (
@@ -37,9 +45,11 @@ from job_hunter.discovery.repository import InMemorySourceDiscoveryStore
 from job_hunter.infrastructure.database import (
     SqlAlchemyCatalogUnitOfWorkFactory,
     SqlAlchemyMatchingUnitOfWorkFactory,
+    SqlAlchemyOperationalUnitOfWorkFactory,
     SqlAlchemyProfileUnitOfWorkFactory,
     create_database_engine,
 )
+from job_hunter.infrastructure.greenhouse_runtime import build_greenhouse_runtime
 from job_hunter.infrastructure.local_greenhouse_source import load_local_greenhouse_source
 from job_hunter.infrastructure.local_job_import import build_local_manual_job_import
 from job_hunter.infrastructure.local_profile_import import build_local_profile_import
@@ -59,6 +69,17 @@ app = typer.Typer(
 @app.callback()
 def main() -> None:
     """Expose deterministic Job Hunter Agent commands."""
+
+
+def _emit_operational_event(event: str, **fields: object) -> None:
+    typer.echo(
+        json.dumps(
+            {"event": event, **fields},
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+    )
 
 
 @app.command("mock-report")
@@ -312,6 +333,135 @@ def sync_greenhouse(
         )
     if result.errors:
         raise typer.Exit(code=2)
+
+
+@app.command("schedule-greenhouse")
+def schedule_greenhouse(
+    source_path: Annotated[
+        Path,
+        typer.Option(
+            "--source",
+            help="Reviewed Greenhouse source TOML inside the allowed root.",
+        ),
+    ] = Path("config/local/greenhouse.toml"),
+    allowed_root: Annotated[
+        Path,
+        typer.Option(
+            "--allowed-root",
+            help="Directory boundary for local source configuration.",
+        ),
+    ] = Path("config/local"),
+) -> None:
+    """Run one scheduler tick for an approved Greenhouse source."""
+
+    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
+    if not database_url:
+        raise typer.BadParameter(
+            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
+        )
+
+    try:
+        source_config = load_local_greenhouse_source(
+            source_path,
+            allowed_root=allowed_root,
+        )
+        runtime = build_greenhouse_runtime(source_config)
+    except PublicSourceConnectorError as connector_error:
+        _emit_operational_event(
+            "source_schedule_rejected",
+            error_code=connector_error.code,
+            source_id=getattr(locals().get("source_config"), "source_id", None),
+        )
+        raise typer.Exit(code=1) from connector_error
+
+    engine = create_database_engine(database_url)
+    try:
+        operations = SourceOperationsService(SqlAlchemyOperationalUnitOfWorkFactory(engine))
+        now = datetime.now(UTC)
+        purged_cache_entries = operations.purge_expired_cache(now)
+        result = PublicSourceScheduler(operations).schedule(
+            runtime,
+            scheduled_at=now,
+        )
+    finally:
+        engine.dispose()
+
+    _emit_operational_event(
+        "source_sync_scheduled",
+        created=result.created,
+        due=result.due,
+        job_id=str(result.job.job_id) if result.job is not None else None,
+        purged_cache_entries=purged_cache_entries,
+        source_id=runtime.source_id,
+    )
+
+
+@app.command("run-greenhouse-worker")
+def run_greenhouse_worker(
+    source_path: Annotated[
+        Path,
+        typer.Option(
+            "--source",
+            help="Reviewed Greenhouse source TOML inside the allowed root.",
+        ),
+    ] = Path("config/local/greenhouse.toml"),
+    allowed_root: Annotated[
+        Path,
+        typer.Option(
+            "--allowed-root",
+            help="Directory boundary for local source configuration.",
+        ),
+    ] = Path("config/local"),
+    worker_id: Annotated[
+        str | None,
+        typer.Option(
+            "--worker-id",
+            help="Stable identity for this worker process.",
+        ),
+    ] = None,
+) -> None:
+    """Claim and execute at most one Greenhouse synchronization job."""
+
+    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
+    if not database_url:
+        raise typer.BadParameter(
+            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
+        )
+
+    try:
+        source_config = load_local_greenhouse_source(
+            source_path,
+            allowed_root=allowed_root,
+        )
+        runtime = build_greenhouse_runtime(source_config)
+    except PublicSourceConnectorError as connector_error:
+        _emit_operational_event(
+            "source_worker_rejected",
+            error_code=connector_error.code,
+            source_id=getattr(locals().get("source_config"), "source_id", None),
+        )
+        raise typer.Exit(code=1) from connector_error
+
+    effective_worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
+    engine = create_database_engine(database_url)
+    try:
+        operations = SourceOperationsService(SqlAlchemyOperationalUnitOfWorkFactory(engine))
+        result = asyncio.run(
+            PublicSourceJobWorker(
+                operations,
+                CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine)),
+                runtime,
+            ).run_once(worker_id=effective_worker_id)
+        )
+    finally:
+        engine.dispose()
+
+    _emit_operational_event(
+        "source_worker_run",
+        **result.model_dump(mode="json"),
+    )
+    if result.status is SourceWorkerRunStatus.FAILED:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":

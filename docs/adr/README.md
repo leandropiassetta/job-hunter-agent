@@ -24,3 +24,4 @@ Estados utilizados:
 - [ADR-0008: Persistencia transacional do matching por identidade](0008-transactional-matching-persistence.md)
 - [ADR-0009: API local, read model paginado e interacoes minimas](0009-local-api-dashboard-and-interactions.md)
 - [ADR-0010: Primeira fonte por API publica oficial do Greenhouse](0010-greenhouse-public-job-board-connector.md)
+- [ADR-0011: Fila operacional e leases no PostgreSQL](0011-postgresql-operational-job-queue.md)

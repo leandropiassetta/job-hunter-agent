@@ -173,5 +173,37 @@ def test_network_failure_has_a_stable_connector_error(
     def fail(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("fictitious network failure", request=request)
 
-    with pytest.raises(PublicSourceConnectorError, match="request failed"):
+    with pytest.raises(PublicSourceConnectorError, match="request failed") as captured:
         _collect(httpx.MockTransport(fail), reference_time)
+
+    assert captured.value.code == "network_error"
+    assert captured.value.retryable
+
+
+@pytest.mark.parametrize(
+    ("status_code", "retryable"),
+    [
+        (400, False),
+        (404, False),
+        (429, True),
+        (500, True),
+        (503, True),
+    ],
+)
+def test_http_status_retry_classification_is_explicit(
+    status_code: int,
+    retryable: bool,
+    reference_time: datetime,
+) -> None:
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            status_code,
+            headers={"content-type": "application/json"},
+        )
+    )
+
+    with pytest.raises(PublicSourceConnectorError) as captured:
+        _collect(transport, reference_time)
+
+    assert captured.value.code == "http_status"
+    assert captured.value.retryable is retryable

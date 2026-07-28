@@ -1,0 +1,181 @@
+"""Worker tests covering cache provenance and source failure isolation."""
+
+import asyncio
+from datetime import datetime, timedelta
+
+from pydantic import AnyHttpUrl, AwareDatetime
+
+from job_hunter.application.catalog import CatalogService
+from job_hunter.application.operations import SourceOperationsService
+from job_hunter.application.public_sources import (
+    PublicCollectionBatch,
+    PublicJobRecord,
+    PublicSourceConnectorError,
+)
+from job_hunter.application.source_worker import (
+    PublicSourceJobWorker,
+    PublicSourceRuntime,
+    PublicSourceScheduler,
+    SourceWorkerRunStatus,
+)
+from job_hunter.domain.catalog import CatalogScope, SourcePostingContent
+from job_hunter.domain.enums import JobAvailability, SourceAccessMethod
+from job_hunter.infrastructure.catalog_memory_uow import (
+    InMemoryCatalogUnitOfWorkFactory,
+)
+from job_hunter.infrastructure.operational_memory_uow import (
+    InMemoryOperationalUnitOfWorkFactory,
+)
+
+
+class _MutableClock:
+    def __init__(self, current: datetime) -> None:
+        self.current = current
+
+    def __call__(self) -> datetime:
+        return self.current
+
+
+class _FictitiousConnector:
+    def __init__(
+        self,
+        source_id: str,
+        *,
+        failure: PublicSourceConnectorError | None = None,
+    ) -> None:
+        self.source_id = source_id
+        self.failure = failure
+        self.calls = 0
+
+    async def collect(self, *, retrieved_at: AwareDatetime) -> PublicCollectionBatch:
+        self.calls += 1
+        if self.failure is not None:
+            raise self.failure
+        return PublicCollectionBatch(
+            source_id=self.source_id,
+            retrieved_at=retrieved_at,
+            source_reference=f"https://{self.source_id}.example.test/api",
+            ingestion_method=SourceAccessMethod.OFFICIAL_API,
+            adapter_version="fictitious-1",
+            schema_version="1",
+            response_sha256="a" * 64,
+            total_reported=1,
+            records=(
+                PublicJobRecord(
+                    original_id="job-1",
+                    original_url=AnyHttpUrl(f"https://{self.source_id}.example.test/jobs/1"),
+                    payload_sha256="b" * 64,
+                    artifact_sha256="c" * 64,
+                    content=SourcePostingContent(
+                        availability=JobAvailability.OPEN,
+                        title="Backend Engineer Ficticio",
+                        company="Empresa Ficticia",
+                        description="Descricao inteiramente ficticia.",
+                    ),
+                ),
+            ),
+        )
+
+
+def _runtime(
+    source_id: str,
+    connector: _FictitiousConnector,
+) -> PublicSourceRuntime:
+    suffix = "1" if source_id.endswith("a") else "2"
+    return PublicSourceRuntime(
+        source_id=source_id,
+        source_config_sha256=suffix * 64,
+        cache_key=("d" if suffix == "1" else "e") * 64,
+        cache_ttl_seconds=120,
+        poll_interval_seconds=60,
+        max_attempts=3,
+        base_backoff_seconds=10,
+        max_backoff_seconds=60,
+        jitter_seconds=0,
+        lease_seconds=30,
+        connector=connector,
+    )
+
+
+def test_cache_hit_does_not_simulate_remote_success(
+    reference_time: datetime,
+) -> None:
+    operations_factory = InMemoryOperationalUnitOfWorkFactory()
+    operations = SourceOperationsService(operations_factory)
+    catalog_factory = InMemoryCatalogUnitOfWorkFactory()
+    connector = _FictitiousConnector("source-a")
+    runtime = _runtime("source-a", connector)
+    clock = _MutableClock(reference_time)
+    scheduler = PublicSourceScheduler(operations)
+    worker = PublicSourceJobWorker(
+        operations,
+        CatalogService(catalog_factory),
+        runtime,
+        clock=clock,
+    )
+
+    scheduler.schedule(runtime, scheduled_at=clock.current)
+    first = asyncio.run(worker.run_once(worker_id="worker-a"))
+    first_state = operations_factory.states.get(runtime.source_id)
+    assert first.status is SourceWorkerRunStatus.SUCCEEDED
+    assert first.remote_requested
+    assert connector.calls == 1
+    assert first_state is not None
+
+    clock.current += timedelta(seconds=60)
+    scheduler.schedule(runtime, scheduled_at=clock.current)
+    second = asyncio.run(worker.run_once(worker_id="worker-a"))
+    second_state = operations_factory.states.get(runtime.source_id)
+
+    assert second.status is SourceWorkerRunStatus.SUCCEEDED
+    assert second.served_from_cache
+    assert not second.remote_requested
+    assert second.unchanged_count == 1
+    assert connector.calls == 1
+    assert second_state is not None
+    assert second_state.last_remote_success_at == first_state.last_remote_success_at
+    assert second_state.last_cache_hit_at == clock.current
+    assert len(catalog_factory.catalog_repository.list_postings(CatalogScope.shared())) == 1
+
+
+def test_one_source_failure_does_not_block_an_independent_source(
+    reference_time: datetime,
+) -> None:
+    operations = SourceOperationsService(InMemoryOperationalUnitOfWorkFactory())
+    catalog_service = CatalogService(InMemoryCatalogUnitOfWorkFactory())
+    failing_connector = _FictitiousConnector(
+        "source-a",
+        failure=PublicSourceConnectorError(
+            "fictitious temporary outage",
+            code="network_error",
+            retryable=True,
+        ),
+    )
+    healthy_connector = _FictitiousConnector("source-b")
+    failing_runtime = _runtime("source-a", failing_connector)
+    healthy_runtime = _runtime("source-b", healthy_connector)
+    scheduler = PublicSourceScheduler(operations)
+    for runtime in (failing_runtime, healthy_runtime):
+        scheduler.schedule(runtime, scheduled_at=reference_time)
+
+    failed = asyncio.run(
+        PublicSourceJobWorker(
+            operations,
+            catalog_service,
+            failing_runtime,
+            clock=lambda: reference_time,
+        ).run_once(worker_id="worker-a")
+    )
+    succeeded = asyncio.run(
+        PublicSourceJobWorker(
+            operations,
+            catalog_service,
+            healthy_runtime,
+            clock=lambda: reference_time,
+        ).run_once(worker_id="worker-b")
+    )
+
+    assert failed.status is SourceWorkerRunStatus.RETRY_SCHEDULED
+    assert failed.error_code == "network_error"
+    assert succeeded.status is SourceWorkerRunStatus.SUCCEEDED
+    assert healthy_connector.calls == 1

@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 7 entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 7 e a Etapa 8A entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -50,23 +50,30 @@ A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 7 entregam uma base determini
 - host fixo, sem redirecionamentos ou credenciais, com limites de tempo,
   resposta e quantidade;
 - hash e proveniencia por registro, falhas isoladas e idempotencia concorrente;
+- fila transacional de sincronizacao no PostgreSQL;
+- scheduler e worker one-shot com jobs idempotentes, leases recuperaveis,
+  retries, backoff e jitter;
+- coalescencia de agenda para impedir jobs sobrepostos da mesma fonte;
+- tentativas e estado operacional por fonte persistidos separadamente;
+- cache recriavel de lotes normalizados, com TTL e expurgo configuraveis;
+- eventos operacionais JSON sem segredos ou payloads;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
 
-Testes e comandos ficticios continuam sem acesso externo. A unica leitura de
-rede atual exige o comando explicito `sync-greenhouse` e uma configuracao local
-habilitada e aprovada.
+Testes e comandos ficticios continuam sem acesso externo. A leitura de rede
+atual exige `sync-greenhouse` ou `run-greenhouse-worker` e uma configuracao
+local habilitada e aprovada.
 
 Ainda nao estao implementados deduplicacao heuristica entre fontes, fontes
-adicionais, cache, scheduler, Playwright, navegacao por IA ou
-automacao de candidatura.
+adicionais, reavaliacao assincrona de matching, heartbeat de jobs, revalidacao
+HTTP do cache, Playwright, navegacao por IA ou automacao de candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 8, implementara scheduler, workers e estado
-operacional de sincronizacao. Cache sera apenas recriavel; navegacao e IA
-continuam nas etapas seguintes.
+O proximo incremento, Etapa 8B, definira quando uma avaliacao fica obsoleta e
+executara reavaliacoes de matching fora do processo HTTP, sem varrer o produto
+cartesiano de usuarios e vagas. Navegacao e IA continuam nas etapas seguintes.
 
 ## Principios
 
@@ -139,13 +146,13 @@ O arquivo de exemplo de regras registra como proposta inicial:
 - explicacoes obrigatorias para scores futuros;
 - separacao das tres referencias salariais.
 
-O exemplo de fontes alimenta a descoberta ficticia e define proveniencia, confianca por evidencia, consolidacao, allowlist de estrategias e propostas sujeitas a revisao. Agenda, cache e conectores externos permanecem desabilitados.
+O exemplo de fontes alimenta a descoberta ficticia e define proveniencia, confianca por evidencia, consolidacao, allowlist de estrategias e propostas sujeitas a revisao. O conector Greenhouse possui configuracao operacional propria; as demais fontes continuam desabilitadas.
 
 O exemplo de navegacao define estrategia de acesso, acoes permitidas, condicoes de parada, orcamento, confianca, memoria, tratamento de falhas, replay e criterios de promocao de conectores. A navegacao permanece desabilitada.
 
 O exemplo de retencao separa memoria ativa, arquivo e expurgo. Seus prazos sao ilustrativos, a politica permanece desabilitada e deve ser revisada antes do uso operacional.
 
-Os pesos de `business_rules.example.toml` alimentam o scoring atual. O registro de fontes alimenta a descoberta ficticia; navegacao, monitoramento, cache e retencao continuam desabilitados.
+Os pesos de `business_rules.example.toml` alimentam o scoring atual. O registro de fontes alimenta a descoberta ficticia; navegacao e retencao continuam desabilitadas. Monitoramento e cache estao habilitados somente para uma instancia Greenhouse local, revisada e aprovada.
 
 ### Fonte publica Greenhouse
 
@@ -165,6 +172,20 @@ O comando executa somente a leitura publica oficial, importa cada vaga em uma
 transacao independente e imprime totais, erros e o hash da resposta. Repetir a
 mesma resposta nao cria observacoes. A configuracao real fica ignorada pelo Git.
 Uma vaga ausente da listagem nao e encerrada automaticamente nesta etapa.
+
+Para a execucao operacional, use comandos one-shot. O primeiro avalia a agenda
+e cria no maximo um job; o segundo recupera leases expirados, reivindica e
+processa no maximo um job:
+
+```bash
+.venv/bin/job-hunter schedule-greenhouse
+.venv/bin/job-hunter run-greenhouse-worker
+```
+
+Um cron, `CronJob` ou supervisor externo deve repetir esses comandos. O cache
+armazena apenas o lote normalizado e recriavel. Uso de cache nao e registrado
+como novo sucesso remoto. Ainda nao ha heartbeat de lease, revalidacao por
+`ETag`/`Last-Modified`, metricas ou alertas.
 
 ## Execucao local
 

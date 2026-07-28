@@ -20,8 +20,8 @@ Mocks, repositorios em memoria e adaptadores locais continuarao validos para tes
 
 ## 2. Estado desta entrega
 
-O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1
-a 7. A revisao arquitetural esta formalizada em ADRs:
+O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1
+a 7 e a Etapa 8A. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -63,14 +63,20 @@ a 7. A revisao arquitetural esta formalizada em ADRs:
 - sincronizacao manual de boards aprovados para o catalogo compartilhado;
 - validacao defensiva de destino, redirecionamento, resposta e limites;
 - proveniencia, hashes, versoes e falhas individuais preservados;
+- fila transacional no PostgreSQL para sincronizacao de fontes;
+- scheduler e worker one-shot com idempotencia, lease, retry, backoff e jitter;
+- tentativas e estado operacional por fonte persistidos e auditaveis;
+- cache de lotes normalizados recriaveis, com TTL e expurgo;
+- eventos operacionais JSON sem caminhos locais, credenciais ou payloads;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento sera a Etapa 8, com scheduler, workers e estado operacional
-de sincronizacao. Ainda nao fazem parte desta entrega:
+O proximo incremento sera a Etapa 8B, com politica de invalidacao e reavaliacao
+assincrona do matching. Ainda nao fazem parte desta entrega:
 
 - deduplicacao heuristica entre fontes;
 - fontes reais adicionais;
-- cache e scheduler;
+- heartbeat de jobs, revalidacao HTTP do cache, metricas e alertas;
+- reavaliacao assincrona de matching;
 - Playwright e navegacao por IA;
 - preenchimento ou envio de candidaturas.
 
