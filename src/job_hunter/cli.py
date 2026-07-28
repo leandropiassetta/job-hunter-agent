@@ -19,7 +19,12 @@ from job_hunter.application.matching import (
 )
 from job_hunter.application.mock_pipeline import run_mock_pipeline
 from job_hunter.application.profile import ProfileService
+from job_hunter.application.public_sources import (
+    PublicSourceConnectorError,
+    PublicSourceSyncService,
+)
 from job_hunter.application.source_discovery import SourceDiscoveryService
+from job_hunter.collectors.greenhouse import GreenhouseJobBoardConnector
 from job_hunter.collectors.mock import build_fictitious_candidate, build_mock_collectors
 from job_hunter.config.loader import (
     load_business_rules,
@@ -35,6 +40,7 @@ from job_hunter.infrastructure.database import (
     SqlAlchemyProfileUnitOfWorkFactory,
     create_database_engine,
 )
+from job_hunter.infrastructure.local_greenhouse_source import load_local_greenhouse_source
 from job_hunter.infrastructure.local_job_import import build_local_manual_job_import
 from job_hunter.infrastructure.local_profile_import import build_local_profile_import
 from job_hunter.reports.csv_report import render_csv_report
@@ -245,6 +251,67 @@ def serve(
         port=port,
         access_log=False,
     )
+
+
+@app.command("sync-greenhouse")
+def sync_greenhouse(
+    source_path: Annotated[
+        Path,
+        typer.Option(
+            "--source",
+            help="Reviewed Greenhouse source TOML inside the allowed root.",
+        ),
+    ] = Path("config/local/greenhouse.toml"),
+    allowed_root: Annotated[
+        Path,
+        typer.Option(
+            "--allowed-root",
+            help="Directory boundary for local source configuration.",
+        ),
+    ] = Path("config/local"),
+) -> None:
+    """Synchronize one approved public Greenhouse board into the shared catalog."""
+
+    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
+    if not database_url:
+        raise typer.BadParameter(
+            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
+        )
+
+    try:
+        source_config = load_local_greenhouse_source(
+            source_path,
+            allowed_root=allowed_root,
+        )
+        engine = create_database_engine(database_url)
+        try:
+            result = asyncio.run(
+                PublicSourceSyncService(
+                    GreenhouseJobBoardConnector(source_config),
+                    CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine)),
+                ).synchronize(retrieved_at=datetime.now(UTC))
+            )
+        finally:
+            engine.dispose()
+    except PublicSourceConnectorError as connector_error:
+        typer.echo(f"Synchronization failed: {connector_error}", err=True)
+        raise typer.Exit(code=1) from connector_error
+
+    typer.echo(f"Source: {result.source_id}")
+    typer.echo(f"Remote jobs: {result.total_reported}")
+    typer.echo(f"Created: {result.created_count}")
+    typer.echo(f"Updated: {result.updated_count}")
+    typer.echo(f"Unchanged: {result.unchanged_count}")
+    typer.echo(f"Errors: {len(result.errors)}")
+    typer.echo(f"Response SHA-256: {result.response_sha256}")
+    for collection_error in result.errors:
+        identity = collection_error.original_id or "unknown"
+        typer.echo(
+            f"Error [{identity}/{collection_error.code}]: {collection_error.message}",
+            err=True,
+        )
+    if result.errors:
+        raise typer.Exit(code=2)
 
 
 if __name__ == "__main__":

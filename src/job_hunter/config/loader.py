@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from job_hunter.config.greenhouse_models import GreenhouseSourceConfig
 from job_hunter.config.manual_job_models import LocalManualJobDocument
 from job_hunter.config.models import BusinessRules
 from job_hunter.config.profile_models import LocalProfileDocument
@@ -51,3 +52,7 @@ def parse_local_manual_job_document(data: bytes) -> LocalManualJobDocument:
 
 def load_source_registry(path: Path) -> SourceRegistryConfig:
     return load_toml_model(path, SourceRegistryConfig)
+
+
+def load_greenhouse_source(path: Path) -> GreenhouseSourceConfig:
+    return load_toml_model(path, GreenhouseSourceConfig)

@@ -1,0 +1,11 @@
+schema_version = 1
+source_id = "greenhouse-empresa-ficticia"
+enabled = false
+board_token = "empresa-ficticia"
+company_name = "Empresa Ficticia"
+access_approved = false
+policy_documentation_url = "https://developers.greenhouse.io/job-board.html"
+policy_reviewed_at = 2026-07-28
+timeout_seconds = 20.0
+max_response_bytes = 5242880
+max_jobs = 5000

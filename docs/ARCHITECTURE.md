@@ -3,13 +3,14 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2 e as Etapas 1 a 6 implementam dominio, configuracao,
+Incrementos 3.1 e 3.2 e as Etapas 1 a 7 implementam dominio, configuracao,
 consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
-canonico, Matching reproduzivel, interacoes pessoais, API e dashboard local.
+canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
+uma primeira fonte publica permitida.
 
-O proximo incremento, Etapa 7, implementara uma primeira fonte publica
-permitida, somente leitura e acionada manualmente. Scheduler, IA e Playwright
-entram depois, na ordem definida pelo roadmap.
+O proximo incremento, Etapa 8, implementara scheduler, workers e estado
+operacional de sincronizacao. IA e Playwright entram depois, na ordem definida
+pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -279,6 +280,28 @@ reconstrucao de agregados de escrita ou expor ORM na API.
 ### Collectors
 
 Cada fonte implementara um contrato comum e versionado. O adaptador sera responsavel por converter o resultado permitido da fonte para um envelope canonico de coleta, preservando o conteudo original permitido ou seu hash quando a retencao integral nao for autorizada.
+
+A primeira implementacao usa a Job Board API publica oficial do Greenhouse. O
+conector e generico por board, mas cada instancia precisa de configuracao local,
+revisao de politica e aprovacao explicita. O host e o metodo `GET` sao fixos; o
+adaptador nao segue redirecionamentos, nao recebe credenciais e limita timeout,
+tamanho da resposta e quantidade de registros.
+
+O envelope `PublicCollectionBatch` pertence a aplicacao e separa registros
+validos de falhas individuais. O schema JSON do Greenhouse fica privado ao
+adaptador. A coleta termina antes da primeira escrita; depois cada registro e
+importado em uma Unit of Work independente. Assim, uma falha remota nao altera o
+catalogo e uma falha pontual de persistencia nao desfaz registros validos do
+mesmo lote.
+
+Publicacoes Greenhouse usam escopo `SHARED` e identidade
+`(shared, source_id, original_id)`. Um advisory lock transacional serializa a
+primeira gravacao concorrente e a restricao unica permanece como defesa final.
+Uma mudanca cria nova observacao; o mesmo hash nao cria historico duplicado.
+Ausencia em uma listagem nao prova encerramento e nao altera disponibilidade.
+Hash do artefato remoto e hash do payload normalizado sao separados. Mudanca da
+versao do adaptador reprocessa o mesmo artefato em nova observacao, preservando
+a linhagem da transformacao.
 
 O restante do sistema nao podera depender de classes especificas de LinkedIn, Gupy, Greenhouse ou qualquer outra fonte.
 

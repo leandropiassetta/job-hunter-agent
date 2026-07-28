@@ -21,7 +21,7 @@ Mocks, repositorios em memoria e adaptadores locais continuarao validos para tes
 ## 2. Estado desta entrega
 
 O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1
-a 6. A revisao arquitetural esta formalizada em ADRs:
+a 7. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -58,13 +58,18 @@ a 6. A revisao arquitetural esta formalizada em ADRs:
 - read model paginado e dashboard para analise das oportunidades;
 - decisoes pessoais revisionadas e historico auditavel;
 - candidaturas manuais imutaveis por canal, com `APPLIED` derivado;
+- conector generico somente leitura para a Job Board API publica oficial do
+  Greenhouse;
+- sincronizacao manual de boards aprovados para o catalogo compartilhado;
+- validacao defensiva de destino, redirecionamento, resposta e limites;
+- proveniencia, hashes, versoes e falhas individuais preservados;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento sera a Etapa 7, com uma primeira fonte publica permitida,
-somente leitura e acionada manualmente. Ainda nao fazem parte desta entrega:
+O proximo incremento sera a Etapa 8, com scheduler, workers e estado operacional
+de sincronizacao. Ainda nao fazem parte desta entrega:
 
-- deduplicacao heuristica de vagas ou persistente;
-- fontes reais e acesso a rede;
+- deduplicacao heuristica entre fontes;
+- fontes reais adicionais;
 - cache e scheduler;
 - Playwright e navegacao por IA;
 - preenchimento ou envio de candidaturas.

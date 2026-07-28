@@ -243,7 +243,7 @@ Criterios de aceite do MVP pessoal do analisador e beta privado do motor:
 
 ### Etapa 7 - Primeira fonte permitida
 
-**Status:** proxima.
+**Status:** concluida.
 
 Escopo:
 
@@ -261,7 +261,35 @@ Criterios de aceite:
 - nenhuma leitura acessa destino privado, autenticacao nao aprovada ou CAPTCHA;
 - falhas sao explicitas e nao apagam observacoes anteriores.
 
+Entregue:
+
+- ADR da politica de acesso e conector generico para a Job Board API publica
+  oficial do Greenhouse;
+- configuracao local tipada por board, com aprovacao explicita e destino HTTP
+  fixo;
+- comando manual `sync-greenhouse`, sem scheduler, cache, login ou endpoint de
+  candidatura;
+- envelope versionado independente do schema HTTP do provedor;
+- validacao de host, redirecionamento, status, tipo, tamanho, timeout e
+  quantidade de vagas;
+- normalizacao conservadora, idioma declarado, hashes remoto e normalizado e
+  proveniencia completa;
+- importacao por registro no catalogo compartilhado, com identidade original,
+  observacoes append-only e sem deduplicacao entre fontes;
+- bloqueio concorrente por identidade no PostgreSQL e idempotencia validada;
+- teste real em 2026-07-28 com tres vagas publicas, seguido de sincronizacao
+  inalterada, sem persistir o payload remoto no Git.
+
+Limitacoes conhecidas:
+
+- ausencia em uma resposta nao encerra a vaga automaticamente;
+- sincronizacoes sem mudanca nao criam uma observacao artificial;
+- tentativa, sucesso remoto, checkpoint, retry e cache ainda nao possuem estado
+  operacional persistente e pertencem a Etapa 8.
+
 ### Etapa 8 - Scheduler e workers
+
+**Status:** proxima.
 
 Escopo:
 

@@ -23,3 +23,4 @@ Estados utilizados:
 - [ADR-0007: Matching reproduzivel, isolado e multi-evidencia](0007-reproducible-scoped-matching.md)
 - [ADR-0008: Persistencia transacional do matching por identidade](0008-transactional-matching-persistence.md)
 - [ADR-0009: API local, read model paginado e interacoes minimas](0009-local-api-dashboard-and-interactions.md)
+- [ADR-0010: Primeira fonte por API publica oficial do Greenhouse](0010-greenhouse-public-job-board-connector.md)

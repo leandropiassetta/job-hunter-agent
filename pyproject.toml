@@ -6,7 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.13,<2",
+  "beautifulsoup4>=4.12,<5",
   "fastapi>=0.139,<1",
+  "httpx>=0.28,<1",
   "psycopg[binary]>=3.2,<4",
   "pydantic>=2.8,<3",
   "sqlalchemy>=2.0,<3",
@@ -26,7 +28,6 @@ packages = ["src/job_hunter"]
 
 [project.optional-dependencies]
 dev = [
-  "httpx>=0.28,<1",
   "mypy>=1.10,<2",
   "pytest>=8,<9",
   "ruff>=0.5,<1",

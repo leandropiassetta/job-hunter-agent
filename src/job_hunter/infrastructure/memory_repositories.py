@@ -38,6 +38,14 @@ class InMemoryJobCatalogRepository:
         self._opportunities: dict[UUID, Opportunity] = {}
         self._opportunity_ids_by_posting: dict[UUID, UUID] = {}
 
+    def lock_posting_identity(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+        original_id: str,
+    ) -> None:
+        """Concurrency locks are intentionally not modeled by this test adapter."""
+
     def save_observation(self, observation: SourcePostingObservation) -> None:
         existing = self._observations.get(observation.observation_id)
         if existing is not None and existing != observation:

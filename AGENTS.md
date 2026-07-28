@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 6 estao concluidos.
+- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 7 estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -18,11 +18,13 @@
   paginado e imports privados; esse bearer de loopback nao e autenticacao SaaS.
 - `UserOpportunityState` e revisionado; candidaturas manuais sao recibos
   imutaveis por canal e `APPLIED` continua derivado.
-- O proximo incremento e a Etapa 7: uma primeira fonte publica permitida,
-  somente leitura e acionada manualmente.
-- Nao antecipar scheduler, cache, Playwright, navegacao por IA ou envio de
+- A Etapa 7 integra a Job Board API publica oficial do Greenhouse por um
+  conector generico, somente leitura, acionado manualmente e testado sem rede.
+- O proximo incremento e a Etapa 8: scheduler, workers e estado operacional de
+  sincronizacao. Nao antecipar Playwright, navegacao por IA ou envio de
   candidatura fora da ordem aprovada no roadmap.
-- Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
+- Comandos ficticios e testes permanecem sem rede. Acesso externo exige o
+  comando explicito `sync-greenhouse` e uma fonte local habilitada e aprovada.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.

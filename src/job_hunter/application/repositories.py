@@ -19,6 +19,13 @@ from job_hunter.domain.matching import (
 
 
 class JobCatalogRepository(Protocol):
+    def lock_posting_identity(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+        original_id: str,
+    ) -> None: ...
+
     def save_observation(self, observation: SourcePostingObservation) -> None: ...
 
     def get_observation(

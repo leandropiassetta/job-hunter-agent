@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import AnyHttpUrl, ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -133,6 +133,21 @@ def _store_call[ResultT](operation: Callable[[], ResultT]) -> ResultT:
 class SqlAlchemyJobCatalogRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def lock_posting_identity(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+        original_id: str,
+    ) -> None:
+        identity = f"{scope.key}\x1f{source_id}\x1f{original_id}"
+        statement = text("SELECT pg_advisory_xact_lock(hashtextextended(:catalog_identity, 0))")
+        _store_call(
+            lambda: self._session.execute(
+                statement,
+                {"catalog_identity": identity},
+            )
+        )
 
     def save_observation(self, observation: SourcePostingObservation) -> None:
         existing = _store_call(

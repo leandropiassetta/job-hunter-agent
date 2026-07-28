@@ -4,7 +4,7 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 6 entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 7 entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -44,22 +44,29 @@ A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 6 entregam uma base determini
 - ADR que separa modelos canonicos de projecoes reconstruiveis do scorer;
 - ADR que define visibilidade, ownership e importacao privada no Catalog;
 - ADR que define matching reproduzivel, multi-evidencia e idempotencia de retries;
+- conector generico somente leitura para a Job Board API publica oficial do
+  Greenhouse;
+- sincronizacao manual de boards revisados para o catalogo compartilhado;
+- host fixo, sem redirecionamentos ou credenciais, com limites de tempo,
+  resposta e quantidade;
+- hash e proveniencia por registro, falhas isoladas e idempotencia concorrente;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
 
-Todo comportamento executavel continua sem acesso a fontes externas e usa
-somente dados ficticios por padrao.
+Testes e comandos ficticios continuam sem acesso externo. A unica leitura de
+rede atual exige o comando explicito `sync-greenhouse` e uma configuracao local
+habilitada e aprovada.
 
-Ainda nao estao implementados deduplicacao heuristica, fontes reais,
-cache, scheduler, Playwright, navegacao por IA ou
+Ainda nao estao implementados deduplicacao heuristica entre fontes, fontes
+adicionais, cache, scheduler, Playwright, navegacao por IA ou
 automacao de candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 7, implementara uma primeira fonte publica
-permitida, somente leitura e acionada manualmente. Scheduler, cache, navegacao e
-IA continuam nas etapas seguintes.
+O proximo incremento, Etapa 8, implementara scheduler, workers e estado
+operacional de sincronizacao. Cache sera apenas recriavel; navegacao e IA
+continuam nas etapas seguintes.
 
 ## Principios
 
@@ -104,6 +111,8 @@ O repositorio fornece somente exemplos sem informacoes pessoais:
 - `config/candidate_profile.example.toml`: perfil legado usado pelo pipeline ficticio de scoring.
 - `config/profile_import.example.toml`: documento versionado de Profile para importacao local.
 - `config/manual_job_import.example.toml`: vaga ficticia para importacao manual privada.
+- `config/greenhouse_source.example.toml`: board Greenhouse ficticio, revisado
+  e desabilitado por padrao.
 - `config/business_rules.example.toml`: regras e prioridades iniciais configuraveis.
 - `config/sources.example.toml`: registro tipado e politicas das fontes permitidas.
 - `config/navigation.example.toml`: limites conceituais da navegacao adaptativa.
@@ -137,6 +146,25 @@ O exemplo de navegacao define estrategia de acesso, acoes permitidas, condicoes 
 O exemplo de retencao separa memoria ativa, arquivo e expurgo. Seus prazos sao ilustrativos, a politica permanece desabilitada e deve ser revisada antes do uso operacional.
 
 Os pesos de `business_rules.example.toml` alimentam o scoring atual. O registro de fontes alimenta a descoberta ficticia; navegacao, monitoramento, cache e retencao continuam desabilitados.
+
+### Fonte publica Greenhouse
+
+Crie a configuracao real em `config/local/greenhouse.toml`, usando
+`config/greenhouse_source.example.toml` como referencia. Revise a
+[documentacao oficial da Job Board API](https://developers.greenhouse.io/job-board.html)
+e informe um `source_id` estavel, o `board_token`, a empresa e a data da
+revisao. Habilite `enabled` e `access_approved` somente depois dessa revisao.
+
+Com o PostgreSQL migrado e `JOB_HUNTER_DATABASE_URL` definido:
+
+```bash
+.venv/bin/job-hunter sync-greenhouse
+```
+
+O comando executa somente a leitura publica oficial, importa cada vaga em uma
+transacao independente e imprime totais, erros e o hash da resposta. Repetir a
+mesma resposta nao cria observacoes. A configuracao real fica ignorada pelo Git.
+Uma vaga ausente da listagem nao e encerrada automaticamente nesta etapa.
 
 ## Execucao local
 
