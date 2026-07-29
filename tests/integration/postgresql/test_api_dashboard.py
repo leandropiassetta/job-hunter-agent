@@ -10,12 +10,34 @@ from pydantic import SecretStr
 from sqlalchemy import Engine
 
 from job_hunter.api import create_app
+from job_hunter.api.authentication import AuthenticatedPrincipal
 from job_hunter.api.settings import ApiSettings
 
 pytestmark = pytest.mark.postgresql
 
 _USER_ID = UUID("00000000-0000-4000-8000-000000000001")
+_SECOND_USER_ID = UUID("00000000-0000-4000-8000-000000000002")
 _TOKEN = "fictitious-local-test-token-12345"
+_SECOND_TOKEN = "fictitious-second-test-token-1234"
+
+
+class _MultiTenantTestAuthenticator:
+    def __init__(self) -> None:
+        self._principals = {
+            _TOKEN: AuthenticatedPrincipal(
+                user_id=_USER_ID,
+                subject="test:first-user",
+                audit_actor="test-dashboard:first-user",
+            ),
+            _SECOND_TOKEN: AuthenticatedPrincipal(
+                user_id=_SECOND_USER_ID,
+                subject="test:second-user",
+                audit_actor="test-dashboard:second-user",
+            ),
+        }
+
+    def authenticate(self, credential: str) -> AuthenticatedPrincipal | None:
+        return self._principals.get(credential)
 
 
 def _settings() -> ApiSettings:
@@ -162,6 +184,98 @@ def test_import_cannot_select_another_local_user(
         )
 
     assert response.status_code == 403
+
+
+def test_authenticated_principal_cannot_enumerate_or_change_another_tenant(
+    postgresql_engine: Engine,
+) -> None:
+    first_profile = Path("config/profile_import.example.toml").read_text(encoding="utf-8")
+    second_profile = first_profile.replace(str(_USER_ID), str(_SECOND_USER_ID))
+    first_job = Path("config/manual_job_import.example.toml").read_text(encoding="utf-8")
+    second_job = (
+        first_job.replace(str(_USER_ID), str(_SECOND_USER_ID))
+        .replace(
+            'idempotency_key = "fictional-job-001"',
+            'idempotency_key = "fictional-job-tenant-002"',
+        )
+        .replace(
+            'title = "Pessoa Desenvolvedora de Software"',
+            'title = "Backend Engineer Ficticio Tenant 2"',
+        )
+    )
+
+    with TestClient(
+        create_app(
+            _settings(),
+            engine=postgresql_engine,
+            authenticator=_MultiTenantTestAuthenticator(),
+        )
+    ) as client:
+        first_profile_response = client.post(
+            "/api/v1/profile/import",
+            headers={
+                "Authorization": f"Bearer {_TOKEN}",
+                "Content-Type": "application/toml",
+            },
+            content=first_profile.encode(),
+        )
+        second_profile_response = client.post(
+            "/api/v1/profile/import",
+            headers={
+                "Authorization": f"Bearer {_SECOND_TOKEN}",
+                "Content-Type": "application/toml",
+            },
+            content=second_profile.encode(),
+        )
+        first_job_response = client.post(
+            "/api/v1/opportunities/import",
+            headers={
+                "Authorization": f"Bearer {_TOKEN}",
+                "Content-Type": "application/toml",
+            },
+            content=first_job.encode(),
+        )
+        second_job_response = client.post(
+            "/api/v1/opportunities/import",
+            headers={
+                "Authorization": f"Bearer {_SECOND_TOKEN}",
+                "Content-Type": "application/toml",
+            },
+            content=second_job.encode(),
+        )
+
+        assert first_profile_response.status_code == 200, first_profile_response.text
+        assert second_profile_response.status_code == 200, second_profile_response.text
+        assert first_job_response.status_code == 200, first_job_response.text
+        assert second_job_response.status_code == 200, second_job_response.text
+        first_opportunity_id = first_job_response.json()["opportunity_id"]
+
+        first_page = client.get(
+            "/api/v1/opportunities",
+            headers={"Authorization": f"Bearer {_TOKEN}"},
+        )
+        second_page = client.get(
+            "/api/v1/opportunities",
+            headers={"Authorization": f"Bearer {_SECOND_TOKEN}"},
+        )
+        foreign_detail = client.get(
+            f"/api/v1/opportunities/{first_opportunity_id}",
+            headers={"Authorization": f"Bearer {_SECOND_TOKEN}"},
+        )
+        foreign_change = client.put(
+            f"/api/v1/opportunities/{first_opportunity_id}/decision",
+            headers={"Authorization": f"Bearer {_SECOND_TOKEN}"},
+            json={"decision": "interested", "expected_revision": 0},
+        )
+
+    assert [item["title"] for item in first_page.json()["items"]] == [
+        "Pessoa Desenvolvedora de Software"
+    ]
+    assert [item["title"] for item in second_page.json()["items"]] == [
+        "Backend Engineer Ficticio Tenant 2"
+    ]
+    assert foreign_detail.status_code == 404
+    assert foreign_change.status_code == 404
 
 
 def test_dashboard_cursor_keeps_unevaluated_opportunities_visible(

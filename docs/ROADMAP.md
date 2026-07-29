@@ -386,6 +386,8 @@ Limitacoes conhecidas:
 
 ### Etapa 9 - Preparacao para beta publico
 
+**Status:** em andamento.
+
 Escopo:
 
 - implementar autenticacao e autorizacao multi-tenant;
@@ -401,6 +403,44 @@ Criterios de aceite do MVP publico Job Hunter:
 - incidentes e falhas da fonte sao observaveis sem expor dados pessoais;
 - retencao e expurgo preservam dependencias e trilha minima auditavel;
 - o fluxo das Etapas 4 a 8 funciona no ambiente publicado.
+
+#### Etapa 9A - Fronteira de identidade e autorizacao
+
+**Status:** concluida.
+
+Entregue:
+
+- principal autenticado tipado com usuario interno, subject e ator auditavel;
+- porta de autenticacao substituivel no composition root da API;
+- adaptador bearer local mantido exclusivamente para desenvolvimento e testes;
+- ownership derivado da identidade autenticada, nunca de parametros do cliente;
+- autoria das mutacoes derivada do principal, sem registrar credenciais;
+- resposta indistinguivel para tentativa de enumerar recurso privado alheio;
+- testes do mesmo processo com dois tenants e oportunidades privadas isoladas;
+- ADR que adia senhas, RBAC e schema de identidades ate existir uma estrategia
+  real de autenticacao.
+
+Limitacoes conhecidas:
+
+- o bearer local continua sendo de usuario unico por configuracao;
+- ainda nao existem login publico, sessao, revogacao ou onboarding;
+- identidade externa ainda nao possui vinculo persistente com o usuario interno;
+- `TrustedHost` e o comando `serve` continuam deliberadamente limitados a
+  loopback.
+
+#### Etapa 9B - Identidade publica e sessao
+
+Escopo:
+
+- selecionar por ADR um mecanismo de identidade adequado ao dashboard web;
+- verificar credenciais no backend com issuer, audience, expiracao e assinatura;
+- persistir o vinculo unico e revogavel entre identidade externa e `User`;
+- definir onboarding e recuperacao sem armazenar senhas no produto;
+- proteger sessao de navegador, logout e expiracao;
+- testar dois usuarios no mesmo deploy e revogacao efetiva de acesso.
+
+Esta etapa nao deve ser iniciada escolhendo tabelas ou bibliotecas antes da
+decisao do mecanismo e do ambiente de deploy.
 
 ### Etapa 10 - Porta de IA em shadow mode
 

@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 8
+- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8 e a Etapa 9A
   estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
@@ -27,14 +27,20 @@
 - A Etapa 8B implementa invalidacao versionada de matches existentes, jobs e
   tentativas persistentes independentes, scheduler paginado por usuario
   explicito e worker one-shot com revalidacao sob lock.
-- O proximo incremento e a Etapa 9: preparar autenticacao multi-tenant, deploy,
-  backup, observabilidade, retencao e expurgo para o beta publico.
+- A Etapa 9A introduz principal autenticado e uma porta de autenticacao
+  substituivel. O bearer local permanece restrito a desenvolvimento e nao e
+  autenticacao SaaS.
+- O proximo incremento e a Etapa 9B: selecionar e integrar identidade publica,
+  sessao, revogacao e onboarding. Deploy, backup, observabilidade, retencao e
+  expurgo continuam nos incrementos seguintes da Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Acesso externo exige o
   comando explicito `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte
   local habilitada e aprovada.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
+- Toda operacao HTTP privada deriva `user_id` do principal autenticado; valores
+  enviados pelo cliente nunca definem ownership.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
 - Ao concluir mudancas validadas, criar commit e fazer push da branch atual por padrao, salvo instrucao contraria do usuario.

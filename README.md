@@ -4,7 +4,8 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 8 entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8 e a Etapa 9A entregam uma
+base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -65,6 +66,11 @@ A Fase 2, os Incrementos 3.1 e 3.2 e as Etapas 1 a 8 entregam uma base determini
 - revalidacao do snapshot sob o lock do match e locks compartilhados das
   dependencias antes de pontuar;
 - scheduler e worker one-shot de reavaliacao com comandos operacionais proprios;
+- fronteira de autenticacao substituivel com principal tipado e ownership
+  derivado exclusivamente da identidade verificada;
+- adaptador bearer local isolado do contrato de autenticacao de producao;
+- testes multi-tenant que impedem enumeracao e alteracao de oportunidades
+  privadas entre usuarios;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -80,10 +86,10 @@ candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 9, preparara o beta publico com autenticacao e
-autorizacao multi-tenant, deploy reproduzivel, backup e restauracao,
-observabilidade, retencao e expurgo. Navegacao e IA continuam nas etapas
-seguintes.
+O proximo incremento, Etapa 9B, selecionara e integrara identidade publica,
+sessao, revogacao e onboarding. Os incrementos seguintes da Etapa 9 cobrirao
+deploy reproduzivel, backup e restauracao, observabilidade, retencao e expurgo.
+Navegacao e IA continuam nas etapas posteriores.
 
 ## Principios
 
@@ -293,9 +299,11 @@ Abra `http://127.0.0.1:8000` e informe o token gerado. O dashboard permite:
 - registrar uma candidatura manual no canal original.
 
 O servidor aceita somente loopback. O token fica em `sessionStorage`, nao deve
-ser commitado e nao substitui autenticacao de producao. Preferencias ainda sao
-editadas no TOML local e ganham nova versao ao reimportar o documento; nao
-existe editor visual dedicado nesta etapa.
+ser commitado e nao substitui autenticacao de producao. Internamente ele resolve
+um principal pela mesma porta que recebera o adaptador de identidade publica,
+mas nao possui sessao, revogacao ou onboarding. Preferencias ainda sao editadas
+no TOML local e ganham nova versao ao reimportar o documento; nao existe editor
+visual dedicado nesta etapa.
 
 As credenciais acima sao apenas defaults locais ficticios e podem ser
 substituidas por variaveis fora do Git. Migrations seguem roll-forward como

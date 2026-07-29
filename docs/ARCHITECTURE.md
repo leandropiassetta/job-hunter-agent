@@ -382,15 +382,22 @@ Contera adaptadores para SQLAlchemy, PostgreSQL, HTTPX, cache, agenda, relogio e
 
 ### API
 
-FastAPI expoe os casos de uso estaveis e serve o dashboard local. A identidade
-atual combina usuario e bearer configurados por ambiente, sem aceitar
-`user_id` como autoridade do cliente. O processo fica em `127.0.0.1` e usa
-`TrustedHost`, CSP, `no-store` e token em `sessionStorage`.
+FastAPI expoe os casos de uso estaveis e serve o dashboard. A camada HTTP
+depende de `BearerAuthenticator`, que resolve uma credencial verificada para um
+`AuthenticatedPrincipal` com usuario interno, subject autenticado e ator de
+auditoria. Rotas derivam ownership somente desse principal e nunca aceitam
+`user_id` do cliente como autoridade.
 
-Esse adaptador nao e autenticacao de producao. Um provedor multi-tenant futuro
-substituira somente a dependencia de identidade. Schemas de mutacao HTTP nao
-sao entidades persistidas; as respostas de leitura usam read models da
-aplicacao, nunca registros SQLAlchemy.
+O adaptador atual combina usuario e bearer configurados por ambiente. Ele fica
+em `127.0.0.1` e usa `TrustedHost`, CSP, `no-store`, token em `sessionStorage` e
+comparacao em tempo constante. Esse adaptador permanece exclusivo de
+desenvolvimento e nao e autenticacao de producao.
+
+Um provedor multi-tenant futuro substituira o autenticador no composition root,
+sem mudar dominio ou casos de uso. O vinculo entre identidade externa e `User`
+interno sera persistido somente depois da escolha da estrategia real. Schemas de
+mutacao HTTP nao sao entidades persistidas; as respostas de leitura usam read
+models da aplicacao, nunca registros SQLAlchemy.
 
 ### Reports
 

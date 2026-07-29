@@ -1,8 +1,7 @@
-"""FastAPI composition root for the authenticated local dashboard."""
+"""FastAPI composition root for the authenticated dashboard."""
 
 from __future__ import annotations
 
-import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -28,6 +27,11 @@ from sqlalchemy import Engine
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from job_hunter.api.authentication import (
+    AuthenticatedPrincipal,
+    BearerAuthenticator,
+    LocalBearerAuthenticator,
+)
 from job_hunter.api.schemas import (
     EvaluateOpportunityRequest,
     EvaluateOpportunityResponse,
@@ -122,9 +126,15 @@ _static_root = Path(__file__).with_name("static")
 
 
 class _Container:
-    def __init__(self, settings: ApiSettings, engine: Engine) -> None:
+    def __init__(
+        self,
+        settings: ApiSettings,
+        engine: Engine,
+        authenticator: BearerAuthenticator,
+    ) -> None:
         self.settings = settings
         self.engine = engine
+        self.authenticator = authenticator
         self.rules = load_business_rules(settings.rules_path)
         self.profile = ProfileService(SqlAlchemyProfileUnitOfWorkFactory(engine))
         self.catalog = CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine))
@@ -135,27 +145,26 @@ class _Container:
         self.dashboard = DashboardQueryService(SqlAlchemyDashboardQueryRepository(engine))
 
 
-async def _current_user(
+async def _current_principal(
     request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
         Depends(_bearer),
     ],
-) -> UUID:
+) -> AuthenticatedPrincipal:
     container = cast(_Container, request.app.state.container)
-    supplied = credentials.credentials if credentials is not None else ""
-    expected = container.settings.local_api_token.get_secret_value()
-    if (
-        credentials is None
-        or credentials.scheme.casefold() != "bearer"
-        or not secrets.compare_digest(supplied, expected)
-    ):
+    principal = (
+        container.authenticator.authenticate(credentials.credentials)
+        if credentials is not None and credentials.scheme.casefold() == "bearer"
+        else None
+    )
+    if principal is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="valid local bearer token required",
+            detail="valid bearer credential required",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return container.settings.local_user_id
+    return principal
 
 
 def _source_name(raw_value: str | None, fallback: str) -> str:
@@ -182,11 +191,16 @@ def create_app(
     settings: ApiSettings | None = None,
     *,
     engine: Engine | None = None,
+    authenticator: BearerAuthenticator | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings.from_environment()
     owns_engine = engine is None
     resolved_engine = engine or create_database_engine(resolved_settings.database_url)
-    container = _Container(resolved_settings, resolved_engine)
+    resolved_authenticator = authenticator or LocalBearerAuthenticator(
+        user_id=resolved_settings.local_user_id,
+        token=resolved_settings.local_api_token.get_secret_value(),
+    )
+    container = _Container(resolved_settings, resolved_engine, resolved_authenticator)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -262,8 +276,10 @@ def create_app(
         return {"status": "ok"}
 
     @application.get("/api/v1/session", response_model=DashboardSession)
-    def session(user_id: Annotated[UUID, Depends(_current_user)]) -> DashboardSession:
-        result = container.dashboard.get_session(user_id)
+    def session(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> DashboardSession:
+        result = container.dashboard.get_session(principal.user_id)
         if result is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -273,7 +289,7 @@ def create_app(
 
     @application.get("/api/v1/opportunities", response_model=OpportunityPage)
     def list_opportunities(
-        user_id: Annotated[UUID, Depends(_current_user)],
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
         search: Annotated[str | None, Query(max_length=200)] = None,
         decision: OpportunityDecision | None = None,
         availability: JobAvailability | None = None,
@@ -282,7 +298,7 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
     ) -> OpportunityPage:
         return container.dashboard.list_opportunities(
-            user_id,
+            principal.user_id,
             filters=DashboardFilters(
                 search=search,
                 decision=decision,
@@ -299,9 +315,9 @@ def create_app(
     )
     def get_opportunity(
         opportunity_id: UUID,
-        user_id: Annotated[UUID, Depends(_current_user)],
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
     ) -> OpportunityDetail:
-        return require_opportunity(user_id, opportunity_id)
+        return require_opportunity(principal.user_id, opportunity_id)
 
     @application.post(
         "/api/v1/profile/import",
@@ -309,19 +325,19 @@ def create_app(
     )
     def import_profile(
         document: Annotated[bytes, Body(media_type="application/toml")],
-        user_id: Annotated[UUID, Depends(_current_user)],
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
         source_name: Annotated[str | None, Header(alias="X-Source-Name")] = None,
     ) -> ProfileImportResponse:
         command = build_profile_import_from_toml(
             document,
             source_reference=_source_name(source_name, "profile.toml"),
             recorded_at=datetime.now(UTC),
-            actor="local-dashboard",
+            actor=principal.audit_actor,
         )
-        if command.user_id != user_id:
+        if command.user_id != principal.user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="profile user does not match the authenticated local user",
+                detail="profile user does not match the authenticated user",
             )
         result = container.profile.import_profile(command)
         return ProfileImportResponse(
@@ -338,7 +354,7 @@ def create_app(
     )
     def import_opportunity(
         document: Annotated[bytes, Body(media_type="application/toml")],
-        user_id: Annotated[UUID, Depends(_current_user)],
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
         source_name: Annotated[str | None, Header(alias="X-Source-Name")] = None,
     ) -> JobImportResponse:
         command = build_manual_job_import_from_toml(
@@ -346,10 +362,10 @@ def create_app(
             source_reference=_source_name(source_name, "job.toml"),
             recorded_at=datetime.now(UTC),
         )
-        if command.user_id != user_id:
+        if command.user_id != principal.user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="job import user does not match the authenticated local user",
+                detail="job import user does not match the authenticated user",
             )
         result = container.catalog.import_manual_job(command)
         return JobImportResponse(
@@ -365,8 +381,9 @@ def create_app(
     def evaluate_opportunity(
         opportunity_id: UUID,
         payload: EvaluateOpportunityRequest,
-        user_id: Annotated[UUID, Depends(_current_user)],
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
     ) -> EvaluateOpportunityResponse:
+        user_id = principal.user_id
         detail = require_opportunity(user_id, opportunity_id)
         evaluated_at = datetime.now(UTC)
         result = container.matching.evaluate_opportunity(
@@ -394,8 +411,9 @@ def create_app(
     def set_decision(
         opportunity_id: UUID,
         payload: SetDecisionRequest,
-        user_id: Annotated[UUID, Depends(_current_user)],
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
     ) -> SetDecisionResponse:
+        user_id = principal.user_id
         detail = require_opportunity(user_id, opportunity_id)
         result = container.interactions.set_decision(
             SetOpportunityDecisionCommand(
@@ -406,7 +424,7 @@ def create_app(
                 decision=payload.decision,
                 expected_revision=payload.expected_revision,
                 changed_at=datetime.now(UTC),
-                actor="local-dashboard",
+                actor=principal.audit_actor,
                 reason=payload.reason,
             )
         )
@@ -423,8 +441,9 @@ def create_app(
     def record_manual_application(
         opportunity_id: UUID,
         payload: RecordManualApplicationRequest,
-        user_id: Annotated[UUID, Depends(_current_user)],
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
     ) -> RecordManualApplicationResponse:
+        user_id = principal.user_id
         detail = require_opportunity(user_id, opportunity_id)
         recorded_at = datetime.now(UTC)
         if payload.applied_at > recorded_at:
@@ -441,7 +460,7 @@ def create_app(
                 source_posting_id=payload.source_posting_id,
                 applied_at=payload.applied_at,
                 recorded_at=recorded_at,
-                actor="local-dashboard",
+                actor=principal.audit_actor,
                 note=payload.note,
             )
         )
