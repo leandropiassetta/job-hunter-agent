@@ -4,6 +4,9 @@ from job_hunter.infrastructure.database.catalog_uow import (
     SqlAlchemyCatalogUnitOfWorkFactory,
 )
 from job_hunter.infrastructure.database.engine import create_database_engine
+from job_hunter.infrastructure.database.identity_uow import (
+    SqlAlchemyIdentityUnitOfWorkFactory,
+)
 from job_hunter.infrastructure.database.matching_uow import (
     SqlAlchemyMatchingUnitOfWorkFactory,
 )
@@ -19,6 +22,7 @@ from job_hunter.infrastructure.database.profile_uow import (
 
 __all__ = [
     "SqlAlchemyCatalogUnitOfWorkFactory",
+    "SqlAlchemyIdentityUnitOfWorkFactory",
     "SqlAlchemyMatchingUnitOfWorkFactory",
     "SqlAlchemyOpportunityInteractionUnitOfWorkFactory",
     "SqlAlchemyOperationalUnitOfWorkFactory",

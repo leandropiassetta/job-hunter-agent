@@ -4,8 +4,8 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8 e a Etapa 9A entregam uma
-base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A e a Etapa 9B1
+entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -71,6 +71,10 @@ base deterministica local:
 - adaptador bearer local isolado do contrato de autenticacao de producao;
 - testes multi-tenant que impedem enumeracao e alteracao de oportunidades
   privadas entre usuarios;
+- vinculos OIDC persistentes sem usar e-mail como identidade;
+- sessoes opacas com expiracao, revogacao e somente hashes de token e CSRF no
+  PostgreSQL;
+- autenticador de sessao e protecao CSRF prontos para o fluxo OIDC do navegador;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -86,10 +90,10 @@ candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 9B, selecionara e integrara identidade publica,
-sessao, revogacao e onboarding. Os incrementos seguintes da Etapa 9 cobrirao
-deploy reproduzivel, backup e restauracao, observabilidade, retencao e expurgo.
-Navegacao e IA continuam nas etapas posteriores.
+O proximo incremento, Etapa 9B2, conectara Authorization Code com PKCE,
+login/callback/logout e cookies seguros ao dashboard. Os incrementos seguintes
+da Etapa 9 cobrirao deploy reproduzivel, backup e restauracao, observabilidade,
+retencao e expurgo. Navegacao e IA continuam nas etapas posteriores.
 
 ## Principios
 

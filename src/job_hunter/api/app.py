@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -28,9 +29,12 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from job_hunter.api.authentication import (
+    CSRF_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
     AuthenticatedPrincipal,
     BearerAuthenticator,
     LocalBearerAuthenticator,
+    SessionAuthenticator,
 )
 from job_hunter.api.schemas import (
     EvaluateOpportunityRequest,
@@ -58,6 +62,16 @@ from job_hunter.application.dashboard import (
     DashboardSession,
     OpportunityDetail,
     OpportunityPage,
+)
+from job_hunter.application.identity import hash_session_secret
+from job_hunter.application.identity_errors import (
+    IdentityAccessDeniedError,
+    IdentityConcurrencyError,
+    IdentityConflictError,
+    IdentityDuplicateError,
+    IdentityError,
+    IdentityNotFoundError,
+    IdentityPersistenceError,
 )
 from job_hunter.application.matching import (
     EvaluateOpportunityCommand,
@@ -130,11 +144,13 @@ class _Container:
         self,
         settings: ApiSettings,
         engine: Engine,
-        authenticator: BearerAuthenticator,
+        bearer_authenticator: BearerAuthenticator | None,
+        session_authenticator: SessionAuthenticator | None,
     ) -> None:
         self.settings = settings
         self.engine = engine
-        self.authenticator = authenticator
+        self.bearer_authenticator = bearer_authenticator
+        self.session_authenticator = session_authenticator
         self.rules = load_business_rules(settings.rules_path)
         self.profile = ProfileService(SqlAlchemyProfileUnitOfWorkFactory(engine))
         self.catalog = CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine))
@@ -151,11 +167,42 @@ async def _current_principal(
         HTTPAuthorizationCredentials | None,
         Depends(_bearer),
     ],
+    csrf_token: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,
 ) -> AuthenticatedPrincipal:
     container = cast(_Container, request.app.state.container)
+    raw_session = request.cookies.get(SESSION_COOKIE_NAME)
+    authenticated_session = (
+        container.session_authenticator.authenticate(
+            raw_session,
+            authenticated_at=datetime.now(UTC),
+        )
+        if container.session_authenticator is not None and raw_session is not None
+        else None
+    )
+    if authenticated_session is not None:
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            csrf_cookie = request.cookies.get(CSRF_COOKIE_NAME)
+            if (
+                csrf_token is None
+                or csrf_cookie is None
+                or not secrets.compare_digest(csrf_token, csrf_cookie)
+                or not secrets.compare_digest(
+                    hash_session_secret(csrf_token),
+                    authenticated_session.csrf_sha256,
+                )
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="valid CSRF token required",
+                )
+        return authenticated_session.principal
     principal = (
-        container.authenticator.authenticate(credentials.credentials)
-        if credentials is not None and credentials.scheme.casefold() == "bearer"
+        container.bearer_authenticator.authenticate(credentials.credentials)
+        if (
+            container.bearer_authenticator is not None
+            and credentials is not None
+            and credentials.scheme.casefold() == "bearer"
+        )
         else None
     )
     if principal is None:
@@ -192,15 +239,29 @@ def create_app(
     *,
     engine: Engine | None = None,
     authenticator: BearerAuthenticator | None = None,
+    session_authenticator: SessionAuthenticator | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings.from_environment()
     owns_engine = engine is None
     resolved_engine = engine or create_database_engine(resolved_settings.database_url)
-    resolved_authenticator = authenticator or LocalBearerAuthenticator(
-        user_id=resolved_settings.local_user_id,
-        token=resolved_settings.local_api_token.get_secret_value(),
+    resolved_bearer_authenticator = (
+        authenticator
+        if authenticator is not None
+        else (
+            None
+            if session_authenticator is not None
+            else LocalBearerAuthenticator(
+                user_id=resolved_settings.local_user_id,
+                token=resolved_settings.local_api_token.get_secret_value(),
+            )
+        )
     )
-    container = _Container(resolved_settings, resolved_engine, resolved_authenticator)
+    container = _Container(
+        resolved_settings,
+        resolved_engine,
+        resolved_bearer_authenticator,
+        session_authenticator,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -266,6 +327,7 @@ def create_app(
         CatalogError,
         MatchingError,
         OpportunityInteractionError,
+        IdentityError,
         LocalProfileImportError,
         LocalJobImportError,
     ):
@@ -490,6 +552,7 @@ async def _domain_error_handler(_: Request, error: Exception) -> Response:
             CatalogNotFoundError,
             MatchingNotFoundError,
             OpportunityInteractionNotFoundError,
+            IdentityNotFoundError,
         ),
     ):
         code = status.HTTP_404_NOT_FOUND
@@ -506,9 +569,14 @@ async def _domain_error_handler(_: Request, error: Exception) -> Response:
             OpportunityInteractionConflictError,
             OpportunityInteractionDuplicateError,
             OpportunityInteractionConcurrencyError,
+            IdentityConflictError,
+            IdentityDuplicateError,
+            IdentityConcurrencyError,
         ),
     ):
         code = status.HTTP_409_CONFLICT
+    elif isinstance(error, IdentityAccessDeniedError):
+        code = status.HTTP_403_FORBIDDEN
     elif isinstance(
         error,
         (
@@ -524,6 +592,7 @@ async def _domain_error_handler(_: Request, error: Exception) -> Response:
             CatalogPersistenceError,
             MatchingPersistenceError,
             OpportunityInteractionPersistenceError,
+            IdentityPersistenceError,
         ),
     ):
         return _json_error(

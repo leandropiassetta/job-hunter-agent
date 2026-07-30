@@ -2,8 +2,8 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8 e a Etapa 9A
-  estao concluidos.
+- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A e a
+  Etapa 9B1 estao concluidos.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -30,8 +30,10 @@
 - A Etapa 9A introduz principal autenticado e uma porta de autenticacao
   substituivel. O bearer local permanece restrito a desenvolvimento e nao e
   autenticacao SaaS.
-- O proximo incremento e a Etapa 9B: selecionar e integrar identidade publica,
-  sessao, revogacao e onboarding. Deploy, backup, observabilidade, retencao e
+- A Etapa 9B1 persiste vinculos OIDC exatos e sessoes opacas com expiracao,
+  revogacao e CSRF; somente hashes dos segredos entram no banco.
+- O proximo incremento e a Etapa 9B2: integrar Authorization Code com PKCE,
+  cookies seguros e o dashboard. Deploy, backup, observabilidade, retencao e
   expurgo continuam nos incrementos seguintes da Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
@@ -41,6 +43,10 @@
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Toda operacao HTTP privada deriva `user_id` do principal autenticado; valores
   enviados pelo cliente nunca definem ownership.
+- Identidades externas usam `(issuer, subject)` exatos; nunca vincular contas
+  automaticamente por e-mail nem substituir o `user_id` pelo subject externo.
+- Tokens de sessao e CSRF so podem ser persistidos como hashes; credenciais OIDC
+  nao pertencem ao estado de sessao do produto.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
 - Ao concluir mudancas validadas, criar commit e fazer push da branch atual por padrao, salvo instrucao contraria do usuario.

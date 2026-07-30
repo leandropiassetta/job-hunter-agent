@@ -11,6 +11,13 @@ from job_hunter.application.catalog_errors import (
     CatalogPersistenceError,
     CatalogReferenceError,
 )
+from job_hunter.application.identity_errors import (
+    IdentityConcurrencyError,
+    IdentityConflictError,
+    IdentityDuplicateError,
+    IdentityPersistenceError,
+    IdentityReferenceError,
+)
 from job_hunter.application.matching_errors import (
     MatchingConcurrencyError,
     MatchingConflictError,
@@ -79,6 +86,32 @@ def raise_profile_store_error(error: SQLAlchemyError) -> NoReturn:
             ) from error
 
     raise ProfilePersistenceError("profile operational store failed") from error
+
+
+def raise_identity_store_error(error: SQLAlchemyError) -> NoReturn:
+    if isinstance(error, IntegrityError):
+        constraint = _constraint_name(error)
+        if constraint in {
+            "pk_identity_external_bindings",
+            "pk_identity_web_sessions",
+            "uq_identity_external_issuer_subject",
+            "uq_identity_web_session_token_hash",
+        }:
+            raise IdentityDuplicateError("identity or session already exists") from error
+        if constraint is not None and constraint.startswith("fk_identity_"):
+            raise IdentityReferenceError(
+                "identity record references missing or foreign state"
+            ) from error
+        raise IdentityConflictError("identity data violates a persistence invariant") from error
+
+    if isinstance(error, OperationalError):
+        sqlstate = getattr(error.orig, "sqlstate", None)
+        if sqlstate in _TRANSIENT_SQLSTATES:
+            raise IdentityConcurrencyError(
+                "identity transaction failed because of a transient conflict"
+            ) from error
+
+    raise IdentityPersistenceError("identity operational store failed") from error
 
 
 def raise_catalog_store_error(error: SQLAlchemyError) -> NoReturn:

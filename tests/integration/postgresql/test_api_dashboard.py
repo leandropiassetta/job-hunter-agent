@@ -10,8 +10,18 @@ from pydantic import SecretStr
 from sqlalchemy import Engine
 
 from job_hunter.api import create_app
-from job_hunter.api.authentication import AuthenticatedPrincipal
+from job_hunter.api.authentication import (
+    CSRF_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
+    AuthenticatedPrincipal,
+    PersistentSessionAuthenticator,
+)
 from job_hunter.api.settings import ApiSettings
+from job_hunter.application.identity import (
+    IdentityService,
+    SignInExternalIdentityCommand,
+)
+from job_hunter.infrastructure.database import SqlAlchemyIdentityUnitOfWorkFactory
 
 pytestmark = pytest.mark.postgresql
 
@@ -276,6 +286,78 @@ def test_authenticated_principal_cannot_enumerate_or_change_another_tenant(
     ]
     assert foreign_detail.status_code == 404
     assert foreign_change.status_code == 404
+
+
+def test_persistent_session_authentication_requires_csrf_for_mutations(
+    postgresql_engine: Engine,
+) -> None:
+    authenticated_at = datetime.now(UTC) - timedelta(minutes=1)
+    identities = IdentityService(SqlAlchemyIdentityUnitOfWorkFactory(postgresql_engine))
+    issued = identities.sign_in(
+        SignInExternalIdentityCommand(
+            issuer="https://identity.example.test",
+            subject="api-session-fictitious-subject",
+            account_display_name="Pessoa Ficticia",
+            authenticated_at=authenticated_at,
+            session_expires_at=authenticated_at + timedelta(hours=8),
+            allow_registration=True,
+        )
+    )
+    profile_document = (
+        Path("config/profile_import.example.toml")
+        .read_text(encoding="utf-8")
+        .replace(str(_USER_ID), str(issued.user.user_id))
+        .encode()
+    )
+
+    with TestClient(
+        create_app(
+            _settings(),
+            engine=postgresql_engine,
+            session_authenticator=PersistentSessionAuthenticator(identities),
+        ),
+        base_url="https://testserver",
+    ) as client:
+        raw_session_token = issued.raw_session_token.get_secret_value()
+        raw_csrf_token = issued.raw_csrf_token.get_secret_value()
+        client.cookies.set(SESSION_COOKIE_NAME, raw_session_token)
+        client.cookies.set(CSRF_COOKIE_NAME, raw_csrf_token)
+        read_before_profile = client.get("/api/v1/session")
+        missing_csrf = client.post(
+            "/api/v1/profile/import",
+            headers={"Content-Type": "application/toml"},
+            content=profile_document,
+        )
+        wrong_csrf = client.post(
+            "/api/v1/profile/import",
+            headers={
+                "Content-Type": "application/toml",
+                "X-CSRF-Token": "fictitious-but-incorrect-csrf-token",
+            },
+            content=profile_document,
+        )
+        imported = client.post(
+            "/api/v1/profile/import",
+            headers={
+                "Content-Type": "application/toml",
+                "X-CSRF-Token": raw_csrf_token,
+            },
+            content=profile_document,
+        )
+        client.cookies.delete(SESSION_COOKIE_NAME)
+        client.cookies.delete(CSRF_COOKIE_NAME)
+        bearer_is_disabled = client.get(
+            "/api/v1/session",
+            headers={"Authorization": f"Bearer {_TOKEN}"},
+        )
+
+    assert read_before_profile.status_code == 200
+    assert read_before_profile.json()["user_id"] == str(issued.user.user_id)
+    assert read_before_profile.json()["active_resume_version"] is None
+    assert missing_csrf.status_code == 403
+    assert wrong_csrf.status_code == 403
+    assert imported.status_code == 200, imported.text
+    assert bearer_is_disabled.status_code == 401
 
 
 def test_dashboard_cursor_keeps_unevaluated_opportunities_visible(

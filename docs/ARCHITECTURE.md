@@ -3,13 +3,15 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2 e as Etapas 1 a 8 implementam dominio, configuracao,
+Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A e a Etapa 9B1 implementam dominio, configuracao,
 consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
 canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
-uma primeira fonte publica permitida com sincronizacao operacional.
+uma primeira fonte publica permitida com sincronizacao operacional, alem da
+fronteira de identidade e do lifecycle persistente de sessoes.
 
-O proximo incremento, Etapa 9, adicionara os controles operacionais do beta
-publico. IA e Playwright entram depois, na ordem definida pelo roadmap.
+O proximo incremento, Etapa 9B2, conectara o fluxo OIDC ao navegador. Os demais
+controles operacionais do beta publico continuam na Etapa 9. IA e Playwright
+entram depois, na ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 
@@ -395,9 +397,12 @@ desenvolvimento e nao e autenticacao de producao.
 
 Um provedor multi-tenant futuro substituira o autenticador no composition root,
 sem mudar dominio ou casos de uso. O vinculo entre identidade externa e `User`
-interno sera persistido somente depois da escolha da estrategia real. Schemas de
-mutacao HTTP nao sao entidades persistidas; as respostas de leitura usam read
-models da aplicacao, nunca registros SQLAlchemy.
+interno agora e persistido por `(issuer, subject)` sem usar e-mail como chave.
+Sessoes opacas possuem expiracao e revogacao server-side; somente hashes do
+token e do segredo anti-CSRF chegam ao banco. O adaptador HTTP valida sessao e
+CSRF, enquanto emissao de cookies e Authorization Code com PKCE pertencem a
+Etapa 9B2. Schemas de mutacao HTTP nao sao entidades persistidas; as respostas
+de leitura usam read models da aplicacao, nunca registros SQLAlchemy.
 
 ### Reports
 

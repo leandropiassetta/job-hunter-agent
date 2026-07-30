@@ -430,6 +430,8 @@ Limitacoes conhecidas:
 
 #### Etapa 9B - Identidade publica e sessao
 
+**Status:** em andamento.
+
 Escopo:
 
 - selecionar por ADR um mecanismo de identidade adequado ao dashboard web;
@@ -441,6 +443,46 @@ Escopo:
 
 Esta etapa nao deve ser iniciada escolhendo tabelas ou bibliotecas antes da
 decisao do mecanismo e do ambiente de deploy.
+
+##### Etapa 9B1 - Lifecycle de identidade e sessao
+
+**Status:** concluida.
+
+Entregue:
+
+- ADR que seleciona OIDC Authorization Code com PKCE e sessao opaca server-side;
+- vinculo unico e revisionado de `(issuer, subject)` ao `User` interno;
+- vinculo manual para usuario existente e registro automatico somente por
+  politica explicita;
+- proibicao de vinculo automatico por e-mail;
+- Unit of Work atomica com Profile em memoria e PostgreSQL;
+- sessoes com expiracao absoluta, revogacao e hashes independentes de token e
+  CSRF;
+- revogacao de identidade que invalida todas as sessoes;
+- bloqueios concorrentes que impedem login de sobrescrever revogacao;
+- autenticador HTTP de sessao e verificacao anti-CSRF para mutacoes;
+- migration reversivel e testes de persistencia, concorrencia e isolamento.
+
+Limitacoes conhecidas:
+
+- ainda nao ha redirect, callback, logout HTTP ou integracao com IdP;
+- cookies seguros ainda nao sao emitidos pelo dashboard;
+- registro publico permanecera desabilitado ate configuracao explicita;
+- expirados ainda nao possuem rotina de expurgo;
+- o dashboard local continua usando bearer em `sessionStorage`.
+
+##### Etapa 9B2 - Fluxo OIDC no navegador
+
+Escopo:
+
+- integrar Authorization Code e PKCE por um cliente OIDC mantido;
+- validar assinatura, issuer, audience, expiracao, state e nonce;
+- usar base URL e hosts explicitos sem confiar em cabecalhos arbitrarios;
+- emitir cookies `HttpOnly`, `Secure`, `SameSite` e `__Host-` sem tokens OIDC;
+- implementar login, callback, logout e tratamento seguro de falhas;
+- remover o token do `sessionStorage` no modo publico;
+- testar o fluxo com provedor falso local e realizar smoke test com um IdP
+  configurado fora do Git.
 
 ### Etapa 10 - Porta de IA em shadow mode
 
