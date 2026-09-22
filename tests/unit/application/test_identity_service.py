@@ -84,6 +84,27 @@ def test_registration_atomically_creates_user_binding_and_hashed_session() -> No
     assert validated.user == issued.user
 
 
+def test_registration_name_is_required_only_when_identity_is_new() -> None:
+    service, _ = _service()
+    missing_name = _sign_in(service, allow_registration=True).model_copy(
+        update={"account_display_name": None}
+    )
+
+    with pytest.raises(IdentityAccessDeniedError, match="provider-supplied"):
+        service.sign_in(missing_name)
+
+    service.sign_in(_sign_in(service, allow_registration=True))
+    repeated = service.sign_in(
+        missing_name.model_copy(
+            update={
+                "authenticated_at": _NOW + timedelta(minutes=1),
+                "session_expires_at": _NOW + timedelta(hours=8, minutes=1),
+            }
+        )
+    )
+    assert not repeated.registered_user
+
+
 def test_existing_user_can_be_bound_without_linking_by_email() -> None:
     service, factory = _service()
     factory.profiles.save_user(

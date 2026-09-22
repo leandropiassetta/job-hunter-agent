@@ -5,7 +5,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, cast
 from uuid import UUID
@@ -21,10 +21,12 @@ from fastapi import (
     Response,
     status,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
+from pydantic import SecretStr
 from sqlalchemy import Engine
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -34,6 +36,7 @@ from job_hunter.api.authentication import (
     AuthenticatedPrincipal,
     BearerAuthenticator,
     LocalBearerAuthenticator,
+    PersistentSessionAuthenticator,
     SessionAuthenticator,
 )
 from job_hunter.api.schemas import (
@@ -46,7 +49,7 @@ from job_hunter.api.schemas import (
     SetDecisionRequest,
     SetDecisionResponse,
 )
-from job_hunter.api.settings import ApiSettings
+from job_hunter.api.settings import ApiSettings, AuthenticationMode
 from job_hunter.application.catalog import CatalogService
 from job_hunter.application.catalog_errors import (
     CatalogConcurrencyError,
@@ -63,7 +66,12 @@ from job_hunter.application.dashboard import (
     OpportunityDetail,
     OpportunityPage,
 )
-from job_hunter.application.identity import hash_session_secret
+from job_hunter.application.identity import (
+    IdentityService,
+    RevokeWebSessionCommand,
+    SignInExternalIdentityCommand,
+    hash_session_secret,
+)
 from job_hunter.application.identity_errors import (
     IdentityAccessDeniedError,
     IdentityConcurrencyError,
@@ -85,6 +93,13 @@ from job_hunter.application.matching_errors import (
     MatchingNotFoundError,
     MatchingPersistenceError,
 )
+from job_hunter.application.oidc_authorization import (
+    ConsumeOidcAuthorizationCommand,
+    OidcAuthorizationService,
+    OidcSecretProtector,
+    StartOidcAuthorizationCommand,
+)
+from job_hunter.application.oidc_client import OidcClient, OidcClientError
 from job_hunter.application.opportunity_errors import (
     OpportunityInteractionConcurrencyError,
     OpportunityInteractionConflictError,
@@ -112,8 +127,10 @@ from job_hunter.domain.enums import (
     MatchAnalysisStatus,
     OpportunityDecision,
 )
+from job_hunter.infrastructure.authlib_oidc import AuthlibOidcClient
 from job_hunter.infrastructure.database import (
     SqlAlchemyCatalogUnitOfWorkFactory,
+    SqlAlchemyIdentityUnitOfWorkFactory,
     SqlAlchemyMatchingUnitOfWorkFactory,
     SqlAlchemyOpportunityInteractionUnitOfWorkFactory,
     SqlAlchemyProfileUnitOfWorkFactory,
@@ -134,6 +151,7 @@ from job_hunter.infrastructure.local_profile_import import (
     ProfileImportFileTooLargeError,
     build_profile_import_from_toml,
 )
+from job_hunter.infrastructure.oidc_secret_protector import FernetOidcSecretProtector
 
 _bearer = HTTPBearer(auto_error=False)
 _static_root = Path(__file__).with_name("static")
@@ -146,11 +164,17 @@ class _Container:
         engine: Engine,
         bearer_authenticator: BearerAuthenticator | None,
         session_authenticator: SessionAuthenticator | None,
+        identities: IdentityService | None,
+        oidc_authorizations: OidcAuthorizationService | None,
+        oidc_client: OidcClient | None,
     ) -> None:
         self.settings = settings
         self.engine = engine
         self.bearer_authenticator = bearer_authenticator
         self.session_authenticator = session_authenticator
+        self.identities = identities
+        self.oidc_authorizations = oidc_authorizations
+        self.oidc_client = oidc_client
         self.rules = load_business_rules(settings.rules_path)
         self.profile = ProfileService(SqlAlchemyProfileUnitOfWorkFactory(engine))
         self.catalog = CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine))
@@ -181,6 +205,21 @@ async def _current_principal(
     )
     if authenticated_session is not None:
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            if container.settings.authentication_mode is AuthenticationMode.OIDC:
+                origin = request.headers.get("Origin")
+                expected_origin = container.settings.public_origin
+                if (
+                    origin is None
+                    or expected_origin is None
+                    or not secrets.compare_digest(
+                        origin,
+                        expected_origin,
+                    )
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="same-origin request required",
+                    )
             csrf_cookie = request.cookies.get(CSRF_COOKIE_NAME)
             if (
                 csrf_token is None
@@ -208,8 +247,7 @@ async def _current_principal(
     if principal is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="valid bearer credential required",
-            headers={"WWW-Authenticate": "Bearer"},
+            detail="authentication required",
         )
     return principal
 
@@ -240,27 +278,63 @@ def create_app(
     engine: Engine | None = None,
     authenticator: BearerAuthenticator | None = None,
     session_authenticator: SessionAuthenticator | None = None,
+    oidc_client: OidcClient | None = None,
+    oidc_secret_protector: OidcSecretProtector | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings.from_environment()
     owns_engine = engine is None
     resolved_engine = engine or create_database_engine(resolved_settings.database_url)
-    resolved_bearer_authenticator = (
-        authenticator
-        if authenticator is not None
-        else (
-            None
-            if session_authenticator is not None
-            else LocalBearerAuthenticator(
+    identities: IdentityService | None = None
+    oidc_authorizations: OidcAuthorizationService | None = None
+    resolved_oidc_client: OidcClient | None = None
+    resolved_session_authenticator: SessionAuthenticator | None
+    if resolved_settings.authentication_mode is AuthenticationMode.OIDC:
+        identity_uow = SqlAlchemyIdentityUnitOfWorkFactory(resolved_engine)
+        identities = IdentityService(identity_uow)
+        assert resolved_settings.oidc_transaction_key is not None
+        protector = oidc_secret_protector or FernetOidcSecretProtector(
+            resolved_settings.oidc_transaction_key
+        )
+        oidc_authorizations = OidcAuthorizationService(identity_uow, protector)
+        assert resolved_settings.oidc_issuer is not None
+        assert resolved_settings.oidc_metadata_url is not None
+        assert resolved_settings.oidc_client_id is not None
+        assert resolved_settings.oidc_client_secret is not None
+        resolved_oidc_client = oidc_client or AuthlibOidcClient(
+            issuer=resolved_settings.oidc_issuer,
+            metadata_url=resolved_settings.oidc_metadata_url,
+            allowed_hosts=resolved_settings.oidc_allowed_hosts,
+            client_id=resolved_settings.oidc_client_id,
+            client_secret=resolved_settings.oidc_client_secret,
+            redirect_uri=resolved_settings.callback_url,
+            timeout_seconds=resolved_settings.oidc_http_timeout_seconds,
+            max_document_bytes=resolved_settings.oidc_max_document_bytes,
+        )
+        resolved_session_authenticator = session_authenticator or PersistentSessionAuthenticator(
+            identities
+        )
+        resolved_bearer_authenticator = None
+    else:
+        resolved_session_authenticator = session_authenticator
+        if authenticator is not None:
+            resolved_bearer_authenticator = authenticator
+        elif session_authenticator is not None:
+            resolved_bearer_authenticator = None
+        else:
+            assert resolved_settings.local_user_id is not None
+            assert resolved_settings.local_api_token is not None
+            resolved_bearer_authenticator = LocalBearerAuthenticator(
                 user_id=resolved_settings.local_user_id,
                 token=resolved_settings.local_api_token.get_secret_value(),
             )
-        )
-    )
     container = _Container(
         resolved_settings,
         resolved_engine,
         resolved_bearer_authenticator,
-        session_authenticator,
+        resolved_session_authenticator,
+        identities,
+        oidc_authorizations,
+        resolved_oidc_client,
     )
 
     @asynccontextmanager
@@ -277,7 +351,7 @@ def create_app(
     application.state.container = container
     application.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["127.0.0.1", "localhost", "testserver"],
+        allowed_hosts=list(resolved_settings.trusted_hosts),
     )
 
     @application.middleware("http")
@@ -290,10 +364,14 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; "
-            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
+            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+            "base-uri 'none'; object-src 'none'; form-action 'self'"
         )
+        if resolved_settings.authentication_mode is AuthenticationMode.OIDC:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
     def require_opportunity(user_id: UUID, opportunity_id: UUID) -> OpportunityDetail:
@@ -322,6 +400,13 @@ def create_app(
             "dashboard store is unavailable",
         )
 
+    @application.exception_handler(OidcClientError)
+    async def oidc_client_error_handler(_: Request, __: OidcClientError) -> Response:
+        return _json_error(
+            status.HTTP_502_BAD_GATEWAY,
+            "identity provider response could not be verified",
+        )
+
     for error_type in (
         ProfileError,
         CatalogError,
@@ -336,6 +421,149 @@ def create_app(
     @application.get("/api/health", include_in_schema=False)
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @application.get("/api/v1/auth/config", include_in_schema=False)
+    def authentication_configuration() -> dict[str, str]:
+        return {"mode": resolved_settings.authentication_mode.value}
+
+    @application.get("/auth/login", include_in_schema=False)
+    async def login() -> RedirectResponse:
+        if (
+            resolved_settings.authentication_mode is not AuthenticationMode.OIDC
+            or container.oidc_authorizations is None
+            or container.oidc_client is None
+            or resolved_settings.oidc_issuer is None
+            or resolved_settings.oidc_client_id is None
+        ):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+        created_at = datetime.now(UTC)
+        started = await run_in_threadpool(
+            container.oidc_authorizations.start,
+            StartOidcAuthorizationCommand(
+                issuer=resolved_settings.oidc_issuer,
+                client_id=resolved_settings.oidc_client_id,
+                redirect_uri=resolved_settings.callback_url,
+                created_at=created_at,
+                expires_at=created_at
+                + timedelta(seconds=resolved_settings.oidc_attempt_ttl_seconds),
+            ),
+        )
+        authorization_url = await container.oidc_client.create_authorization_url(
+            state=started.state,
+            nonce=started.secrets.nonce,
+            code_verifier=started.secrets.code_verifier,
+        )
+        return RedirectResponse(authorization_url, status_code=status.HTTP_303_SEE_OTHER)
+
+    @application.get("/auth/callback", include_in_schema=False)
+    async def oidc_callback(
+        state_value: Annotated[
+            str,
+            Query(alias="state", min_length=32, max_length=256),
+        ],
+        code: Annotated[str | None, Query(min_length=1, max_length=4096)] = None,
+        provider_error: Annotated[
+            str | None,
+            Query(alias="error", min_length=1, max_length=128),
+        ] = None,
+    ) -> RedirectResponse:
+        if (
+            resolved_settings.authentication_mode is not AuthenticationMode.OIDC
+            or container.oidc_authorizations is None
+            or container.oidc_client is None
+            or container.identities is None
+            or resolved_settings.oidc_issuer is None
+            or resolved_settings.oidc_client_id is None
+        ):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+        authenticated_at = datetime.now(UTC)
+        raw_state = SecretStr(state_value)
+        consumed = await run_in_threadpool(
+            container.oidc_authorizations.consume,
+            ConsumeOidcAuthorizationCommand(
+                state=raw_state,
+                expected_issuer=resolved_settings.oidc_issuer,
+                expected_client_id=resolved_settings.oidc_client_id,
+                expected_redirect_uri=resolved_settings.callback_url,
+                consumed_at=authenticated_at,
+            ),
+        )
+        if provider_error is not None:
+            return RedirectResponse("/?auth_error=denied", status_code=status.HTTP_303_SEE_OTHER)
+        if code is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="authorization code is required",
+            )
+        try:
+            verified = await container.oidc_client.exchange_code(
+                code=SecretStr(code),
+                state=raw_state,
+                nonce=consumed.secrets.nonce,
+                code_verifier=consumed.secrets.code_verifier,
+            )
+            issued = await run_in_threadpool(
+                container.identities.sign_in,
+                SignInExternalIdentityCommand(
+                    issuer=verified.issuer,
+                    subject=verified.subject,
+                    account_display_name=verified.display_name,
+                    authenticated_at=authenticated_at,
+                    session_expires_at=authenticated_at
+                    + timedelta(seconds=resolved_settings.oidc_session_ttl_seconds),
+                    allow_registration=resolved_settings.oidc_allow_registration,
+                ),
+            )
+        except (OidcClientError, IdentityNotFoundError, IdentityAccessDeniedError):
+            return RedirectResponse(
+                "/?auth_error=authentication_failed",
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        response = RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+        response.set_cookie(
+            SESSION_COOKIE_NAME,
+            issued.raw_session_token.get_secret_value(),
+            max_age=resolved_settings.oidc_session_ttl_seconds,
+            secure=True,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+        response.set_cookie(
+            CSRF_COOKIE_NAME,
+            issued.raw_csrf_token.get_secret_value(),
+            max_age=resolved_settings.oidc_session_ttl_seconds,
+            secure=True,
+            httponly=False,
+            samesite="lax",
+            path="/",
+        )
+        return response
+
+    @application.post("/api/v1/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+    def logout(
+        request: Request,
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> Response:
+        if container.identities is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+        raw_session = request.cookies.get(SESSION_COOKIE_NAME)
+        if raw_session is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="authentication required",
+            )
+        container.identities.revoke_session(
+            RevokeWebSessionCommand(
+                raw_session_token=SecretStr(raw_session),
+                revoked_at=datetime.now(UTC),
+                actor=principal.audit_actor,
+            )
+        )
+        response = Response(status_code=status.HTTP_204_NO_CONTENT)
+        response.delete_cookie(SESSION_COOKIE_NAME, secure=True, httponly=True, path="/")
+        response.delete_cookie(CSRF_COOKIE_NAME, secure=True, httponly=False, path="/")
+        return response
 
     @application.get("/api/v1/session", response_model=DashboardSession)
     def session(

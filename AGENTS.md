@@ -3,7 +3,8 @@
 ## Estado atual
 
 - A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A e a
-  Etapa 9B1 estao concluidos.
+  Etapa 9B1 estao concluidos; a Etapa 9B2 esta implementada e aguarda smoke
+  test com IdP real configurado fora do Git.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -32,8 +33,10 @@
   autenticacao SaaS.
 - A Etapa 9B1 persiste vinculos OIDC exatos e sessoes opacas com expiracao,
   revogacao e CSRF; somente hashes dos segredos entram no banco.
-- O proximo incremento e a Etapa 9B2: integrar Authorization Code com PKCE,
-  cookies seguros e o dashboard. Deploy, backup, observabilidade, retencao e
+- A Etapa 9B2 integra Authorization Code com PKCE, tentativa server-side de uso
+  unico, validacao local do ID token, cookies seguros e dashboard sem tokens.
+- O proximo incremento e a Etapa 9C: deploy privado reproduzivel, gestao de
+  segredos, backup, restauracao e smoke OIDC real. Observabilidade, retencao e
   expurgo continuam nos incrementos seguintes da Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.

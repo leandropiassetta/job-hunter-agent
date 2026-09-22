@@ -4,8 +4,8 @@ Fundacao de um sistema auditavel para descobrir, organizar e priorizar vagas pro
 
 ## Estado do projeto
 
-A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A e a Etapa 9B1
-entregam uma base deterministica local:
+A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a Etapa 9B1
+e a implementacao da Etapa 9B2 entregam uma base deterministica local:
 
 - pipeline ficticio de vagas, consolidacao, scoring e relatorios Markdown e CSV;
 - registro tipado e configuravel de fontes e estrategias de descoberta;
@@ -74,7 +74,11 @@ entregam uma base deterministica local:
 - vinculos OIDC persistentes sem usar e-mail como identidade;
 - sessoes opacas com expiracao, revogacao e somente hashes de token e CSRF no
   PostgreSQL;
-- autenticador de sessao e protecao CSRF prontos para o fluxo OIDC do navegador;
+- Authorization Code com PKCE, discovery restrito e validacao local de ID token;
+- tentativas OIDC curtas, de uso unico e persistidas com `state` em hash;
+- `nonce` e verificador PKCE criptografados fora do navegador;
+- login, callback e logout com sessao opaca e cookies `__Host-` seguros;
+- dashboard sem bearer ou tokens OIDC no JavaScript no modo publico;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -90,10 +94,10 @@ candidatura.
 
 ## Proximo incremento
 
-O proximo incremento, Etapa 9B2, conectara Authorization Code com PKCE,
-login/callback/logout e cookies seguros ao dashboard. Os incrementos seguintes
-da Etapa 9 cobrirao deploy reproduzivel, backup e restauracao, observabilidade,
-retencao e expurgo. Navegacao e IA continuam nas etapas posteriores.
+A Etapa 9B2 esta implementada e aguarda smoke test com um IdP real configurado
+fora do Git. O proximo incremento de codigo deve preparar deploy reproduzivel,
+gestao de segredos, backup e restauracao antes de expor o beta. Observabilidade,
+retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
 
 ## Principios
 
@@ -302,12 +306,35 @@ Abra `http://127.0.0.1:8000` e informe o token gerado. O dashboard permite:
 - salvar, marcar interesse ou ignorar uma oportunidade;
 - registrar uma candidatura manual no canal original.
 
-O servidor aceita somente loopback. O token fica em `sessionStorage`, nao deve
-ser commitado e nao substitui autenticacao de producao. Internamente ele resolve
+O servidor aceita somente loopback por padrao. O token fica apenas na memoria
+da pagina e precisa ser informado novamente apos recarregar; ele nao deve ser
+commitado e nao substitui autenticacao de producao. Internamente ele resolve
 um principal pela mesma porta que recebera o adaptador de identidade publica,
 mas nao possui sessao, revogacao ou onboarding. Preferencias ainda sao editadas
 no TOML local e ganham nova versao ao reimportar o documento; nao existe editor
 visual dedicado nesta etapa.
+
+### Dashboard com OIDC
+
+O modo publico exige PostgreSQL migrado, HTTPS na URL publica e um cliente OIDC
+confidencial configurado fora do Git. Copie apenas os nomes das variaveis da
+secao OIDC de `.env.example` para uma configuracao privada. A URL de callback a
+registrar no IdP e `${JOB_HUNTER_PUBLIC_BASE_URL}/auth/callback`.
+
+`JOB_HUNTER_OIDC_ALLOWED_HOSTS` e uma allowlist explicita para discovery,
+authorization, token e JWKS. O sistema nao deriva a origem publica de `Host` ou
+cabecalhos de proxy e nao segue redirecionamentos nesses documentos. O IdP deve
+publicar Authorization Code, PKCE S256, `client_secret_basic` e um algoritmo de
+assinatura assimetrico aceito.
+
+O cadastro permanece fechado por padrao. `JOB_HUNTER_OIDC_ALLOW_REGISTRATION=true`
+deve ser usado somente para um primeiro acesso deliberado em ambiente privado e
+controlado; depois, retorne para `false`. O sistema nunca vincula contas por
+e-mail. Um comando administrativo de vinculo previo ainda nao foi exposto.
+
+O navegador recebe apenas um identificador opaco de sessao `HttpOnly` e um
+segredo anti-CSRF separado. Tokens do IdP nao sao persistidos nem enviados ao
+dashboard. Logout encerra a sessao local, mas nao a sessao global no IdP.
 
 As credenciais acima sao apenas defaults locais ficticios e podem ser
 substituidas por variaveis fora do Git. Migrations seguem roll-forward como

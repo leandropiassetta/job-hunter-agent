@@ -95,16 +95,18 @@
     <dialog id="token-dialog">
       <form method="dialog" id="token-form">
         <div class="dialog-heading">
-          <h2>Acesso local</h2>
-          <p>Informe o token configurado em <code>JOB_HUNTER_LOCAL_API_TOKEN</code>.</p>
+          <h2 id="auth-dialog-title">Acesso local</h2>
+          <p id="auth-dialog-description">Informe o token de acesso local.</p>
         </div>
-        <label>
+        <label id="token-field">
           <span>Token</span>
           <input id="token-input" type="password" minlength="24" autocomplete="off" required>
         </label>
         <p class="form-error" id="token-error" role="alert"></p>
         <div class="dialog-actions">
-          <button class="button button-primary" value="default" type="submit">Conectar</button>
+          <button class="button button-primary" id="auth-submit" value="default" type="submit">
+            Conectar
+          </button>
         </div>
       </form>
     </dialog>

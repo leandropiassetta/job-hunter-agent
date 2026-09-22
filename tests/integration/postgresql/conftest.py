@@ -54,6 +54,7 @@ def empty_profile_tables(postgresql_engine: Engine) -> Iterator[None]:
         connection.execute(
             text(
                 "TRUNCATE TABLE manual_applications, "
+                "identity_oidc_authorization_attempts, "
                 "user_opportunity_state_changes, user_opportunity_states, "
                 "matching_reevaluation_attempts, matching_reevaluation_jobs, "
                 "source_sync_attempts, source_sync_states, source_sync_jobs, "

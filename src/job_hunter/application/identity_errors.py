@@ -31,3 +31,11 @@ class IdentityReferenceError(IdentityConflictError):
 
 class IdentityPersistenceError(IdentityError):
     """The identity operational store failed."""
+
+
+class OidcAuthorizationError(IdentityError):
+    """Base error for an OIDC authorization attempt."""
+
+
+class InvalidOidcAuthorizationError(OidcAuthorizationError):
+    """Authorization state is missing, expired, reused or inconsistent."""

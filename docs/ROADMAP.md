@@ -473,6 +473,8 @@ Limitacoes conhecidas:
 
 ##### Etapa 9B2 - Fluxo OIDC no navegador
 
+**Status:** implementacao concluida; smoke test com IdP real pendente.
+
 Escopo:
 
 - integrar Authorization Code e PKCE por um cliente OIDC mantido;
@@ -483,6 +485,43 @@ Escopo:
 - remover o token do `sessionStorage` no modo publico;
 - testar o fluxo com provedor falso local e realizar smoke test com um IdP
   configurado fora do Git.
+
+Entregue:
+
+- cliente Authlib com Authorization Code e PKCE S256;
+- discovery e JWKS limitados por HTTPS, allowlist de hosts, tamanho e ausencia
+  de redirecionamentos;
+- validacao de assinatura, issuer, audience, expiracao, `iat`, `state`, `nonce`,
+  `azp` e `at_hash` quando presente;
+- tentativa server-side de uso unico com hash do `state` e segredos efemeros
+  criptografados no PostgreSQL;
+- base URL publica e `TrustedHost` explicitos, sem confiar em cabecalhos de proxy;
+- login, callback e logout local com cookies `__Host-`, `Secure`, `SameSite=Lax`
+  e sessao `HttpOnly`;
+- verificacao de origem e double-submit CSRF ligado ao hash da sessao;
+- dashboard sem `sessionStorage`, bearer ou tokens OIDC no modo publico;
+- provedor falso e testes de issuer, allowlist, PKCE, replay, cookies e logout.
+
+Limitacoes conhecidas:
+
+- o smoke test com IdP real depende de credenciais e callback fora do Git;
+- logout local nao encerra a sessao global do IdP;
+- rotacao da chave de protecao invalida apenas tentativas OIDC ainda pendentes;
+- tentativas e sessoes expiradas aguardam a politica de retencao e expurgo;
+- cadastro automatico continua fechado por padrao e ainda nao ha comando
+  administrativo para vincular uma identidade antes do primeiro login.
+
+##### Etapa 9C - Deploy privado reproduzivel
+
+Escopo proposto:
+
+- definir imagem e processo de release imutaveis;
+- injetar credenciais OIDC e chave de transacao por secret manager;
+- terminar TLS em proxy controlado sem confiar em origem derivada de headers;
+- executar migration como etapa separada e roll-forward;
+- configurar health checks, graceful shutdown e limites de recursos;
+- automatizar backup e exercitar restauracao em ambiente isolado;
+- executar o smoke test OIDC real antes de liberar trafego.
 
 ### Etapa 10 - Porta de IA em shadow mode
 

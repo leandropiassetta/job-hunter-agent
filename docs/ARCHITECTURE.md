@@ -3,13 +3,15 @@
 ## 1. Status do documento
 
 Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A e a Etapa 9B1 implementam dominio, configuracao,
+Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a Etapa 9B1 e a
+implementacao da Etapa 9B2 implementam dominio, configuracao,
 consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
 canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
 uma primeira fonte publica permitida com sincronizacao operacional, alem da
 fronteira de identidade e do lifecycle persistente de sessoes.
 
-O proximo incremento, Etapa 9B2, conectara o fluxo OIDC ao navegador. Os demais
+O smoke test com um IdP real permanece pendente fora do Git. O proximo incremento
+prepara deploy privado reproduzivel, segredos, backup e restauracao. Os demais
 controles operacionais do beta publico continuam na Etapa 9. IA e Playwright
 entram depois, na ordem definida pelo roadmap.
 
@@ -385,23 +387,35 @@ Contera adaptadores para SQLAlchemy, PostgreSQL, HTTPX, cache, agenda, relogio e
 ### API
 
 FastAPI expoe os casos de uso estaveis e serve o dashboard. A camada HTTP
-depende de `BearerAuthenticator`, que resolve uma credencial verificada para um
+depende de portas de bearer e sessao, que resolvem uma credencial verificada para um
 `AuthenticatedPrincipal` com usuario interno, subject autenticado e ator de
 auditoria. Rotas derivam ownership somente desse principal e nunca aceitam
 `user_id` do cliente como autoridade.
 
-O adaptador atual combina usuario e bearer configurados por ambiente. Ele fica
-em `127.0.0.1` e usa `TrustedHost`, CSP, `no-store`, token em `sessionStorage` e
+O adaptador local combina usuario e bearer configurados por ambiente. Ele fica
+em `127.0.0.1` e usa `TrustedHost`, CSP, `no-store`, token somente em memoria e
 comparacao em tempo constante. Esse adaptador permanece exclusivo de
 desenvolvimento e nao e autenticacao de producao.
 
-Um provedor multi-tenant futuro substituira o autenticador no composition root,
-sem mudar dominio ou casos de uso. O vinculo entre identidade externa e `User`
-interno agora e persistido por `(issuer, subject)` sem usar e-mail como chave.
+No modo publico, OIDC Authorization Code com PKCE substitui o bearer no
+composition root sem mudar dominio ou casos de uso. O vinculo entre identidade
+externa e `User` interno e persistido por `(issuer, subject)` sem usar e-mail
+como chave.
 Sessoes opacas possuem expiracao e revogacao server-side; somente hashes do
-token e do segredo anti-CSRF chegam ao banco. O adaptador HTTP valida sessao e
-CSRF, enquanto emissao de cookies e Authorization Code com PKCE pertencem a
-Etapa 9B2. Schemas de mutacao HTTP nao sao entidades persistidas; as respostas
+token e do segredo anti-CSRF chegam ao banco. O adaptador HTTP valida sessao,
+origem e CSRF e emite cookies `__Host-`, `Secure` e `SameSite=Lax`. O cookie de
+sessao e `HttpOnly`; o cookie anti-CSRF e legivel pelo dashboard e conferido
+tambem contra o hash server-side.
+
+Cada inicio de login cria uma tentativa OIDC curta e de uso unico. O banco
+recebe somente o hash do `state`; `nonce` e verificador PKCE ficam em envelope
+Fernet autenticado. O callback bloqueia e consome a tentativa antes da troca do
+codigo, o que impede replay entre instancias. Discovery e JWKS usam HTTPS,
+allowlist explicita, limites de tamanho e nenhum redirecionamento. A origem
+publica e a callback derivam somente da configuracao, nunca de headers do proxy.
+Tokens OIDC existem apenas durante a validacao no backend.
+
+Schemas de mutacao HTTP nao sao entidades persistidas; as respostas
 de leitura usam read models da aplicacao, nunca registros SQLAlchemy.
 
 ### Reports

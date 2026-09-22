@@ -145,3 +145,51 @@ class WebSession(ImmutableIdentityModel):
                 "revoked_by": actor,
             }
         )
+
+
+class OidcAuthorizationAttempt(ImmutableIdentityModel):
+    """Short-lived, single-use server-side state for an OIDC authorization flow."""
+
+    attempt_id: UUID = Field(default_factory=uuid4)
+    issuer: str = Field(min_length=1, max_length=512)
+    client_id: str = Field(min_length=1, max_length=256)
+    redirect_uri: str = Field(min_length=1, max_length=2048)
+    state_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    protected_secrets: str = Field(min_length=32, max_length=8192)
+    created_at: AwareDatetime
+    expires_at: AwareDatetime
+    consumed_at: AwareDatetime | None = None
+
+    @field_validator("issuer")
+    @classmethod
+    def valid_attempt_issuer(cls, value: str) -> str:
+        return normalize_oidc_issuer(value)
+
+    @field_validator("redirect_uri")
+    @classmethod
+    def valid_redirect_uri(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or parsed.hostname is None:
+            raise ValueError("OIDC redirect URI must be an absolute HTTPS URL")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("OIDC redirect URI must not contain credentials")
+        if parsed.fragment:
+            raise ValueError("OIDC redirect URI must not contain a fragment")
+        return value
+
+    @model_validator(mode="after")
+    def valid_attempt_lifecycle(self) -> Self:
+        if self.expires_at <= self.created_at:
+            raise ValueError("authorization attempt expiration must follow creation")
+        if self.consumed_at is not None and self.consumed_at < self.created_at:
+            raise ValueError("authorization attempt consumption cannot precede creation")
+        return self
+
+    def consume(self, consumed_at: AwareDatetime) -> OidcAuthorizationAttempt:
+        if self.consumed_at is not None:
+            raise ValueError("authorization attempt was already consumed")
+        if consumed_at >= self.expires_at:
+            raise ValueError("authorization attempt has expired")
+        if consumed_at < self.created_at:
+            raise ValueError("authorization attempt consumption cannot precede creation")
+        return self.model_copy(update={"consumed_at": consumed_at})

@@ -51,8 +51,6 @@ class SignInExternalIdentityCommand(ImmutableIdentityCommand):
 
     @model_validator(mode="after")
     def registration_requires_name(self) -> SignInExternalIdentityCommand:
-        if self.allow_registration and self.account_display_name is None:
-            raise ValueError("registration requires a provider-supplied account display name")
         if self.session_expires_at <= self.authenticated_at:
             raise ValueError("session expiration must follow authentication")
         return self
@@ -132,7 +130,10 @@ class IdentityService:
             if identity is None:
                 if not command.allow_registration:
                     raise IdentityNotFoundError("external identity is not registered")
-                assert command.account_display_name is not None
+                if command.account_display_name is None:
+                    raise IdentityAccessDeniedError(
+                        "registration requires a provider-supplied account display name"
+                    )
                 user = User(
                     display_name=command.account_display_name,
                     created_at=command.authenticated_at,

@@ -1,7 +1,8 @@
 "use strict";
 
 const state = {
-  token: sessionStorage.getItem("jobHunterToken") || "",
+  authMode: null,
+  token: "",
   items: [],
   nextCursor: null,
   selected: null,
@@ -42,6 +43,10 @@ const elements = {
   tokenForm: document.querySelector("#token-form"),
   tokenInput: document.querySelector("#token-input"),
   tokenError: document.querySelector("#token-error"),
+  tokenField: document.querySelector("#token-field"),
+  authDialogTitle: document.querySelector("#auth-dialog-title"),
+  authDialogDescription: document.querySelector("#auth-dialog-description"),
+  authSubmit: document.querySelector("#auth-submit"),
   profileContext: document.querySelector("#profile-context"),
   connectionState: document.querySelector("#connection-state"),
   rows: document.querySelector("#opportunity-rows"),
@@ -91,13 +96,20 @@ function dateText(value) {
 
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
-  headers.set("Authorization", `Bearer ${state.token}`);
+  if (state.authMode === "local") {
+    headers.set("Authorization", `Bearer ${state.token}`);
+  } else if (options.method && !["GET", "HEAD", "OPTIONS"].includes(options.method)) {
+    const csrfToken = document.cookie
+      .split("; ")
+      .find((entry) => entry.startsWith("__Host-job_hunter_csrf="))
+      ?.split("=")[1];
+    if (csrfToken) headers.set("X-CSRF-Token", decodeURIComponent(csrfToken));
+  }
   if (options.body && !(options.body instanceof Blob) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(path, {...options, headers});
+  const response = await fetch(path, {...options, headers, credentials: "same-origin"});
   if (response.status === 401) {
-    sessionStorage.removeItem("jobHunterToken");
     state.token = "";
     elements.connectionState.textContent = "Desconectado";
     elements.tokenDialog.showModal();
@@ -457,11 +469,14 @@ async function submitApplication(event) {
 
 async function connect(event) {
   event.preventDefault();
+  if (state.authMode === "oidc") {
+    window.location.assign("/auth/login");
+    return;
+  }
   state.token = elements.tokenInput.value;
   elements.tokenError.textContent = "";
   try {
     await loadSession();
-    sessionStorage.setItem("jobHunterToken", state.token);
     elements.tokenDialog.close();
     await loadOpportunities();
   } catch (error) {
@@ -485,6 +500,15 @@ document.querySelector("#import-job").addEventListener("click", () => openImport
 document.querySelector("#cancel-import").addEventListener("click", () => elements.importDialog.close());
 document.querySelector("#cancel-application").addEventListener("click", () => elements.applicationDialog.close());
 document.querySelector("#change-token").addEventListener("click", () => {
+  if (state.authMode === "oidc") {
+    api("/api/v1/auth/logout", {method: "POST"})
+      .then(() => {
+        elements.connectionState.textContent = "Desconectado";
+        elements.tokenDialog.showModal();
+      })
+      .catch((error) => showToast(error.message));
+    return;
+  }
   elements.tokenInput.value = "";
   elements.tokenDialog.showModal();
 });
@@ -492,10 +516,31 @@ document.querySelector("#search").addEventListener("input", queueReload);
 document.querySelector("#decision-filter").addEventListener("change", queueReload);
 document.querySelector("#availability-filter").addEventListener("change", queueReload);
 
-if (state.token) {
-  loadSession()
-    .then(() => loadOpportunities())
-    .catch(() => elements.tokenDialog.showModal());
-} else {
+async function initialize() {
+  const response = await fetch("/api/v1/auth/config", {credentials: "same-origin"});
+  if (!response.ok) throw new Error("Configuracao de autenticacao indisponivel");
+  const config = await response.json();
+  state.authMode = config.mode;
+  if (state.authMode === "oidc") {
+    elements.tokenField.hidden = true;
+    elements.tokenInput.required = false;
+    elements.authDialogTitle.textContent = "Entrar";
+    elements.authDialogDescription.textContent = "Autentique-se para acessar suas oportunidades.";
+    elements.authSubmit.textContent = "Entrar";
+    document.querySelector("#change-token").textContent = "Sair";
+    if (new URLSearchParams(window.location.search).has("auth_error")) {
+      elements.tokenError.textContent = "Nao foi possivel concluir a autenticacao.";
+      window.history.replaceState({}, "", "/");
+    }
+    try {
+      await loadSession();
+      await loadOpportunities();
+    } catch (_) {
+      elements.tokenDialog.showModal();
+    }
+    return;
+  }
   elements.tokenDialog.showModal();
 }
+
+initialize().catch((error) => showToast(error.message));

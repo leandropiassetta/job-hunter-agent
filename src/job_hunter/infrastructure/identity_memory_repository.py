@@ -10,7 +10,11 @@ from job_hunter.application.identity_errors import (
     IdentityConflictError,
     IdentityDuplicateError,
 )
-from job_hunter.domain.identity import ExternalIdentityBinding, WebSession
+from job_hunter.domain.identity import (
+    ExternalIdentityBinding,
+    OidcAuthorizationAttempt,
+    WebSession,
+)
 
 
 class InMemoryExternalIdentityRepository:
@@ -124,3 +128,53 @@ class InMemoryWebSessionRepository:
     def _replace_from(self, source: InMemoryWebSessionRepository) -> None:
         self._sessions = deepcopy(source._sessions)
         self._ids_by_token_hash = deepcopy(source._ids_by_token_hash)
+
+
+class InMemoryOidcAuthorizationAttemptRepository:
+    def __init__(self) -> None:
+        self._attempts: dict[UUID, OidcAuthorizationAttempt] = {}
+        self._ids_by_state_hash: dict[str, UUID] = {}
+
+    def get_by_state_hash_for_update(
+        self,
+        state_sha256: str,
+    ) -> OidcAuthorizationAttempt | None:
+        attempt_id = self._ids_by_state_hash.get(state_sha256)
+        if attempt_id is None:
+            return None
+        attempt = self._attempts.get(attempt_id)
+        return attempt.model_copy(deep=True) if attempt is not None else None
+
+    def save(self, attempt: OidcAuthorizationAttempt) -> None:
+        state_owner = self._ids_by_state_hash.get(attempt.state_sha256)
+        if state_owner is not None and state_owner != attempt.attempt_id:
+            raise IdentityDuplicateError("authorization state hash already exists")
+        existing = self._attempts.get(attempt.attempt_id)
+        if existing is not None:
+            immutable_fields = (
+                "issuer",
+                "client_id",
+                "redirect_uri",
+                "state_sha256",
+                "protected_secrets",
+                "created_at",
+                "expires_at",
+            )
+            if any(
+                getattr(existing, field) != getattr(attempt, field) for field in immutable_fields
+            ):
+                raise IdentityConflictError("authorization attempt context cannot change")
+            if existing.consumed_at is not None and attempt != existing:
+                raise IdentityConflictError("consumed authorization attempt cannot change")
+        self._attempts[attempt.attempt_id] = attempt.model_copy(deep=True)
+        self._ids_by_state_hash[attempt.state_sha256] = attempt.attempt_id
+
+    def _clone(self) -> InMemoryOidcAuthorizationAttemptRepository:
+        clone = InMemoryOidcAuthorizationAttemptRepository()
+        clone._attempts = deepcopy(self._attempts)
+        clone._ids_by_state_hash = deepcopy(self._ids_by_state_hash)
+        return clone
+
+    def _replace_from(self, source: InMemoryOidcAuthorizationAttemptRepository) -> None:
+        self._attempts = deepcopy(source._attempts)
+        self._ids_by_state_hash = deepcopy(source._ids_by_state_hash)

@@ -3,7 +3,11 @@
 from typing import Protocol
 from uuid import UUID
 
-from job_hunter.domain.identity import ExternalIdentityBinding, WebSession
+from job_hunter.domain.identity import (
+    ExternalIdentityBinding,
+    OidcAuthorizationAttempt,
+    WebSession,
+)
 
 
 class ExternalIdentityRepository(Protocol):
@@ -37,3 +41,12 @@ class WebSessionRepository(Protocol):
     def get_by_token_hash_for_update(self, token_sha256: str) -> WebSession | None: ...
 
     def save(self, session: WebSession) -> None: ...
+
+
+class OidcAuthorizationAttemptRepository(Protocol):
+    def get_by_state_hash_for_update(
+        self,
+        state_sha256: str,
+    ) -> OidcAuthorizationAttempt | None: ...
+
+    def save(self, attempt: OidcAuthorizationAttempt) -> None: ...

@@ -13,7 +13,7 @@ import typer
 import uvicorn
 
 from job_hunter.api import create_app
-from job_hunter.api.settings import ApiSettings
+from job_hunter.api.settings import ApiSettings, AuthenticationMode
 from job_hunter.application.catalog import CatalogService
 from job_hunter.application.matching import (
     EvaluateOpportunityCommand,
@@ -273,12 +273,22 @@ def serve(
         int,
         typer.Option("--port", min=1, max=65535, help="Local dashboard port."),
     ] = 8000,
+    host: Annotated[
+        str | None,
+        typer.Option(
+            "--host",
+            help="Bind host. Defaults to loopback locally and all interfaces in OIDC mode.",
+        ),
+    ] = None,
 ) -> None:
-    """Run the authenticated dashboard on the local loopback interface."""
+    """Run the authenticated dashboard with the configured authentication mode."""
     settings = ApiSettings.from_environment()
+    bind_host = host or (
+        "127.0.0.1" if settings.authentication_mode is AuthenticationMode.LOCAL else "0.0.0.0"
+    )
     uvicorn.run(
         create_app(settings),
-        host="127.0.0.1",
+        host=bind_host,
         port=port,
         access_log=False,
     )

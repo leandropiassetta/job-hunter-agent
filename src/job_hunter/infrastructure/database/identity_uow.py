@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from job_hunter.application.identity_repository import (
     ExternalIdentityRepository,
+    OidcAuthorizationAttemptRepository,
     WebSessionRepository,
 )
 from job_hunter.application.identity_uow import IdentityUnitOfWork
@@ -17,6 +18,7 @@ from job_hunter.application.profile_repository import ProfileRepository
 from job_hunter.infrastructure.database.errors import raise_identity_store_error
 from job_hunter.infrastructure.database.identity_repository import (
     SqlAlchemyExternalIdentityRepository,
+    SqlAlchemyOidcAuthorizationAttemptRepository,
     SqlAlchemyWebSessionRepository,
 )
 from job_hunter.infrastructure.database.profile_repository import (
@@ -27,6 +29,7 @@ from job_hunter.infrastructure.database.profile_repository import (
 class SqlAlchemyIdentityUnitOfWork:
     identities: ExternalIdentityRepository
     sessions: WebSessionRepository
+    authorization_attempts: OidcAuthorizationAttemptRepository
     profiles: ProfileRepository
 
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
@@ -38,6 +41,7 @@ class SqlAlchemyIdentityUnitOfWork:
         self._session = self._session_factory()
         self.identities = SqlAlchemyExternalIdentityRepository(self._session)
         self.sessions = SqlAlchemyWebSessionRepository(self._session)
+        self.authorization_attempts = SqlAlchemyOidcAuthorizationAttemptRepository(self._session)
         self.profiles = SqlAlchemyProfileRepository(self._session)
         self._committed = False
         return self

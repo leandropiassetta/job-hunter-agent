@@ -94,7 +94,9 @@ def raise_identity_store_error(error: SQLAlchemyError) -> NoReturn:
         if constraint in {
             "pk_identity_external_bindings",
             "pk_identity_web_sessions",
+            "pk_identity_oidc_authorization_attempts",
             "uq_identity_external_issuer_subject",
+            "uq_identity_oidc_attempt_state_hash",
             "uq_identity_web_session_token_hash",
         }:
             raise IdentityDuplicateError("identity or session already exists") from error

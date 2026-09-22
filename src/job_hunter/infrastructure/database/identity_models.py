@@ -149,3 +149,36 @@ class WebSessionRecord(Base):
         nullable=True,
     )
     revoked_by: Mapped[str | None] = mapped_column(String(256), nullable=True)
+
+
+class OidcAuthorizationAttemptRecord(Base):
+    __tablename__ = "identity_oidc_authorization_attempts"
+    __table_args__ = (
+        UniqueConstraint("state_sha256", name="uq_identity_oidc_attempt_state_hash"),
+        CheckConstraint(
+            "state_sha256 ~ '^[a-f0-9]{64}$'",
+            name="ck_identity_oidc_attempt_state_hash",
+        ),
+        CheckConstraint(
+            "expires_at > created_at",
+            name="ck_identity_oidc_attempt_expiration",
+        ),
+        CheckConstraint(
+            "consumed_at IS NULL OR consumed_at >= created_at",
+            name="ck_identity_oidc_attempt_consumption_time",
+        ),
+        Index("ix_identity_oidc_attempt_expiration", "expires_at"),
+    )
+
+    attempt_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        primary_key=True,
+    )
+    issuer: Mapped[str] = mapped_column(Text, nullable=False)
+    client_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    redirect_uri: Mapped[str] = mapped_column(Text, nullable=False)
+    state_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    protected_secrets: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

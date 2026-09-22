@@ -5,6 +5,7 @@ from typing import Protocol, Self
 
 from job_hunter.application.identity_repository import (
     ExternalIdentityRepository,
+    OidcAuthorizationAttemptRepository,
     WebSessionRepository,
 )
 from job_hunter.application.profile_repository import ProfileRepository
@@ -13,6 +14,7 @@ from job_hunter.application.profile_repository import ProfileRepository
 class IdentityUnitOfWork(Protocol):
     identities: ExternalIdentityRepository
     sessions: WebSessionRepository
+    authorization_attempts: OidcAuthorizationAttemptRepository
     profiles: ProfileRepository
 
     def __enter__(self) -> Self: ...

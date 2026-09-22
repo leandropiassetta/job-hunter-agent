@@ -2,9 +2,11 @@
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import UUID
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine
@@ -16,11 +18,12 @@ from job_hunter.api.authentication import (
     AuthenticatedPrincipal,
     PersistentSessionAuthenticator,
 )
-from job_hunter.api.settings import ApiSettings
+from job_hunter.api.settings import ApiSettings, AuthenticationMode
 from job_hunter.application.identity import (
     IdentityService,
     SignInExternalIdentityCommand,
 )
+from job_hunter.application.oidc_client import VerifiedOidcIdentity
 from job_hunter.infrastructure.database import SqlAlchemyIdentityUnitOfWorkFactory
 
 pytestmark = pytest.mark.postgresql
@@ -63,6 +66,61 @@ def _headers(**extra: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {_TOKEN}", **extra}
 
 
+class _FakeOidcProvider:
+    def __init__(self) -> None:
+        self.started_state: str | None = None
+        self.started_nonce: str | None = None
+        self.started_verifier: str | None = None
+        self.exchange_count = 0
+
+    async def create_authorization_url(
+        self,
+        *,
+        state: SecretStr,
+        nonce: SecretStr,
+        code_verifier: SecretStr,
+    ) -> str:
+        self.started_state = state.get_secret_value()
+        self.started_nonce = nonce.get_secret_value()
+        self.started_verifier = code_verifier.get_secret_value()
+        return "https://identity.example.test/authorize?" + urlencode({"state": self.started_state})
+
+    async def exchange_code(
+        self,
+        *,
+        code: SecretStr,
+        state: SecretStr,
+        nonce: SecretStr,
+        code_verifier: SecretStr,
+    ) -> VerifiedOidcIdentity:
+        assert code.get_secret_value() == "fictitious-authorization-code"
+        assert state.get_secret_value() == self.started_state
+        assert nonce.get_secret_value() == self.started_nonce
+        assert code_verifier.get_secret_value() == self.started_verifier
+        self.exchange_count += 1
+        return VerifiedOidcIdentity(
+            issuer="https://identity.example.test",
+            subject="fictitious-browser-subject",
+            display_name="Pessoa OIDC Ficticia",
+        )
+
+
+def _oidc_settings() -> ApiSettings:
+    return ApiSettings(
+        database_url="postgresql+psycopg://injected-test-engine",
+        authentication_mode=AuthenticationMode.OIDC,
+        rules_path=Path("config/business_rules.example.toml"),
+        public_base_url="https://jobs.example.test",
+        oidc_issuer="https://identity.example.test",
+        oidc_metadata_url="https://identity.example.test/.well-known/openid-configuration",
+        oidc_allowed_hosts=("identity.example.test",),
+        oidc_client_id="job-hunter-test",
+        oidc_client_secret=SecretStr("fictitious-client-secret"),
+        oidc_transaction_key=SecretStr(Fernet.generate_key().decode("ascii")),
+        oidc_allow_registration=True,
+    )
+
+
 def test_local_api_requires_token_and_serves_hardened_dashboard(
     postgresql_engine: Engine,
 ) -> None:
@@ -76,6 +134,70 @@ def test_local_api_requires_token_and_serves_hardened_dashboard(
     assert dashboard.headers["cache-control"] == "no-store"
     assert dashboard.headers["x-frame-options"] == "DENY"
     assert "default-src 'self'" in dashboard.headers["content-security-policy"]
+
+
+def test_oidc_browser_flow_uses_single_use_state_and_secure_server_session(
+    postgresql_engine: Engine,
+) -> None:
+    provider = _FakeOidcProvider()
+    with TestClient(
+        create_app(
+            _oidc_settings(),
+            engine=postgresql_engine,
+            oidc_client=provider,
+        ),
+        base_url="https://jobs.example.test",
+    ) as client:
+        config = client.get("/api/v1/auth/config")
+        login = client.get("/auth/login", follow_redirects=False)
+        state = parse_qs(urlsplit(login.headers["location"]).query)["state"][0]
+        callback = client.get(
+            "/auth/callback",
+            params={"state": state, "code": "fictitious-authorization-code"},
+            follow_redirects=False,
+        )
+        set_cookies = callback.headers.get_list("set-cookie")
+        authenticated = client.get("/api/v1/session")
+        replay = client.get(
+            "/auth/callback",
+            params={"state": state, "code": "fictitious-authorization-code"},
+            follow_redirects=False,
+        )
+        csrf_token = client.cookies.get(CSRF_COOKIE_NAME)
+        assert csrf_token is not None
+        logout = client.post(
+            "/api/v1/auth/logout",
+            headers={
+                "Origin": "https://jobs.example.test",
+                "X-CSRF-Token": csrf_token,
+            },
+        )
+        after_logout = client.get("/api/v1/session")
+
+    assert config.json() == {"mode": "oidc"}
+    assert login.status_code == 303
+    assert callback.status_code == 303
+    assert callback.headers["location"] == "/"
+    assert any(
+        value.startswith(f"{SESSION_COOKIE_NAME}=")
+        and "HttpOnly" in value
+        and "Secure" in value
+        and "SameSite=lax" in value
+        for value in set_cookies
+    )
+    assert any(
+        value.startswith(f"{CSRF_COOKIE_NAME}=")
+        and "HttpOnly" not in value
+        and "Secure" in value
+        and "SameSite=lax" in value
+        for value in set_cookies
+    )
+    assert authenticated.status_code == 200
+    assert authenticated.json()["display_name"] == "Pessoa OIDC Ficticia"
+    assert replay.status_code == 422
+    assert provider.exchange_count == 1
+    assert logout.status_code == 204
+    assert after_logout.status_code == 401
 
 
 def test_private_profile_job_matching_and_manual_state_survive_restart(

@@ -16,10 +16,15 @@ from job_hunter.application.identity_errors import (
     IdentityDuplicateError,
     IdentityPersistenceError,
 )
-from job_hunter.domain.identity import ExternalIdentityBinding, WebSession
+from job_hunter.domain.identity import (
+    ExternalIdentityBinding,
+    OidcAuthorizationAttempt,
+    WebSession,
+)
 from job_hunter.infrastructure.database.errors import raise_identity_store_error
 from job_hunter.infrastructure.database.identity_models import (
     ExternalIdentityBindingRecord,
+    OidcAuthorizationAttemptRecord,
     WebSessionRecord,
 )
 
@@ -66,6 +71,25 @@ def _session_from_record(record: WebSessionRecord) -> WebSession:
         )
     except (ValidationError, ValueError) as error:
         raise IdentityPersistenceError("stored web session is invalid") from error
+
+
+def _authorization_attempt_from_record(
+    record: OidcAuthorizationAttemptRecord,
+) -> OidcAuthorizationAttempt:
+    try:
+        return OidcAuthorizationAttempt(
+            attempt_id=record.attempt_id,
+            issuer=record.issuer,
+            client_id=record.client_id,
+            redirect_uri=record.redirect_uri,
+            state_sha256=record.state_sha256,
+            protected_secrets=record.protected_secrets,
+            created_at=record.created_at,
+            expires_at=record.expires_at,
+            consumed_at=record.consumed_at,
+        )
+    except (ValidationError, ValueError) as error:
+        raise IdentityPersistenceError("stored authorization attempt is invalid") from error
 
 
 class SqlAlchemyExternalIdentityRepository:
@@ -232,4 +256,65 @@ class SqlAlchemyWebSessionRepository:
         self._flush()
 
     def _flush(self) -> None:
+        _store_call(self._session.flush)
+
+
+class SqlAlchemyOidcAuthorizationAttemptRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_by_state_hash_for_update(
+        self,
+        state_sha256: str,
+    ) -> OidcAuthorizationAttempt | None:
+        statement = (
+            select(OidcAuthorizationAttemptRecord)
+            .where(OidcAuthorizationAttemptRecord.state_sha256 == state_sha256)
+            .with_for_update()
+        )
+        record = _store_call(lambda: self._session.scalar(statement))
+        return _authorization_attempt_from_record(record) if record is not None else None
+
+    def save(self, attempt: OidcAuthorizationAttempt) -> None:
+        state_owner_statement = select(OidcAuthorizationAttemptRecord.attempt_id).where(
+            OidcAuthorizationAttemptRecord.state_sha256 == attempt.state_sha256
+        )
+        state_owner = _store_call(lambda: self._session.scalar(state_owner_statement))
+        if state_owner is not None and state_owner != attempt.attempt_id:
+            raise IdentityDuplicateError("authorization state hash already exists")
+        record = _store_call(
+            lambda: self._session.get(OidcAuthorizationAttemptRecord, attempt.attempt_id)
+        )
+        if record is None:
+            self._session.add(
+                OidcAuthorizationAttemptRecord(
+                    attempt_id=attempt.attempt_id,
+                    issuer=attempt.issuer,
+                    client_id=attempt.client_id,
+                    redirect_uri=attempt.redirect_uri,
+                    state_sha256=attempt.state_sha256,
+                    protected_secrets=attempt.protected_secrets,
+                    created_at=attempt.created_at,
+                    expires_at=attempt.expires_at,
+                    consumed_at=attempt.consumed_at,
+                )
+            )
+        else:
+            current = _authorization_attempt_from_record(record)
+            immutable_fields = (
+                "issuer",
+                "client_id",
+                "redirect_uri",
+                "state_sha256",
+                "protected_secrets",
+                "created_at",
+                "expires_at",
+            )
+            if any(
+                getattr(current, field) != getattr(attempt, field) for field in immutable_fields
+            ):
+                raise IdentityConflictError("authorization attempt context cannot change")
+            if current.consumed_at is not None and attempt != current:
+                raise IdentityConflictError("consumed authorization attempt cannot change")
+            record.consumed_at = attempt.consumed_at
         _store_call(self._session.flush)
