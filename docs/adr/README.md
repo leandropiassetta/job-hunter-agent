@@ -30,3 +30,4 @@ Estados utilizados:
 - [ADR-0014: Identidade OIDC e sessoes server-side](0014-oidc-identity-and-server-side-sessions.md)
 - [ADR-0015: Fluxo OIDC no navegador](0015-oidc-browser-flow.md)
 - [ADR-0016: Runtime imutavel para deploy privado](0016-private-deployment-runtime.md)
+- [ADR-0017: Backup PostgreSQL criptografado e restauracao isolada](0017-encrypted-postgresql-backup-and-restore.md)

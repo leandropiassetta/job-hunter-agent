@@ -1,0 +1,316 @@
+#!/bin/sh
+
+set -eu
+set -o pipefail
+umask 077
+
+EXPECTED_TABLES="
+catalog_opportunities
+catalog_opportunity_postings
+catalog_source_posting_observations
+catalog_source_postings
+identity_external_bindings
+identity_oidc_authorization_attempts
+identity_web_sessions
+manual_applications
+matching_evaluation_evidence
+matching_evaluations
+matching_reevaluation_attempts
+matching_reevaluation_jobs
+matching_scoring_policy_versions
+matching_user_job_matches
+profile_preference_versions
+profile_resume_versions
+profile_users
+public_source_batch_cache
+source_sync_attempts
+source_sync_jobs
+source_sync_states
+user_opportunity_state_changes
+user_opportunity_states
+"
+
+OPERATION="unknown"
+OPERATION_SUCCEEDED=0
+TEMPORARY_PATH=""
+
+cleanup() {
+    status=$?
+    trap - EXIT
+    if [ -n "$TEMPORARY_PATH" ] && [ -e "$TEMPORARY_PATH" ]; then
+        rm -rf -- "$TEMPORARY_PATH"
+    fi
+    if [ "$status" -ne 0 ] && [ "$OPERATION_SUCCEEDED" -eq 0 ]; then
+        printf '{"event":"postgresql_%s_failed","reason":"operation_failed"}\n' \
+            "$OPERATION" >&2
+    fi
+    exit "$status"
+}
+
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+fail() {
+    printf '%s\n' "$2" >&2
+    return "$1"
+}
+
+require_readable_file() {
+    [ -f "$1" ] && [ -r "$1" ] || fail 64 "$2 must be a readable regular file"
+}
+
+require_directory() {
+    [ -d "$1" ] && [ -w "$1" ] || fail 64 "$2 must be a writable directory"
+}
+
+require_safe_metadata() {
+    case "$2" in
+        "" | *[!A-Za-z0-9._:-]*) fail 65 "$1 contains unsupported characters" ;;
+    esac
+}
+
+require_sha256() {
+    printf '%s' "$2" | grep -Eq '^[a-f0-9]{64}$' \
+        || fail 65 "$1 must be a lowercase SHA-256 digest"
+}
+
+require_decimal() {
+    printf '%s' "$2" | grep -Eq '^[0-9]+$' \
+        || fail 65 "$1 must be a non-negative integer"
+}
+
+psql_value() {
+    service_name=$1
+    query=$2
+    psql --no-psqlrc --tuples-only --no-align \
+        --dbname="service=${service_name}" \
+        --set=ON_ERROR_STOP=1 \
+        --command="$query"
+}
+
+database_fingerprint() {
+    service_name=$1
+    endpoint=$(psql_value "$service_name" \
+        "SELECT concat_ws('|', current_database(), coalesce(inet_server_addr()::text, 'local'), inet_server_port())")
+    printf '%s' "$endpoint" | sha256sum | awk '{print $1}'
+}
+
+inventory_fingerprint() {
+    service_name=$1
+    inventory=""
+    for table_name in $EXPECTED_TABLES; do
+        row_count=$(psql_value "$service_name" "SELECT count(*) FROM ${table_name}")
+        inventory="${inventory}${table_name}=${row_count}\n"
+    done
+    printf '%b' "$inventory" | sha256sum | awk '{print $1}'
+}
+
+manifest_value() {
+    manifest_path=$1
+    key=$2
+    count=$(grep -c "^${key}=" "$manifest_path" || true)
+    [ "$count" -eq 1 ] || fail 65 "backup manifest has an invalid ${key} field"
+    sed -n "s/^${key}=//p" "$manifest_path"
+}
+
+backup_database() {
+    OPERATION="backup"
+    : "${PGSERVICEFILE:?PGSERVICEFILE is required}"
+    : "${PGSERVICE:?PGSERVICE is required}"
+    : "${AGE_RECIPIENT_FILE:?AGE_RECIPIENT_FILE is required}"
+    : "${BACKUP_DIRECTORY:?BACKUP_DIRECTORY is required}"
+    : "${APPLICATION_REVISION:?APPLICATION_REVISION is required}"
+
+    require_readable_file "$PGSERVICEFILE" "PGSERVICEFILE"
+    require_readable_file "$AGE_RECIPIENT_FILE" "AGE_RECIPIENT_FILE"
+    require_directory "$BACKUP_DIRECTORY" "BACKUP_DIRECTORY"
+
+    application_revision=$APPLICATION_REVISION
+    require_safe_metadata "APPLICATION_REVISION" "$application_revision"
+
+    created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    timestamp=$(date -u +%Y%m%dT%H%M%SZ)
+    temporary_directory=$(mktemp -d "${BACKUP_DIRECTORY}/.backup-${timestamp}-XXXXXX")
+    TEMPORARY_PATH=$temporary_directory
+    suffix=${temporary_directory##*-}
+    backup_id="job-hunter_${timestamp}_${suffix}"
+    archive_name="${backup_id}.dump.age"
+    manifest_name="${archive_name}.manifest"
+    encrypted_archive="${temporary_directory}/${archive_name}"
+    temporary_manifest="${temporary_directory}/${manifest_name}"
+
+    schema_revision=$(psql_value "$PGSERVICE" "SELECT version_num FROM alembic_version")
+    server_version_num=$(psql_value "$PGSERVICE" "SHOW server_version_num")
+    source_fingerprint=$(database_fingerprint "$PGSERVICE")
+    source_inventory=$(inventory_fingerprint "$PGSERVICE")
+    require_safe_metadata "schema revision" "$schema_revision"
+    require_safe_metadata "server version" "$server_version_num"
+
+    pg_dump --dbname="service=${PGSERVICE}" \
+        --format=custom \
+        --compress=6 \
+        --no-owner \
+        --no-privileges \
+        | age --encrypt \
+            --recipients-file "$AGE_RECIPIENT_FILE" \
+            --output "$encrypted_archive"
+
+    archive_sha256=$(sha256sum "$encrypted_archive" | awk '{print $1}')
+    archive_size_bytes=$(wc -c < "$encrypted_archive" | tr -d ' ')
+    pg_dump_version=$(pg_dump --version | tr ' ' '_')
+
+    {
+        printf 'format_version=1\n'
+        printf 'backup_id=%s\n' "$backup_id"
+        printf 'created_at=%s\n' "$created_at"
+        printf 'archive_file=%s\n' "$archive_name"
+        printf 'archive_sha256=%s\n' "$archive_sha256"
+        printf 'archive_size_bytes=%s\n' "$archive_size_bytes"
+        printf 'source_database_fingerprint=%s\n' "$source_fingerprint"
+        printf 'source_inventory_sha256=%s\n' "$source_inventory"
+        printf 'server_version_num=%s\n' "$server_version_num"
+        printf 'schema_revision=%s\n' "$schema_revision"
+        printf 'pg_dump_version=%s\n' "$pg_dump_version"
+        printf 'application_revision=%s\n' "$application_revision"
+        printf 'encryption=age\n'
+    } > "$temporary_manifest"
+    chmod 600 "$encrypted_archive" "$temporary_manifest"
+
+    mv "$encrypted_archive" "${BACKUP_DIRECTORY}/${archive_name}"
+    mv "$temporary_manifest" "${BACKUP_DIRECTORY}/${manifest_name}"
+    rmdir "$temporary_directory"
+    TEMPORARY_PATH=""
+    OPERATION_SUCCEEDED=1
+
+    printf '{"event":"postgresql_backup_completed","backup_id":"%s","archive_sha256":"%s","archive_size_bytes":%s,"schema_revision":"%s","created_at":"%s"}\n' \
+        "$backup_id" "$archive_sha256" "$archive_size_bytes" "$schema_revision" "$created_at"
+}
+
+restore_and_verify() {
+    OPERATION="restore_verify"
+    : "${PGSERVICEFILE:?PGSERVICEFILE is required}"
+    : "${PGSERVICE:?PGSERVICE is required}"
+    : "${AGE_IDENTITY_FILE:?AGE_IDENTITY_FILE is required}"
+    : "${BACKUP_DIRECTORY:?BACKUP_DIRECTORY is required}"
+    : "${BACKUP_ARTIFACT:?BACKUP_ARTIFACT is required}"
+    : "${RESTORE_WORK_DIRECTORY:?RESTORE_WORK_DIRECTORY is required}"
+
+    [ "${RESTORE_CONFIRMATION:-}" = "restore-isolated-database" ] \
+        || fail 64 "RESTORE_CONFIRMATION must explicitly authorize an isolated restore"
+    case "$BACKUP_ARTIFACT" in
+        *.dump.age) ;;
+        *) fail 64 "BACKUP_ARTIFACT must be a .dump.age basename" ;;
+    esac
+    case "$BACKUP_ARTIFACT" in
+        *[!A-Za-z0-9._-]* | */*) fail 64 "BACKUP_ARTIFACT contains an invalid path" ;;
+    esac
+
+    require_readable_file "$PGSERVICEFILE" "PGSERVICEFILE"
+    require_readable_file "$AGE_IDENTITY_FILE" "AGE_IDENTITY_FILE"
+    require_directory "$RESTORE_WORK_DIRECTORY" "RESTORE_WORK_DIRECTORY"
+    archive_path="${BACKUP_DIRECTORY}/${BACKUP_ARTIFACT}"
+    manifest_path="${archive_path}.manifest"
+    require_readable_file "$archive_path" "encrypted backup archive"
+    require_readable_file "$manifest_path" "backup manifest"
+
+    manifest_format=$(manifest_value "$manifest_path" "format_version")
+    backup_id=$(manifest_value "$manifest_path" "backup_id")
+    manifest_archive=$(manifest_value "$manifest_path" "archive_file")
+    expected_archive_sha256=$(manifest_value "$manifest_path" "archive_sha256")
+    expected_archive_size=$(manifest_value "$manifest_path" "archive_size_bytes")
+    source_fingerprint=$(manifest_value "$manifest_path" "source_database_fingerprint")
+    expected_inventory=$(manifest_value "$manifest_path" "source_inventory_sha256")
+    source_server_version=$(manifest_value "$manifest_path" "server_version_num")
+    expected_schema_revision=$(manifest_value "$manifest_path" "schema_revision")
+    encryption=$(manifest_value "$manifest_path" "encryption")
+
+    [ "$manifest_format" = "1" ] || fail 65 "unsupported backup manifest format"
+    [ "$manifest_archive" = "$BACKUP_ARTIFACT" ] || fail 65 "manifest archive name mismatch"
+    [ "$encryption" = "age" ] || fail 65 "unsupported backup encryption"
+    require_safe_metadata "backup id" "$backup_id"
+    require_sha256 "archive hash" "$expected_archive_sha256"
+    require_decimal "archive size" "$expected_archive_size"
+    require_sha256 "source fingerprint" "$source_fingerprint"
+    require_sha256 "inventory hash" "$expected_inventory"
+    require_safe_metadata "server version" "$source_server_version"
+    require_safe_metadata "schema revision" "$expected_schema_revision"
+
+    actual_archive_sha256=$(sha256sum "$archive_path" | awk '{print $1}')
+    [ "$actual_archive_sha256" = "$expected_archive_sha256" ] \
+        || fail 65 "encrypted backup checksum mismatch"
+    actual_archive_size=$(wc -c < "$archive_path" | tr -d ' ')
+    [ "$actual_archive_size" = "$expected_archive_size" ] \
+        || fail 65 "encrypted backup size mismatch"
+
+    target_database=$(psql_value "$PGSERVICE" "SELECT current_database()")
+    require_safe_metadata "target database" "$target_database"
+    case "$target_database" in
+        *_restore_verify) ;;
+        *) fail 64 "restore target database name must end with _restore_verify" ;;
+    esac
+    target_fingerprint=$(database_fingerprint "$PGSERVICE")
+    [ "$target_fingerprint" != "$source_fingerprint" ] \
+        || fail 64 "restore target resolves to the backup source database"
+    target_relation_count=$(psql_value "$PGSERVICE" \
+        "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')")
+    [ "$target_relation_count" -eq 0 ] \
+        || fail 64 "restore target database must not contain application relations"
+
+    target_server_version=$(psql_value "$PGSERVICE" "SHOW server_version_num")
+    source_major=$((source_server_version / 10000))
+    target_major=$((target_server_version / 10000))
+    [ "$target_major" -ge "$source_major" ] \
+        || fail 65 "restore target PostgreSQL major version is older than the source"
+
+    temporary_archive=$(mktemp "${RESTORE_WORK_DIRECTORY}/${backup_id}.dump.XXXXXX")
+    TEMPORARY_PATH=$temporary_archive
+    rm "$temporary_archive"
+    age --decrypt \
+        --identity "$AGE_IDENTITY_FILE" \
+        --output "$temporary_archive" \
+        "$archive_path"
+
+    pg_restore \
+        --dbname="service=${PGSERVICE}" \
+        --clean \
+        --if-exists \
+        --no-owner \
+        --no-privileges \
+        --single-transaction \
+        "$temporary_archive"
+
+    psql --no-psqlrc \
+        --dbname="service=${PGSERVICE}" \
+        --set=ON_ERROR_STOP=1 \
+        --set="expected_schema_revision=${expected_schema_revision}" \
+        --file=/usr/local/share/job-hunter/verify-restored-database.sql
+
+    restored_inventory=$(inventory_fingerprint "$PGSERVICE")
+    [ "$restored_inventory" = "$expected_inventory" ] \
+        || fail 65 "restored table inventory does not match the source backup"
+
+    rm "$temporary_archive"
+    TEMPORARY_PATH=""
+    verified_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    OPERATION_SUCCEEDED=1
+    printf '{"event":"postgresql_restore_verified","backup_id":"%s","archive_sha256":"%s","schema_revision":"%s","target_database":"%s","verified_at":"%s"}\n' \
+        "$backup_id" "$actual_archive_sha256" "$expected_schema_revision" "$target_database" "$verified_at"
+}
+
+show_help() {
+    cat <<'EOF'
+Usage: database-operations COMMAND
+
+Commands:
+  backup          Create an encrypted custom-format PostgreSQL backup.
+  restore-verify  Restore into an isolated database and verify the result.
+EOF
+    OPERATION_SUCCEEDED=1
+}
+
+case "${1:-help}" in
+    backup) backup_database ;;
+    restore-verify) restore_and_verify ;;
+    help | --help | -h) show_help ;;
+    *) fail 64 "unknown database operation" ;;
+esac

@@ -543,15 +543,31 @@ Limitacoes conhecidas:
 
 ###### Etapa 9C2 - Backup e restauracao
 
-**Status:** proposta.
+**Status:** concluida.
 
-Escopo:
+Entregue:
 
-- definir RPO, RTO, retencao, criptografia e ownership operacional;
-- automatizar backup consistente do PostgreSQL;
-- restaurar em banco isolado e verificar schema e invariantes essenciais;
-- registrar data, artefato, resultado e evidencias de cada exercicio;
-- documentar recuperacao sem prometer downgrade destrutivo de migrations.
+- ADR de backup logico criptografado e restore isolado;
+- baseline explicito de RPO, RTO, frequencia, retencao e ownership;
+- imagem operacional separada, nao-root e fixada em PostgreSQL 17.11;
+- `pg_dump` custom enviado diretamente ao `age`, sem dump em claro no storage;
+- manifesto sem payload com hash, versoes, schema e fingerprints da origem;
+- chave privada ausente do processo de backup e recipients multiplos permitidos;
+- restore protegido por credencial separada, sufixo `_restore_verify`,
+  confirmacao explicita e fingerprint diferente da origem;
+- descriptografia em `tmpfs`, restore transacional e verificacao de schema,
+  tabelas, constraints e inventario;
+- templates Compose separados para backup e restore;
+- drill completo com dados ficticios executado pelo CI.
+
+Limitacoes conhecidas:
+
+- agendamento, copia off-site, lifecycle imutavel e alertas pertencem ao
+  ambiente de deploy;
+- o dump logico nao inclui roles e tablespaces globais;
+- RPO inferior a 24 horas exigira snapshot ou PITR do provedor;
+- bases maiores que o `tmpfs` exigirao volume temporario criptografado;
+- perder todas as identidades `age` torna os artefatos irrecuperaveis.
 
 ###### Etapa 9C3 - Smoke OIDC real e liberacao privada
 
@@ -564,7 +580,8 @@ Escopo:
 - executar login, callback, sessao, CSRF e logout com um IdP real;
 - manter cadastro fechado apos o primeiro vinculo deliberado;
 - comprovar health checks e encerramento gracioso no ambiente publicado;
-- liberar trafego privado somente depois dos criterios da Etapa 9C2.
+- liberar trafego privado somente depois de confirmar que o ultimo backup e o
+  ultimo drill atendem ao RPO e a politica definida na Etapa 9C2.
 
 ### Etapa 10 - Porta de IA em shadow mode
 

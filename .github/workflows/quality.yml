@@ -10,11 +10,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
         env:
           POSTGRES_DB: job_hunter_test
           POSTGRES_USER: job_hunter
@@ -49,6 +49,9 @@ jobs:
       - name: Format
         run: ruff format --check src tests
 
+      - name: Validate operational scripts
+        run: sh -n scripts/database-operations scripts/backup-restore-drill
+
       - name: Type check
         run: mypy src tests
 
@@ -73,3 +76,24 @@ jobs:
           test "$(docker image inspect job-hunter-agent:test --format '{{.Config.User}}')" = "10001:10001"
           docker run --rm --entrypoint python job-hunter-agent:test \
             -c "import os; import job_hunter; assert os.getuid() == 10001"
+
+      - name: Build PostgreSQL operations image
+        run: |
+          docker build \
+            --file Dockerfile.postgres-ops \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --build-arg VCS_REF="$GITHUB_SHA" \
+            --tag job-hunter-postgres-ops:test \
+            .
+
+      - name: Verify PostgreSQL operations image
+        run: |
+          test "$(docker image inspect job-hunter-postgres-ops:test --format '{{.Config.User}}')" = "70:70"
+          docker run --rm --entrypoint sh job-hunter-postgres-ops:test \
+            -c 'test "$(id -u)" = "70" && age --version && pg_dump --version'
+
+      - name: Exercise encrypted backup and isolated restore
+        env:
+          JOB_HUNTER_IMAGE: job-hunter-agent:test
+          JOB_HUNTER_POSTGRES_OPS_IMAGE: job-hunter-postgres-ops:test
+        run: scripts/backup-restore-drill

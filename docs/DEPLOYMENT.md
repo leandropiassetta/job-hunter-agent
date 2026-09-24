@@ -1,8 +1,9 @@
 # Deploy privado
 
-Este runbook descreve o runtime de referencia da Etapa 9C1. Ele nao declara o
-produto pronto para trafego publico: backup com restauracao exercitada e smoke
-test com um IdP real continuam obrigatorios.
+Este runbook descreve o runtime de referencia da Etapa 9C1. Backup e restauracao
+da Etapa 9C2 estao em [BACKUP_RESTORE.md](BACKUP_RESTORE.md). O produto ainda nao
+esta pronto para trafego publico: smoke test com um IdP real e controles
+operacionais do ambiente continuam obrigatorios.
 
 ## Contrato do ambiente
 
@@ -95,8 +96,8 @@ client secret ou URLs completas de callback em logs do ingress.
 
 Antes de liberar trafego publico ainda e necessario:
 
-1. automatizar backup e provar uma restauracao em banco isolado;
-2. documentar RPO, RTO, criptografia e retencao dos backups;
-3. executar o fluxo completo com um IdP real e cadastro fechado;
+1. conectar o backup one-shot a agenda, storage off-site e alertas do ambiente;
+2. executar o fluxo completo com um IdP real e cadastro fechado;
+3. confirmar que o ultimo backup e drill atendem ao RPO definido;
 4. definir metricas, alertas, redacao e retencao operacional;
-5. revisar a imagem com hashes, SBOM, assinatura e varredura de vulnerabilidades.
+5. revisar as imagens com hashes, SBOM, assinatura e varredura de vulnerabilidades.

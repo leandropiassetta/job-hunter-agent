@@ -83,6 +83,9 @@ e a implementacao da Etapa 9B2 entregam uma base deterministica local:
 - segredos montaveis por arquivo e URL do banco protegida na configuracao;
 - migration separada do startup, liveness e readiness com PostgreSQL;
 - template endurecido de deploy privado e runbook operacional;
+- backup PostgreSQL custom criptografado em streaming com `age`;
+- manifesto auditavel e restore transacional restrito a banco isolado;
+- drill de recuperacao com verificacao de schema, constraints e inventario;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -98,10 +101,10 @@ candidatura.
 
 ## Proximo incremento
 
-A fundacao de runtime da Etapa 9C1 esta concluida. O proximo incremento deve
-definir e exercitar backup e restauracao do PostgreSQL em ambiente isolado. O
-smoke OIDC real e a liberacao privada permanecem na Etapa 9C3; observabilidade,
-retencao e expurgo continuam na Etapa 9. Navegacao e IA permanecem posteriores.
+As Etapas 9C1 e 9C2 entregam runtime reproduzivel e recuperacao exercitada. O
+proximo incremento e a Etapa 9C3: integrar segredos e TLS ao ambiente escolhido,
+executar o smoke OIDC real e validar a liberacao privada. Observabilidade,
+retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
 
 ## Principios
 
@@ -137,6 +140,7 @@ retencao e expurgo continuam na Etapa 9. Navegacao e IA permanecem posteriores.
 - [Arquitetura](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Deploy privado](docs/DEPLOYMENT.md)
+- [Backup e restauracao](docs/BACKUP_RESTORE.md)
 - [Registros de decisoes arquiteturais](docs/adr/README.md)
 - [Regras permanentes do repositorio](AGENTS.md)
 

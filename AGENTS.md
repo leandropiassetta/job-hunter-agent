@@ -3,8 +3,8 @@
 ## Estado atual
 
 - A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a
-  Etapa 9B1 e a fundacao de runtime da Etapa 9C1 estao concluidos; a Etapa
-  9B2 esta implementada e aguarda smoke test com IdP real fora do Git.
+  Etapa 9B1 e as Etapas 9C1 e 9C2 estao concluidos; a Etapa 9B2 esta
+  implementada e aguarda smoke test com IdP real fora do Git.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -37,9 +37,11 @@
   unico, validacao local do ID token, cookies seguros e dashboard sem tokens.
 - A Etapa 9C1 entrega imagem OCI nao-root, segredos montados, migration
   separada, liveness, readiness e template privado endurecido.
-- O proximo incremento e a Etapa 9C2: backup e restauracao exercitada. O smoke
-  OIDC real e a liberacao privada pertencem a Etapa 9C3. Observabilidade,
-  retencao e expurgo continuam nos incrementos seguintes da Etapa 9.
+- A Etapa 9C2 entrega backup PostgreSQL criptografado, manifesto auditavel,
+  restore isolado e drill completo no CI.
+- O proximo incremento e a Etapa 9C3: integracao do ambiente, smoke OIDC real e
+  liberacao privada. Observabilidade, retencao e expurgo continuam nos
+  incrementos seguintes da Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Acesso externo exige o
@@ -60,6 +62,10 @@
   nunca durante o startup de replicas.
 - Segredos de deploy entram por arquivos montados ou secret manager. Valor
   direto e `_FILE` sao mutuamente exclusivos e segredos nunca entram na imagem.
+- Backup nao e considerado recuperavel sem restore drill recente. Dumps devem
+  ser criptografados antes de persistir e nunca restaurados sobre o banco ativo.
+- A identidade privada `age` nao pertence ao processo diario de backup; manter
+  recipients e chaves de recuperacao sob responsabilidades separadas.
 
 ## Evolucao do produto
 

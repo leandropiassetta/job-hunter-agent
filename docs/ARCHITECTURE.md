@@ -909,6 +909,25 @@ TLS termina em ingress controlado, que encaminha para uma porta ligada ao
 loopback. A origem OIDC continua vindo da URL publica validada; headers de proxy
 nao participam da construcao de callbacks.
 
+### 12.2 Backup e recuperacao
+
+Uma imagem operacional separada contem `pg_dump`, `pg_restore`, `psql` e
+`age`. Ela nao recebe trafego e nao compartilha dependencias ou permissoes com a
+API. O backup logico custom e criptografado em streaming para recipients
+publicos; a identidade privada existe somente no processo de restauracao.
+
+Arquivo e manifesto formam uma unidade. O manifesto registra hash do artefato,
+schema, versoes e fingerprints sem URL de conexao, credenciais ou conteudo do
+banco. Copia off-site, retencao e exclusao auditavel pertencem ao storage do
+ambiente, pois remover caminhos arbitrarios nao e responsabilidade do produto.
+
+Restore sempre usa um banco vazio, isolado e descartavel de verificacao, com
+credencial propria. Nome seguro, confirmacao humana, ausencia de objetos e
+fingerprint diferente da origem sao pre-condicoes independentes. O plaintext
+existe apenas em `tmpfs`, e o restore usa uma transacao antes de validar schema,
+constraints e inventario. Recuperacao real faz cutover para um banco novo
+somente apos verificacao e aprovacao.
+
 Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, estados pessoais e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito, respeitando a politica explicita de expurgo.
 
 ## 13. Seguranca e observabilidade

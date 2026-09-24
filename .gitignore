@@ -30,6 +30,7 @@ config/candidate_profile.toml
 # Local data and generated output
 data/
 reports/generated/
+backups/
 *.db
 *.sqlite
 *.sqlite3
