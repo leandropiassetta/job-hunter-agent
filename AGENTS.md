@@ -2,9 +2,9 @@
 
 ## Estado atual
 
-- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A e a
-  Etapa 9B1 estao concluidos; a Etapa 9B2 esta implementada e aguarda smoke
-  test com IdP real configurado fora do Git.
+- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a
+  Etapa 9B1 e a fundacao de runtime da Etapa 9C1 estao concluidos; a Etapa
+  9B2 esta implementada e aguarda smoke test com IdP real fora do Git.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -35,9 +35,11 @@
   revogacao e CSRF; somente hashes dos segredos entram no banco.
 - A Etapa 9B2 integra Authorization Code com PKCE, tentativa server-side de uso
   unico, validacao local do ID token, cookies seguros e dashboard sem tokens.
-- O proximo incremento e a Etapa 9C: deploy privado reproduzivel, gestao de
-  segredos, backup, restauracao e smoke OIDC real. Observabilidade, retencao e
-  expurgo continuam nos incrementos seguintes da Etapa 9.
+- A Etapa 9C1 entrega imagem OCI nao-root, segredos montados, migration
+  separada, liveness, readiness e template privado endurecido.
+- O proximo incremento e a Etapa 9C2: backup e restauracao exercitada. O smoke
+  OIDC real e a liberacao privada pertencem a Etapa 9C3. Observabilidade,
+  retencao e expurgo continuam nos incrementos seguintes da Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Acesso externo exige o
@@ -54,6 +56,10 @@
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
 - Ao concluir mudancas validadas, criar commit e fazer push da branch atual por padrao, salvo instrucao contraria do usuario.
 - Nao abrir pull request sem solicitacao especifica.
+- Deploys usam imagem por digest; migrations rodam separadamente antes da API e
+  nunca durante o startup de replicas.
+- Segredos de deploy entram por arquivos montados ou secret manager. Valor
+  direto e `_FILE` sao mutuamente exclusivos e segredos nunca entram na imagem.
 
 ## Evolucao do produto
 

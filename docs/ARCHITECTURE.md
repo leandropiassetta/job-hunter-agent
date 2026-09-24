@@ -888,6 +888,27 @@ As migrations seguem roll-forward como estrategia principal. Downgrade sera
 implementado e testado quando a transformacao for segura e operacionalmente
 util, sem prometer reversao automatica de operacoes destrutivas.
 
+### 12.1 Runtime de deploy
+
+API e tarefas operacionais usam a mesma imagem OCI imutavel. A imagem roda com
+usuario numerico sem privilegios, codigo somente leitura e dependencias de
+producao em versoes exatas. O artefato implantado e selecionado por digest; tags
+servem apenas para descoberta no registry.
+
+Migrations sao um job explicito anterior ao startup da aplicacao. Nenhuma
+replica altera o schema ao iniciar. PostgreSQL possui ciclo de vida externo ao
+container e a estrategia de mudanca do schema permanece roll-forward.
+
+Segredos podem ser fornecidos diretamente no desenvolvimento ou por arquivos
+montados usando `_FILE` no deploy. As duas formas sao mutuamente exclusivas. O
+contrato nao depende de Compose: um orchestrator ou secret manager futuro pode
+montar os mesmos arquivos sem alterar regras de negocio.
+
+`/api/health` mede liveness do processo e `/api/ready` confirma acesso ao banco.
+TLS termina em ingress controlado, que encaminha para uma porta ligada ao
+loopback. A origem OIDC continua vindo da URL publica validada; headers de proxy
+nao participam da construcao de callbacks.
+
 Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, estados pessoais e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito, respeitando a politica explicita de expurgo.
 
 ## 13. Seguranca e observabilidade

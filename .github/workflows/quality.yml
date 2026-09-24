@@ -10,7 +10,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -59,3 +59,17 @@ jobs:
         run: |
           alembic upgrade head
           alembic check
+
+      - name: Build production image
+        run: |
+          docker build \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --build-arg VCS_REF="$GITHUB_SHA" \
+            --tag job-hunter-agent:test \
+            .
+
+      - name: Verify production image contract
+        run: |
+          test "$(docker image inspect job-hunter-agent:test --format '{{.Config.User}}')" = "10001:10001"
+          docker run --rm --entrypoint python job-hunter-agent:test \
+            -c "import os; import job_hunter; assert os.getuid() == 10001"

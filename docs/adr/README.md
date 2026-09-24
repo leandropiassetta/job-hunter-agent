@@ -26,3 +26,7 @@ Estados utilizados:
 - [ADR-0010: Primeira fonte por API publica oficial do Greenhouse](0010-greenhouse-public-job-board-connector.md)
 - [ADR-0011: Fila operacional e leases no PostgreSQL](0011-postgresql-operational-job-queue.md)
 - [ADR-0012: Invalidacao versionada e reavaliacao orientada por matches](0012-versioned-matching-invalidation.md)
+- [ADR-0013: Fronteira de autenticacao e autorizacao multi-tenant](0013-authentication-and-tenant-authorization-boundary.md)
+- [ADR-0014: Identidade OIDC e sessoes server-side](0014-oidc-identity-and-server-side-sessions.md)
+- [ADR-0015: Fluxo OIDC no navegador](0015-oidc-browser-flow.md)
+- [ADR-0016: Runtime imutavel para deploy privado](0016-private-deployment-runtime.md)

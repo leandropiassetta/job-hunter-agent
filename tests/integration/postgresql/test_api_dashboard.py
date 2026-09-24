@@ -55,7 +55,7 @@ class _MultiTenantTestAuthenticator:
 
 def _settings() -> ApiSettings:
     return ApiSettings(
-        database_url="postgresql+psycopg://injected-test-engine",
+        database_url=SecretStr("postgresql+psycopg://injected-test-engine"),
         local_user_id=_USER_ID,
         local_api_token=SecretStr(_TOKEN),
         rules_path=Path("config/business_rules.example.toml"),
@@ -107,7 +107,7 @@ class _FakeOidcProvider:
 
 def _oidc_settings() -> ApiSettings:
     return ApiSettings(
-        database_url="postgresql+psycopg://injected-test-engine",
+        database_url=SecretStr("postgresql+psycopg://injected-test-engine"),
         authentication_mode=AuthenticationMode.OIDC,
         rules_path=Path("config/business_rules.example.toml"),
         public_base_url="https://jobs.example.test",
@@ -125,9 +125,15 @@ def test_local_api_requires_token_and_serves_hardened_dashboard(
     postgresql_engine: Engine,
 ) -> None:
     with TestClient(create_app(_settings(), engine=postgresql_engine)) as client:
+        health = client.get("/api/health")
+        readiness = client.get("/api/ready")
         unauthorized = client.get("/api/v1/session")
         dashboard = client.get("/")
 
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+    assert readiness.status_code == 200
+    assert readiness.json() == {"status": "ready"}
     assert unauthorized.status_code == 401
     assert dashboard.status_code == 200
     assert "Job Hunter" in dashboard.text

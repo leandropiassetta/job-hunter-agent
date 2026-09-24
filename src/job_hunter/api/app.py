@@ -21,11 +21,12 @@ from fastapi import (
     Response,
     status,
 )
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import SecretStr
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -283,7 +284,9 @@ def create_app(
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings.from_environment()
     owns_engine = engine is None
-    resolved_engine = engine or create_database_engine(resolved_settings.database_url)
+    resolved_engine = engine or create_database_engine(
+        resolved_settings.database_url.get_secret_value()
+    )
     identities: IdentityService | None = None
     oidc_authorizations: OidcAuthorizationService | None = None
     resolved_oidc_client: OidcClient | None = None
@@ -421,6 +424,15 @@ def create_app(
     @application.get("/api/health", include_in_schema=False)
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @application.get("/api/ready", include_in_schema=False)
+    def readiness() -> Response:
+        try:
+            with resolved_engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return _json_error(status.HTTP_503_SERVICE_UNAVAILABLE, "database is unavailable")
+        return JSONResponse(content={"status": "ready"})
 
     @application.get("/api/v1/auth/config", include_in_schema=False)
     def authentication_configuration() -> dict[str, str]:
@@ -833,6 +845,4 @@ async def _domain_error_handler(_: Request, error: Exception) -> Response:
 
 
 def _json_error(status_code: int, detail: str) -> Response:
-    from fastapi.responses import JSONResponse
-
     return JSONResponse(status_code=status_code, content={"detail": detail})

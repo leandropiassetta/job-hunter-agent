@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import os
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from job_hunter.config.environment import environment_value
 from job_hunter.infrastructure.database import (
     identity_models,  # noqa: F401
     matching_models,  # noqa: F401
@@ -27,9 +27,11 @@ target_metadata = CatalogSourcePostingRecord.metadata
 
 def _database_url() -> str:
     configured = config.get_main_option("sqlalchemy.url")
-    database_url = configured or os.environ.get("JOB_HUNTER_DATABASE_URL")
+    database_url = configured or environment_value("JOB_HUNTER_DATABASE_URL")
     if not database_url:
-        raise RuntimeError("JOB_HUNTER_DATABASE_URL is required for migrations")
+        raise RuntimeError(
+            "JOB_HUNTER_DATABASE_URL or JOB_HUNTER_DATABASE_URL_FILE is required for migrations"
+        )
     return database_url
 
 

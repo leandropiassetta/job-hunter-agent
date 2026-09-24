@@ -1,0 +1,102 @@
+# Deploy privado
+
+Este runbook descreve o runtime de referencia da Etapa 9C1. Ele nao declara o
+produto pronto para trafego publico: backup com restauracao exercitada e smoke
+test com um IdP real continuam obrigatorios.
+
+## Contrato do ambiente
+
+- registry que preserve imagens OCI por digest;
+- PostgreSQL externo, migrado separadamente e acessivel pela aplicacao;
+- ingress ou proxy controlado terminando TLS;
+- cliente OIDC confidencial com callback
+  `https://host-publico/auth/callback`;
+- arquivos de segredo fora do repositorio, legiveis somente pelo operador;
+- Docker Engine com Compose para este template de uma instancia.
+
+O ingress deve encaminhar apenas para `127.0.0.1:8000`, preservar o `Host`
+publico configurado e remover ou sobrescrever cabecalhos recebidos do cliente.
+A aplicacao nao usa cabecalhos de proxy para descobrir sua URL publica.
+
+## Construir e publicar
+
+Construa uma vez por commit e informe metadados verificaveis:
+
+```bash
+docker build \
+  --build-arg VCS_REF="$(git rev-parse HEAD)" \
+  --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --tag registry.example/job-hunter-agent:"$(git rev-parse HEAD)" \
+  .
+docker push registry.example/job-hunter-agent:"$(git rev-parse HEAD)"
+```
+
+Resolva a imagem publicada para `registry/repository@sha256:...` e use esse
+valor em `JOB_HUNTER_IMAGE`. Uma tag isolada nao e uma referencia de release.
+A base Python esta fixada por digest e o fechamento de dependencias de producao
+esta em `deploy/requirements.lock`. Os pacotes ainda nao possuem hashes; isso e
+um endurecimento posterior, nao uma garantia atual.
+
+## Configurar
+
+Mantenha um arquivo de ambiente e os tres arquivos de segredo fora do checkout.
+As variaveis exigidas pelo template estao documentadas em `.env.example`:
+
+- URL publica, issuer, metadata, hosts permitidos e client id OIDC;
+- digest da imagem e porta HTTP local;
+- caminho da URL do banco;
+- caminho do client secret OIDC;
+- caminho da chave Fernet das tentativas OIDC.
+
+Restrinja as permissoes dos arquivos de segredo ao usuario do operador. O
+Compose os monta em `/run/secrets`; a aplicacao rejeita configurar ao mesmo
+tempo o valor direto e sua variante `_FILE`.
+
+## Migrar e iniciar
+
+Valide primeiro a configuracao renderizada, sem imprimir seu conteudo em logs
+compartilhados. Execute a migration como operacao unica e somente depois inicie
+a aplicacao:
+
+```bash
+docker compose --env-file /private/job-hunter.env \
+  -f deploy/compose.private.yaml config --quiet
+docker compose --env-file /private/job-hunter.env \
+  -f deploy/compose.private.yaml --profile operations run --rm migrate
+docker compose --env-file /private/job-hunter.env \
+  -f deploy/compose.private.yaml up -d web
+```
+
+O servico nao faz migration no startup. Uma falha de migration interrompe o
+release e exige diagnostico ou uma nova migration roll-forward.
+
+## Verificar
+
+O ingress deve consultar dois endpoints sem autenticacao:
+
+- `GET /api/health`: processo HTTP vivo, sem consultar dependencias;
+- `GET /api/ready`: PostgreSQL responde a uma consulta simples.
+
+Depois do readiness, valide via HTTPS o redirect de login, callback, criacao de
+sessao, acesso ao dashboard e logout. Nao registre `code`, `state`, cookies,
+client secret ou URLs completas de callback em logs do ingress.
+
+## Rotacao e rollback
+
+- Client secret: atualize o IdP e o arquivo montado de forma coordenada, depois
+  recrie o servico.
+- Chave de transacao: a troca invalida logins OIDC iniciados e ainda pendentes,
+  mas nao as sessoes ja emitidas.
+- URL do banco: valide conectividade e migration antes de redirecionar a API.
+- Imagem: rollback pode apontar para o digest anterior somente quando ele e
+  compativel com o schema atual. O banco continua roll-forward.
+
+## Bloqueios conhecidos
+
+Antes de liberar trafego publico ainda e necessario:
+
+1. automatizar backup e provar uma restauracao em banco isolado;
+2. documentar RPO, RTO, criptografia e retencao dos backups;
+3. executar o fluxo completo com um IdP real e cadastro fechado;
+4. definir metricas, alertas, redacao e retencao operacional;
+5. revisar a imagem com hashes, SBOM, assinatura e varredura de vulnerabilidades.

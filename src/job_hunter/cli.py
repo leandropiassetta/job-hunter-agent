@@ -43,6 +43,7 @@ from job_hunter.application.source_worker import (
 )
 from job_hunter.collectors.greenhouse import GreenhouseJobBoardConnector
 from job_hunter.collectors.mock import build_fictitious_candidate, build_mock_collectors
+from job_hunter.config.environment import environment_value
 from job_hunter.config.loader import (
     load_business_rules,
     load_candidate_profile,
@@ -90,6 +91,15 @@ def _emit_operational_event(event: str, **fields: object) -> None:
             sort_keys=True,
         )
     )
+
+
+def _required_database_url() -> str:
+    try:
+        database_url = environment_value("JOB_HUNTER_DATABASE_URL", required=True)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    assert database_url is not None
+    return database_url
 
 
 @app.command("mock-report")
@@ -213,11 +223,7 @@ def local_match(
 ) -> None:
     """Import private local inputs, evaluate one opportunity and persist the result."""
 
-    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
-    if not database_url:
-        raise typer.BadParameter(
-            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
-        )
+    database_url = _required_database_url()
 
     recorded_at = datetime.now(UTC)
     profile_command = build_local_profile_import(
@@ -313,11 +319,7 @@ def sync_greenhouse(
 ) -> None:
     """Synchronize one approved public Greenhouse board into the shared catalog."""
 
-    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
-    if not database_url:
-        raise typer.BadParameter(
-            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
-        )
+    database_url = _required_database_url()
 
     try:
         source_config = load_local_greenhouse_source(
@@ -374,11 +376,7 @@ def schedule_greenhouse(
 ) -> None:
     """Run one scheduler tick for an approved Greenhouse source."""
 
-    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
-    if not database_url:
-        raise typer.BadParameter(
-            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
-        )
+    database_url = _required_database_url()
 
     try:
         source_config = load_local_greenhouse_source(
@@ -442,11 +440,7 @@ def run_greenhouse_worker(
 ) -> None:
     """Claim and execute at most one Greenhouse synchronization job."""
 
-    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
-    if not database_url:
-        raise typer.BadParameter(
-            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
-        )
+    database_url = _required_database_url()
 
     try:
         source_config = load_local_greenhouse_source(
@@ -515,11 +509,7 @@ def schedule_matching_reevaluation(
 ) -> None:
     """Schedule stale existing matches for one explicit user and one page."""
 
-    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
-    if not database_url:
-        raise typer.BadParameter(
-            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
-        )
+    database_url = _required_database_url()
     engine = create_database_engine(database_url)
     try:
         result = MatchingReevaluationScheduler(
@@ -566,11 +556,7 @@ def run_matching_worker(
 ) -> None:
     """Claim and execute at most one deterministic matching re-evaluation."""
 
-    database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
-    if not database_url:
-        raise typer.BadParameter(
-            "JOB_HUNTER_DATABASE_URL must point to a migrated PostgreSQL database"
-        )
+    database_url = _required_database_url()
     effective_worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
     engine = create_database_engine(database_url)
     try:

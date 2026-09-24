@@ -79,6 +79,10 @@ e a implementacao da Etapa 9B2 entregam uma base deterministica local:
 - `nonce` e verificador PKCE criptografados fora do navegador;
 - login, callback e logout com sessao opaca e cookies `__Host-` seguros;
 - dashboard sem bearer ou tokens OIDC no JavaScript no modo publico;
+- imagem OCI unica, nao-root e com base fixada por digest;
+- segredos montaveis por arquivo e URL do banco protegida na configuracao;
+- migration separada do startup, liveness e readiness com PostgreSQL;
+- template endurecido de deploy privado e runbook operacional;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -94,10 +98,10 @@ candidatura.
 
 ## Proximo incremento
 
-A Etapa 9B2 esta implementada e aguarda smoke test com um IdP real configurado
-fora do Git. O proximo incremento de codigo deve preparar deploy reproduzivel,
-gestao de segredos, backup e restauracao antes de expor o beta. Observabilidade,
-retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
+A fundacao de runtime da Etapa 9C1 esta concluida. O proximo incremento deve
+definir e exercitar backup e restauracao do PostgreSQL em ambiente isolado. O
+smoke OIDC real e a liberacao privada permanecem na Etapa 9C3; observabilidade,
+retencao e expurgo continuam na Etapa 9. Navegacao e IA permanecem posteriores.
 
 ## Principios
 
@@ -132,6 +136,7 @@ retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
 - [Especificacao do produto](docs/PRODUCT_SPEC.md)
 - [Arquitetura](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Deploy privado](docs/DEPLOYMENT.md)
 - [Registros de decisoes arquiteturais](docs/adr/README.md)
 - [Regras permanentes do repositorio](AGENTS.md)
 

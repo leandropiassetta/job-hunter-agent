@@ -513,15 +513,58 @@ Limitacoes conhecidas:
 
 ##### Etapa 9C - Deploy privado reproduzivel
 
-Escopo proposto:
+**Status:** em andamento.
 
-- definir imagem e processo de release imutaveis;
-- injetar credenciais OIDC e chave de transacao por secret manager;
-- terminar TLS em proxy controlado sem confiar em origem derivada de headers;
-- executar migration como etapa separada e roll-forward;
-- configurar health checks, graceful shutdown e limites de recursos;
-- automatizar backup e exercitar restauracao em ambiente isolado;
-- executar o smoke test OIDC real antes de liberar trafego.
+###### Etapa 9C1 - Imagem e contrato de runtime
+
+**Status:** concluida.
+
+Entregue:
+
+- ADR do runtime privado, independente de provedor e sem antecipar Kubernetes;
+- imagem OCI unica para aplicacao e operacoes, com base por digest e
+  dependencias de producao em versoes exatas;
+- runtime numerico nao-root, filesystem somente leitura, sem capabilities e
+  com limites explicitos no template Compose;
+- segredos montados por arquivos, com conflito entre valor direto e `_FILE`
+  rejeitado na inicializacao;
+- URL do banco protegida contra representacao acidental na configuracao;
+- migration com a mesma imagem, executada separadamente e antes da API;
+- liveness independente e readiness validando PostgreSQL;
+- build da imagem e contrato de usuario nao-root verificados no CI;
+- runbook de build, configuracao, migration, verificacao, rotacao e rollback.
+
+Limitacoes conhecidas:
+
+- o lock exato ainda nao inclui hashes, SBOM ou assinatura da imagem;
+- o Compose e referencia de uma instancia, sem rollout ou alta disponibilidade;
+- TLS, PostgreSQL e secret manager sao dependencias externas do ambiente;
+- este incremento isolado nao autoriza trafego publico.
+
+###### Etapa 9C2 - Backup e restauracao
+
+**Status:** proposta.
+
+Escopo:
+
+- definir RPO, RTO, retencao, criptografia e ownership operacional;
+- automatizar backup consistente do PostgreSQL;
+- restaurar em banco isolado e verificar schema e invariantes essenciais;
+- registrar data, artefato, resultado e evidencias de cada exercicio;
+- documentar recuperacao sem prometer downgrade destrutivo de migrations.
+
+###### Etapa 9C3 - Smoke OIDC real e liberacao privada
+
+**Status:** proposta.
+
+Escopo:
+
+- integrar os arquivos montados a um secret manager escolhido pelo ambiente;
+- configurar TLS e ingress controlado sem origem derivada de headers;
+- executar login, callback, sessao, CSRF e logout com um IdP real;
+- manter cadastro fechado apos o primeiro vinculo deliberado;
+- comprovar health checks e encerramento gracioso no ambiente publicado;
+- liberar trafego privado somente depois dos criterios da Etapa 9C2.
 
 ### Etapa 10 - Porta de IA em shadow mode
 

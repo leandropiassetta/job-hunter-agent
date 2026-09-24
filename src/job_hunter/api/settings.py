@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
+from job_hunter.config.environment import environment_value
 from job_hunter.domain.identity import normalize_oidc_issuer
 
 
@@ -37,7 +38,7 @@ def _absolute_https_url(value: str, *, label: str, root_only: bool = False) -> s
 class ApiSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    database_url: str = Field(min_length=1)
+    database_url: SecretStr = Field(min_length=1)
     authentication_mode: AuthenticationMode = AuthenticationMode.LOCAL
     local_user_id: UUID | None = None
     local_api_token: SecretStr | None = Field(default=None, min_length=24)
@@ -135,9 +136,8 @@ class ApiSettings(BaseModel):
 
     @classmethod
     def from_environment(cls) -> ApiSettings:
-        database_url = os.environ.get("JOB_HUNTER_DATABASE_URL")
-        if not database_url:
-            raise ValueError("missing required API setting: JOB_HUNTER_DATABASE_URL")
+        database_url = environment_value("JOB_HUNTER_DATABASE_URL", required=True)
+        assert database_url is not None
         mode = AuthenticationMode(os.environ.get("JOB_HUNTER_AUTH_MODE", "local"))
         rules_path = Path(
             os.environ.get(
@@ -147,21 +147,21 @@ class ApiSettings(BaseModel):
         )
         if mode is AuthenticationMode.LOCAL:
             user_id = os.environ.get("JOB_HUNTER_LOCAL_USER_ID")
-            token = os.environ.get("JOB_HUNTER_LOCAL_API_TOKEN")
+            token = environment_value("JOB_HUNTER_LOCAL_API_TOKEN")
             if not user_id or not token:
                 raise ValueError(
                     "local authentication requires JOB_HUNTER_LOCAL_USER_ID and "
                     "JOB_HUNTER_LOCAL_API_TOKEN"
                 )
             return cls(
-                database_url=database_url,
+                database_url=SecretStr(database_url),
                 authentication_mode=mode,
                 rules_path=rules_path,
                 local_user_id=UUID(user_id),
                 local_api_token=SecretStr(token),
             )
         return cls(
-            database_url=database_url,
+            database_url=SecretStr(database_url),
             authentication_mode=mode,
             rules_path=rules_path,
             public_base_url=os.environ.get("JOB_HUNTER_PUBLIC_BASE_URL"),
@@ -175,12 +175,12 @@ class ApiSettings(BaseModel):
             oidc_client_id=os.environ.get("JOB_HUNTER_OIDC_CLIENT_ID"),
             oidc_client_secret=(
                 SecretStr(value)
-                if (value := os.environ.get("JOB_HUNTER_OIDC_CLIENT_SECRET"))
+                if (value := environment_value("JOB_HUNTER_OIDC_CLIENT_SECRET"))
                 else None
             ),
             oidc_transaction_key=(
                 SecretStr(value)
-                if (value := os.environ.get("JOB_HUNTER_OIDC_TRANSACTION_KEY"))
+                if (value := environment_value("JOB_HUNTER_OIDC_TRANSACTION_KEY"))
                 else None
             ),
             oidc_allow_registration=os.environ.get(
