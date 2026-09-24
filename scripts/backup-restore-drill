@@ -95,7 +95,9 @@ EOF
 
 docker run --rm --entrypoint age-keygen "$JOB_HUNTER_POSTGRES_OPS_IMAGE" \
     > "${work_directory}/age-identity.txt" 2>/dev/null
-chmod 600 "${work_directory}/age-identity.txt"
+# The parent directory is 0700. The bind-mounted file must also be readable by
+# the container's non-root UID on Linux runners.
+chmod 644 "${work_directory}/age-identity.txt"
 docker run --rm \
     --entrypoint age-keygen \
     --mount "type=bind,source=${work_directory}/age-identity.txt,target=/identity.txt,readonly" \

@@ -56,6 +56,13 @@ O arquivo de recipients pode conter mais de um destinatario. Recomenda-se uma
 identidade operacional e outra de recuperacao, custodiadas separadamente. A
 identidade privada nao deve existir no host que agenda backups.
 
+Nao altere a permissao da identidade offline para atender ao container. Para um
+restore, entregue uma copia operacional temporaria por secret manager ou em
+diretorio inacessivel a outros usuarios, com owner UID `70` e modo `0400`.
+Remova essa copia depois do procedimento. Secrets baseados em arquivo no Docker
+Compose preservam semantica de bind mount e precisam ser legiveis pelo UID
+nao-root da imagem.
+
 ## Conexao PostgreSQL
 
 Use `deploy/postgresql-service.example.conf` como estrutura. Mantenha dois
@@ -64,8 +71,10 @@ arquivos reais fora do Git:
 - origem: usuario somente com acesso suficiente para `pg_dump`;
 - restore: usuario proprietario apenas do banco isolado de verificacao.
 
-O arquivo pode conter senha e deve ter permissao `0600`. TLS com verificacao do
-servidor e obrigatorio fora de rede privada controlada.
+O arquivo pode conter senha. A copia montada deve pertencer ao UID `70`, usar
+modo `0400` e ficar em diretorio restrito; a origem mantida pelo operador pode
+continuar `0600`. TLS com verificacao do servidor e obrigatorio fora de rede
+privada controlada.
 
 ## Executar backup
 
