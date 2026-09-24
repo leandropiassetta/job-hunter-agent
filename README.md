@@ -86,13 +86,17 @@ e a implementacao da Etapa 9B2 entregam uma base deterministica local:
 - backup PostgreSQL custom criptografado em streaming com `age`;
 - manifesto auditavel e restore transacional restrito a banco isolado;
 - drill de recuperacao com verificacao de schema, constraints e inventario;
+- importacao administrativa de Profile e vinculo OIDC deliberado sem abrir
+  cadastro automatico;
+- preflight HTTPS/OIDC limitado, auditavel e sem seguir redirects;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
 
-Testes e comandos ficticios continuam sem acesso externo. A leitura de rede
-atual exige `sync-greenhouse` ou `run-greenhouse-worker` e uma configuracao
-local habilitada e aprovada.
+Testes e comandos ficticios continuam sem acesso externo. Coleta de rede exige
+`sync-greenhouse` ou `run-greenhouse-worker` e uma configuracao local habilitada
+e aprovada. O preflight de deploy acessa somente a origem HTTPS informada pelo
+operador e nao segue o redirect OIDC.
 
 Ainda nao estao implementados deduplicacao heuristica entre fontes, fontes
 adicionais, matching inicial automatico para novas oportunidades, heartbeat de
@@ -101,10 +105,11 @@ candidatura.
 
 ## Proximo incremento
 
-As Etapas 9C1 e 9C2 entregam runtime reproduzivel e recuperacao exercitada. O
-proximo incremento e a Etapa 9C3: integrar segredos e TLS ao ambiente escolhido,
-executar o smoke OIDC real e validar a liberacao privada. Observabilidade,
-retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
+As Etapas 9C1, 9C2 e a preparacao 9C3a entregam runtime reproduzivel,
+recuperacao exercitada, bootstrap deliberado e preflight remoto. A Etapa 9C3b
+depende agora da escolha do ambiente, dominio, IdP e secret manager para integrar
+TLS e segredos e executar o smoke real. Observabilidade, retencao e expurgo
+continuam na Etapa 9; navegacao e IA permanecem posteriores.
 
 ## Principios
 
@@ -141,6 +146,7 @@ retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
 - [Roadmap](docs/ROADMAP.md)
 - [Deploy privado](docs/DEPLOYMENT.md)
 - [Backup e restauracao](docs/BACKUP_RESTORE.md)
+- [Liberacao privada](docs/PRIVATE_RELEASE.md)
 - [Registros de decisoes arquiteturais](docs/adr/README.md)
 - [Regras permanentes do repositorio](AGENTS.md)
 

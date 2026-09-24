@@ -1,9 +1,11 @@
 # Deploy privado
 
 Este runbook descreve o runtime de referencia da Etapa 9C1. Backup e restauracao
-da Etapa 9C2 estao em [BACKUP_RESTORE.md](BACKUP_RESTORE.md). O produto ainda nao
-esta pronto para trafego publico: smoke test com um IdP real e controles
-operacionais do ambiente continuam obrigatorios.
+da Etapa 9C2 estao em [BACKUP_RESTORE.md](BACKUP_RESTORE.md). Bootstrap,
+preflight e evidencia de release estao em
+[PRIVATE_RELEASE.md](PRIVATE_RELEASE.md). O produto ainda nao esta pronto para
+trafego publico: smoke test com um IdP real e controles operacionais do ambiente
+continuam obrigatorios.
 
 ## Contrato do ambiente
 
@@ -12,7 +14,8 @@ operacionais do ambiente continuam obrigatorios.
 - ingress ou proxy controlado terminando TLS;
 - cliente OIDC confidencial com callback
   `https://host-publico/auth/callback`;
-- arquivos de segredo fora do repositorio, legiveis somente pelo operador;
+- arquivos de segredo fora do repositorio, com copias operacionais legiveis
+  somente pelo UID `10001` do container;
 - Docker Engine com Compose para este template de uma instancia.
 
 O ingress deve encaminhar apenas para `127.0.0.1:8000`, preservar o `Host`
@@ -49,9 +52,11 @@ As variaveis exigidas pelo template estao documentadas em `.env.example`:
 - caminho do client secret OIDC;
 - caminho da chave Fernet das tentativas OIDC.
 
-Restrinja as permissoes dos arquivos de segredo ao usuario do operador. O
-Compose os monta em `/run/secrets`; a aplicacao rejeita configurar ao mesmo
-tempo o valor direto e sua variante `_FILE`.
+Restrinja as permissoes das origens ao usuario do operador. Para Compose com
+secrets baseados em arquivo, prepare copias pertencentes ao UID `10001`, modo
+`0400`, em diretorio restrito: esse tipo de secret usa bind mount e nao remapeia
+ownership. A aplicacao rejeita configurar ao mesmo tempo o valor direto e sua
+variante `_FILE`.
 
 ## Migrar e iniciar
 
@@ -82,6 +87,10 @@ Depois do readiness, valide via HTTPS o redirect de login, callback, criacao de
 sessao, acesso ao dashboard e logout. Nao registre `code`, `state`, cookies,
 client secret ou URLs completas de callback em logs do ingress.
 
+Antes do teste humano, execute o preflight automatizado descrito em
+[PRIVATE_RELEASE.md](PRIVATE_RELEASE.md). Ele nao substitui login real nem prova
+graceful shutdown.
+
 ## Rotacao e rollback
 
 - Client secret: atualize o IdP e o arquivo montado de forma coordenada, depois
@@ -96,8 +105,9 @@ client secret ou URLs completas de callback em logs do ingress.
 
 Antes de liberar trafego publico ainda e necessario:
 
-1. conectar o backup one-shot a agenda, storage off-site e alertas do ambiente;
-2. executar o fluxo completo com um IdP real e cadastro fechado;
-3. confirmar que o ultimo backup e drill atendem ao RPO definido;
-4. definir metricas, alertas, redacao e retencao operacional;
-5. revisar as imagens com hashes, SBOM, assinatura e varredura de vulnerabilidades.
+1. escolher ambiente, dominio, IdP e secret manager;
+2. conectar o backup one-shot a agenda, storage off-site e alertas do ambiente;
+3. executar o fluxo completo com um IdP real e cadastro fechado;
+4. confirmar que o ultimo backup e drill atendem ao RPO definido;
+5. definir metricas, alertas, redacao e retencao operacional;
+6. revisar as imagens com hashes, SBOM, assinatura e varredura de vulnerabilidades.

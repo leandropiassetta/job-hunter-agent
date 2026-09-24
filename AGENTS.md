@@ -3,7 +3,7 @@
 ## Estado atual
 
 - A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a
-  Etapa 9B1 e as Etapas 9C1 e 9C2 estao concluidos; a Etapa 9B2 esta
+  Etapa 9B1, as Etapas 9C1, 9C2 e 9C3a estao concluidos; a Etapa 9B2 esta
   implementada e aguarda smoke test com IdP real fora do Git.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
@@ -39,14 +39,18 @@
   separada, liveness, readiness e template privado endurecido.
 - A Etapa 9C2 entrega backup PostgreSQL criptografado, manifesto auditavel,
   restore isolado e drill completo no CI.
-- O proximo incremento e a Etapa 9C3: integracao do ambiente, smoke OIDC real e
-  liberacao privada. Observabilidade, retencao e expurgo continuam nos
-  incrementos seguintes da Etapa 9.
+- A Etapa 9C3a entrega importacao administrativa de Profile, vinculo OIDC
+  deliberado, preflight remoto limitado e runbook de evidencia.
+- O proximo incremento e a Etapa 9C3b: escolher e integrar ambiente, dominio,
+  IdP e secret manager, executar smoke OIDC real e liberar o acesso privado.
+  Observabilidade, retencao e expurgo continuam nos incrementos seguintes da
+  Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
-- Comandos ficticios e testes permanecem sem rede. Acesso externo exige o
-  comando explicito `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte
-  local habilitada e aprovada.
+- Comandos ficticios e testes permanecem sem rede. Coleta externa exige
+  `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte local habilitada e
+  aprovada. `preflight-private-deployment` acessa somente a origem HTTPS
+  informada pelo operador, limita respostas e nunca segue o redirect OIDC.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Toda operacao HTTP privada deriva `user_id` do principal autenticado; valores
   enviados pelo cliente nunca definem ownership.
@@ -62,6 +66,11 @@
   nunca durante o startup de replicas.
 - Segredos de deploy entram por arquivos montados ou secret manager. Valor
   direto e `_FILE` sao mutuamente exclusivos e segredos nunca entram na imagem.
+- Preflight de deploy nao substitui login OIDC humano, teste de graceful
+  shutdown ou evidencia de backup do ambiente. Nunca declarar 9C3b concluida
+  apenas com doubles ou endpoints publicos.
+- `subject` OIDC e dado pessoal estavel: ler de arquivo privado, nunca aceitar
+  por argumento de shell nem registrar o valor original em logs.
 - Backup nao e considerado recuperavel sem restore drill recente. Dumps devem
   ser criptografados antes de persistir e nunca restaurados sobre o banco ativo.
 - A identidade privada `age` nao pertence ao processo diario de backup; manter

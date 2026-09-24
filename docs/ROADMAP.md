@@ -571,15 +571,28 @@ Limitacoes conhecidas:
 
 ###### Etapa 9C3 - Smoke OIDC real e liberacao privada
 
-**Status:** proposta.
+**Status:** em andamento.
 
-Escopo:
+Etapa 9C3a concluida no repositorio:
 
-- integrar os arquivos montados a um secret manager escolhido pelo ambiente;
+- ADR separando preflight automatizado de evidencia real do ambiente;
+- importacao administrativa de Profile sem criar vaga ou matching artificial;
+- vinculo idempotente de `subject` OIDC conhecido para usuario existente;
+- leitura do `subject` por arquivo privado limitado, sem valor no argv ou log;
+- preflight HTTPS limitado e sem redirects, cookies, codes ou tokens;
+- verificacao de health, readiness, headers, modo OIDC, sessao anonima,
+  authorization host, callback, `state`, `nonce` e PKCE `S256`;
+- runbook de bootstrap, smoke humano, graceful shutdown e evidencia minima.
+
+Etapa 9C3b pendente de escolha e acesso ao ambiente:
+
+- escolher e registrar ambiente, dominio, IdP e secret manager;
+- integrar os arquivos montados ao secret manager escolhido;
 - configurar TLS e ingress controlado sem origem derivada de headers;
 - executar login, callback, sessao, CSRF e logout com um IdP real;
 - manter cadastro fechado apos o primeiro vinculo deliberado;
 - comprovar health checks e encerramento gracioso no ambiente publicado;
+- conectar agenda, storage off-site e alertas de backup;
 - liberar trafego privado somente depois de confirmar que o ultimo backup e o
   ultimo drill atendem ao RPO e a politica definida na Etapa 9C2.
 

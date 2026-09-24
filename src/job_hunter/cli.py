@@ -15,6 +15,8 @@ import uvicorn
 from job_hunter.api import create_app
 from job_hunter.api.settings import ApiSettings, AuthenticationMode
 from job_hunter.application.catalog import CatalogService
+from job_hunter.application.identity import BindExternalIdentityCommand, IdentityService
+from job_hunter.application.identity_errors import IdentityError
 from job_hunter.application.matching import (
     EvaluateOpportunityCommand,
     MatchingService,
@@ -55,15 +57,28 @@ from job_hunter.discovery.mock import build_mock_discovery_strategies
 from job_hunter.discovery.repository import InMemorySourceDiscoveryStore
 from job_hunter.infrastructure.database import (
     SqlAlchemyCatalogUnitOfWorkFactory,
+    SqlAlchemyIdentityUnitOfWorkFactory,
     SqlAlchemyMatchingUnitOfWorkFactory,
     SqlAlchemyOperationalUnitOfWorkFactory,
     SqlAlchemyProfileUnitOfWorkFactory,
     create_database_engine,
 )
+from job_hunter.infrastructure.deployment_preflight import (
+    DeploymentPreflightError,
+    PrivateDeploymentPreflightCommand,
+    PrivateDeploymentPreflightVerifier,
+)
 from job_hunter.infrastructure.greenhouse_runtime import build_greenhouse_runtime
 from job_hunter.infrastructure.local_greenhouse_source import load_local_greenhouse_source
 from job_hunter.infrastructure.local_job_import import build_local_manual_job_import
-from job_hunter.infrastructure.local_profile_import import build_local_profile_import
+from job_hunter.infrastructure.local_oidc_identity import (
+    LocalOidcSubjectError,
+    load_local_oidc_subject,
+)
+from job_hunter.infrastructure.local_profile_import import (
+    LocalProfileImportError,
+    build_local_profile_import,
+)
 from job_hunter.reports.csv_report import render_csv_report
 from job_hunter.reports.discovery import render_discovery_markdown
 from job_hunter.reports.markdown import render_markdown_report
@@ -271,6 +286,160 @@ def local_match(
     typer.echo(f"Score: {result.evaluation.overall_score:.2f}/100")
     typer.echo(f"Recommendation: {result.evaluation.recommendation.value}")
     typer.echo(f"Created: {'yes' if result.created else 'no'}")
+
+
+@app.command("import-profile")
+def import_profile(
+    actor: Annotated[
+        str,
+        typer.Option(
+            "--actor",
+            help="Auditable operator identifier recorded with new profile versions.",
+        ),
+    ],
+    profile_path: Annotated[
+        Path,
+        typer.Option("--profile", help="Private Profile TOML inside the allowed root."),
+    ] = Path("config/local/profile.toml"),
+    allowed_root: Annotated[
+        Path,
+        typer.Option(
+            "--allowed-root",
+            help="Directory boundary for private local input files.",
+        ),
+    ] = Path("config/local"),
+) -> None:
+    """Import a canonical private Profile without creating a job or match."""
+
+    database_url = _required_database_url()
+    try:
+        command = build_local_profile_import(
+            profile_path,
+            allowed_root=allowed_root,
+            recorded_at=datetime.now(UTC),
+            actor=actor,
+        )
+    except LocalProfileImportError as error:
+        raise typer.BadParameter(str(error)) from error
+
+    engine = create_database_engine(database_url)
+    try:
+        result = ProfileService(SqlAlchemyProfileUnitOfWorkFactory(engine)).import_profile(command)
+    finally:
+        engine.dispose()
+
+    _emit_operational_event(
+        "profile_import_completed",
+        preference_created=result.preference_created,
+        preference_version_id=str(result.preference_version.preference_version_id),
+        resume_created=result.resume_created,
+        resume_version_id=str(result.resume_version.resume_version_id),
+        user_id=str(result.user.user_id),
+    )
+
+
+@app.command("bind-oidc-identity")
+def bind_oidc_identity(
+    user_id: Annotated[
+        UUID,
+        typer.Option("--user-id", help="Existing canonical user UUID."),
+    ],
+    issuer: Annotated[
+        str,
+        typer.Option("--issuer", help="Exact HTTPS issuer advertised by the IdP."),
+    ],
+    actor: Annotated[
+        str,
+        typer.Option("--actor", help="Auditable operator identifier."),
+    ],
+    subject_file: Annotated[
+        Path,
+        typer.Option(
+            "--subject-file",
+            help="Private one-line OIDC subject file inside the allowed root.",
+        ),
+    ] = Path("config/local/oidc_subject.txt"),
+    allowed_root: Annotated[
+        Path,
+        typer.Option(
+            "--allowed-root",
+            help="Directory boundary for the private OIDC subject file.",
+        ),
+    ] = Path("config/local"),
+) -> None:
+    """Bind one known OIDC subject to an existing user without opening registration."""
+
+    database_url = _required_database_url()
+    try:
+        subject = load_local_oidc_subject(subject_file, allowed_root=allowed_root)
+    except LocalOidcSubjectError as error:
+        raise typer.BadParameter(str(error)) from error
+
+    engine = create_database_engine(database_url)
+    try:
+        try:
+            binding = IdentityService(SqlAlchemyIdentityUnitOfWorkFactory(engine)).bind_identity(
+                BindExternalIdentityCommand(
+                    user_id=user_id,
+                    issuer=issuer,
+                    subject=subject,
+                    recorded_at=datetime.now(UTC),
+                    actor=actor,
+                )
+            )
+        except IdentityError as error:
+            raise typer.BadParameter(str(error)) from error
+    finally:
+        engine.dispose()
+
+    _emit_operational_event(
+        "oidc_identity_binding_confirmed",
+        identity_id=str(binding.identity_id),
+        issuer=binding.issuer,
+        user_id=str(binding.user_id),
+    )
+
+
+@app.command("preflight-private-deployment")
+def preflight_private_deployment(
+    public_base_url: Annotated[
+        str,
+        typer.Option("--public-base-url", help="Published HTTPS origin without a path."),
+    ],
+    authorization_host: Annotated[
+        str,
+        typer.Option(
+            "--authorization-host",
+            help="Exact host expected in the OIDC authorization redirect.",
+        ),
+    ],
+    timeout_seconds: Annotated[
+        float,
+        typer.Option("--timeout-seconds", min=1.0, max=30.0),
+    ] = 10.0,
+) -> None:
+    """Verify non-authenticated HTTPS and OIDC initiation contracts."""
+
+    try:
+        command = PrivateDeploymentPreflightCommand(
+            public_base_url=public_base_url,
+            expected_authorization_host=authorization_host,
+            timeout_seconds=timeout_seconds,
+        )
+        result = PrivateDeploymentPreflightVerifier().verify(command)
+    except DeploymentPreflightError as error:
+        _emit_operational_event(
+            "private_deployment_preflight_failed",
+            error_code=error.code,
+        )
+        raise typer.Exit(code=1) from error
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+
+    _emit_operational_event(
+        "private_deployment_preflight_completed",
+        **result.model_dump(mode="json"),
+    )
 
 
 @app.command("serve")

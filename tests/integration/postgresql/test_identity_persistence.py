@@ -1,11 +1,14 @@
 """Identity and session lifecycle tests against PostgreSQL."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from threading import Barrier
 
 import pytest
 from sqlalchemy import Engine, text
+from typer.testing import CliRunner
 
 from job_hunter.application.identity import (
     IdentityService,
@@ -15,6 +18,7 @@ from job_hunter.application.identity import (
     hash_session_secret,
 )
 from job_hunter.application.identity_errors import IdentityAccessDeniedError
+from job_hunter.cli import app
 from job_hunter.infrastructure.database import SqlAlchemyIdentityUnitOfWorkFactory
 
 pytestmark = pytest.mark.postgresql
@@ -22,6 +26,7 @@ pytestmark = pytest.mark.postgresql
 _NOW = datetime(2026, 7, 30, 14, 0, tzinfo=UTC)
 _ISSUER = "https://identity.example.test"
 _SUBJECT = "postgres-fictitious-subject"
+_USER_ID = "00000000-0000-4000-8000-000000000001"
 
 
 def _service(engine: Engine) -> IdentityService:
@@ -150,3 +155,79 @@ def test_identity_revocation_invalidates_all_existing_sessions(
         )
     with pytest.raises(IdentityAccessDeniedError, match="revoked"):
         _service(postgresql_engine).sign_in(_command(at=_NOW + timedelta(minutes=4)))
+
+
+def test_administrative_cli_imports_profile_and_binds_identity_without_registration(
+    postgresql_engine: Engine,
+    tmp_path: Path,
+) -> None:
+    database_url = os.environ["JOB_HUNTER_TEST_DATABASE_URL"]
+    subject_path = tmp_path / "subject.txt"
+    subject_path.write_text(f"{_SUBJECT}\n", encoding="utf-8")
+    runner = CliRunner()
+
+    imported = runner.invoke(
+        app,
+        [
+            "import-profile",
+            "--actor",
+            "fictitious-release-operator",
+            "--profile",
+            "config/profile_import.example.toml",
+            "--allowed-root",
+            "config",
+        ],
+        env={"JOB_HUNTER_DATABASE_URL": database_url},
+    )
+    bound = runner.invoke(
+        app,
+        [
+            "bind-oidc-identity",
+            "--user-id",
+            _USER_ID,
+            "--issuer",
+            _ISSUER,
+            "--actor",
+            "fictitious-release-operator",
+            "--subject-file",
+            str(subject_path),
+            "--allowed-root",
+            str(tmp_path),
+        ],
+        env={"JOB_HUNTER_DATABASE_URL": database_url},
+    )
+    repeated = runner.invoke(
+        app,
+        [
+            "bind-oidc-identity",
+            "--user-id",
+            _USER_ID,
+            "--issuer",
+            _ISSUER,
+            "--actor",
+            "fictitious-release-operator",
+            "--subject-file",
+            str(subject_path),
+            "--allowed-root",
+            str(tmp_path),
+        ],
+        env={"JOB_HUNTER_DATABASE_URL": database_url},
+    )
+
+    assert imported.exit_code == 0, imported.output
+    assert bound.exit_code == 0, bound.output
+    assert repeated.exit_code == 0, repeated.output
+    assert _SUBJECT not in bound.output
+    assert "oidc_identity_binding_confirmed" in bound.output
+    with postgresql_engine.connect() as connection:
+        stored = connection.execute(
+            text(
+                """
+                SELECT count(*), min(created_by)
+                FROM identity_external_bindings
+                WHERE user_id = :user_id
+                """
+            ),
+            {"user_id": _USER_ID},
+        ).one()
+    assert tuple(stored) == (1, "fictitious-release-operator")

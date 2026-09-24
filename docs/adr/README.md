@@ -31,3 +31,4 @@ Estados utilizados:
 - [ADR-0015: Fluxo OIDC no navegador](0015-oidc-browser-flow.md)
 - [ADR-0016: Runtime imutavel para deploy privado](0016-private-deployment-runtime.md)
 - [ADR-0017: Backup PostgreSQL criptografado e restauracao isolada](0017-encrypted-postgresql-backup-and-restore.md)
+- [ADR-0018: Preflight de release privada e bootstrap de identidade](0018-private-release-preflight-and-identity-bootstrap.md)

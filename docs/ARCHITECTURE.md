@@ -928,6 +928,23 @@ existe apenas em `tmpfs`, e o restore usa uma transacao antes de validar schema,
 constraints e inventario. Recuperacao real faz cutover para um banco novo
 somente apos verificacao e aprovacao.
 
+### 12.3 Bootstrap e gate de liberacao privada
+
+O bootstrap nao possui modelo canonico concorrente. A importacao administrativa
+reutiliza `ProfileService`; o vinculo deliberado reutiliza `IdentityService` e
+seu Unit of Work. O adapter local aceita o `subject` apenas por arquivo privado
+dentro de uma raiz permitida. A CLI nao recebe nem registra o valor original.
+
+O preflight pertence a infraestrutura operacional. Ele observa somente
+endpoints publicos, limita bytes e tempo, nao segue redirects e nao possui
+credenciais. Seu resultado comprova health, readiness e a construcao segura da
+requisicao OIDC, mas nao representa autenticacao concluida.
+
+O gate final pertence ao ambiente de deploy: TLS, secret manager, login humano,
+callback, sessao, CSRF, logout, cadastro fechado, graceful shutdown, backup e
+restore drill geram evidencias fora do Git. Adaptadores especificos de cloud so
+serao criados depois da escolha concreta do ambiente.
+
 Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, estados pessoais e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito, respeitando a politica explicita de expurgo.
 
 ## 13. Seguranca e observabilidade
