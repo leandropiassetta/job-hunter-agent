@@ -7,6 +7,12 @@ preflight e evidencia de release estao em
 trafego publico: smoke test com um IdP real e controles operacionais do ambiente
 continuam obrigatorios.
 
+O primeiro ambiente gerenciado foi selecionado no ADR-0019. Seu template de
+Blueprint e o runbook especifico estao em `deploy/render/` e
+[RENDER_PRIVATE_RELEASE.md](RENDER_PRIVATE_RELEASE.md). O Compose permanece como
+referencia portavel e para ambientes Docker autogerenciados; nao e uma segunda
+topologia ativa da liberacao privada.
+
 ## Contrato do ambiente
 
 - registry que preserve imagens OCI por digest;

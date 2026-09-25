@@ -3,7 +3,7 @@
 ## Estado atual
 
 - A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a
-  Etapa 9B1, as Etapas 9C1, 9C2 e 9C3a estao concluidos; a Etapa 9B2 esta
+  Etapa 9B1, as Etapas 9C1, 9C2, 9C3a e 9C3b1 estao concluidos; a Etapa 9B2 esta
   implementada e aguarda smoke test com IdP real fora do Git.
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
@@ -41,8 +41,11 @@
   restore isolado e drill completo no CI.
 - A Etapa 9C3a entrega importacao administrativa de Profile, vinculo OIDC
   deliberado, preflight remoto limitado e runbook de evidencia.
-- O proximo incremento e a Etapa 9C3b: escolher e integrar ambiente, dominio,
-  IdP e secret manager, executar smoke OIDC real e liberar o acesso privado.
+- A Etapa 9C3b1 seleciona Render Virginia e Google OIDC, com publicacao GHCR
+  por digest, template image-backed, PostgreSQL privado, migration pre-deploy e
+  gatilhos de reavaliacao.
+- O proximo incremento e a Etapa 9C3b2: provisionar o ambiente aprovado,
+  configurar o cliente OIDC, executar smoke real e liberar o acesso privado.
   Observabilidade, retencao e expurgo continuam nos incrementos seguintes da
   Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da

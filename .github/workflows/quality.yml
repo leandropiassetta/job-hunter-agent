@@ -3,6 +3,9 @@ name: Quality
 on:
   pull_request:
   push:
+    tags-ignore:
+      - "**"
+  workflow_call:
 
 permissions:
   contents: read
@@ -50,7 +53,7 @@ jobs:
         run: ruff format --check src tests
 
       - name: Validate operational scripts
-        run: sh -n scripts/database-operations scripts/backup-restore-drill
+        run: sh -n scripts/database-operations scripts/backup-restore-drill deploy/render/start-web
 
       - name: Type check
         run: mypy src tests

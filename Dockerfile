@@ -37,6 +37,7 @@ COPY src /app/src
 COPY migrations /app/migrations
 COPY alembic.ini /app/alembic.ini
 COPY config /app/config
+COPY --chmod=0555 deploy/render/start-web /app/deploy/render/start-web
 
 USER 10001:10001
 EXPOSE 8000

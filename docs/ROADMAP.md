@@ -584,10 +584,23 @@ Etapa 9C3a concluida no repositorio:
   authorization host, callback, `state`, `nonce` e PKCE `S256`;
 - runbook de bootstrap, smoke humano, graceful shutdown e evidencia minima.
 
-Etapa 9C3b pendente de escolha e acesso ao ambiente:
+Etapa 9C3b1 concluida no repositorio:
 
-- escolher e registrar ambiente, dominio, IdP e secret manager;
-- integrar os arquivos montados ao secret manager escolhido;
+- ADR selecionando Render Virginia e Google OIDC para a liberacao privada;
+- template de Blueprint image-backed com web service pago, PostgreSQL 17
+  privado e configuracao OIDC;
+- publicacao por tag deliberada no GHCR com digest, SBOM e proveniencia;
+- migration bloqueante antes do deploy, readiness e encerramento gracioso;
+- compatibilidade explicita com URLs PostgreSQL sem DBAPI fornecidas pelo
+  provedor;
+- runbook de provisionamento, bootstrap, smoke e limites operacionais;
+- gatilhos mensuraveis para reavaliar regiao, provedor e capacidade.
+
+Etapa 9C3b2 pendente de acesso e operacao no ambiente:
+
+- aprovar o custo, publicar a imagem e materializar o Blueprint com seu digest;
+- criar o cliente Google OIDC e manter a credencial fora do Git;
+- registrar o hostname HTTPS real e o redirect exato;
 - configurar TLS e ingress controlado sem origem derivada de headers;
 - executar login, callback, sessao, CSRF e logout com um IdP real;
 - manter cadastro fechado apos o primeiro vinculo deliberado;

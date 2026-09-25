@@ -33,8 +33,10 @@ packages = ["src/job_hunter"]
 dev = [
   "mypy>=1.10,<2",
   "pytest>=8,<9",
+  "pyyaml>=6,<7",
   "ruff>=0.5,<1",
   "types-Authlib>=1.8,<2",
+  "types-PyYAML>=6,<7",
 ]
 
 [tool.pytest.ini_options]

@@ -6,17 +6,20 @@ trafego publico.
 
 ## Decisoes externas obrigatorias
 
-Antes da 9C3b, registrar explicitamente:
+O ADR-0019 seleciona Render Virginia e Google OIDC para o primeiro ambiente. O
+runbook operacional esta em
+[RENDER_PRIVATE_RELEASE.md](RENDER_PRIVATE_RELEASE.md). Antes da operacao real,
+continuam obrigatorios:
 
-- ambiente de execucao e regiao;
-- dominio e responsavel por DNS e certificados;
-- IdP, tenant, politica de MFA e administradores;
-- secret manager e responsavel por rotacao;
+- conta, workspace, aprovacao de custo e administradores;
+- hostname real, responsavel por DNS e certificados quando houver dominio;
+- projeto Google, politica de MFA, usuarios de teste e administradores;
+- responsavel por segredos e rotacao;
 - PostgreSQL, storage off-site de backup, agenda e alertas;
 - canal privado inicial e pessoas autorizadas.
 
 Nao adicione uma implementacao generica para esconder essas escolhas. O adapter
-de cada servico externo deve existir somente depois da decisao.
+do Render esta isolado no Blueprint e no script de startup.
 
 ## Segredos e usuario do container
 

@@ -89,6 +89,8 @@ e a implementacao da Etapa 9B2 entregam uma base deterministica local:
 - importacao administrativa de Profile e vinculo OIDC deliberado sem abrir
   cadastro automatico;
 - preflight HTTPS/OIDC limitado, auditavel e sem seguir redirects;
+- pipeline de imagem por digest e template de liberacao privada no Render com
+  PostgreSQL privado, migration pre-deploy e Google OIDC;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -105,11 +107,13 @@ candidatura.
 
 ## Proximo incremento
 
-As Etapas 9C1, 9C2 e a preparacao 9C3a entregam runtime reproduzivel,
-recuperacao exercitada, bootstrap deliberado e preflight remoto. A Etapa 9C3b
-depende agora da escolha do ambiente, dominio, IdP e secret manager para integrar
-TLS e segredos e executar o smoke real. Observabilidade, retencao e expurgo
-continuam na Etapa 9; navegacao e IA permanecem posteriores.
+As Etapas 9C1, 9C2, 9C3a e 9C3b1 entregam runtime reproduzivel, recuperacao
+exercitada, bootstrap deliberado, preflight e configuracao do primeiro ambiente.
+A Etapa 9C3b2 depende agora de aprovar o custo, publicar a imagem, materializar
+o Blueprint com seu digest, criar o cliente Google OIDC e executar o smoke real.
+Consulte
+[RENDER_PRIVATE_RELEASE.md](docs/RENDER_PRIVATE_RELEASE.md). Observabilidade,
+retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
 
 ## Principios
 
