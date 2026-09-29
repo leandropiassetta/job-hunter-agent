@@ -89,8 +89,8 @@ e a implementacao da Etapa 9B2 entregam uma base deterministica local:
 - importacao administrativa de Profile e vinculo OIDC deliberado sem abrir
   cadastro automatico;
 - preflight HTTPS/OIDC limitado, auditavel e sem seguir redirects;
-- pipeline de imagem por digest e template de liberacao privada no Render com
-  PostgreSQL privado, migration pre-deploy e Google OIDC;
+- pipeline de imagem por digest e artefatos experimentais para comparar uma
+  futura liberacao privada sem selecionar provedor antecipadamente;
 - testes unitarios, de integracao e de contrato.
 
 A revisao arquitetural tambem esta registrada em ADRs. O produto segue como monolito modular por fluxos verticais, usando PostgreSQL desde o primeiro fluxo persistente e mantendo adaptadores em memoria para testes.
@@ -107,14 +107,14 @@ candidatura.
 
 ## Proximo incremento
 
-As Etapas 9C1, 9C2, 9C3a e 9C3b1 entregam runtime reproduzivel, recuperacao
-exercitada, bootstrap deliberado, preflight e configuracao do primeiro ambiente.
-A Etapa 9C3b2 ja possui candidata privada publicada, verificada por digest e
-materializada em `render.yaml`. O ambiente ainda depende de aprovacao explicita
-do custo, provisionamento no Render, cliente Google OIDC e smoke real.
-Consulte
-[RENDER_PRIVATE_RELEASE.md](docs/RENDER_PRIVATE_RELEASE.md). Observabilidade,
-retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.
+O proximo incremento e provar o MVP localmente com o curriculo e as preferencias
+reais mantidos fora do Git. O fluxo de aceite cobre Profile, importacao de vagas,
+matching, justificativas, estados pessoais e persistencia apos reinicio. Consulte
+[LOCAL_MVP_ACCEPTANCE.md](docs/LOCAL_MVP_ACCEPTANCE.md).
+
+Somente depois do aceite local serao comparados e escolhidos em conjunto o
+provedor de hospedagem, banco, identidade e modelos de IA. Nao existe manifesto
+de cloud ativo nem autorizacao para provisionar recursos pagos.
 
 ## Principios
 

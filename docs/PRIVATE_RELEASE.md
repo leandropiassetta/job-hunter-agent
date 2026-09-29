@@ -1,15 +1,18 @@
 # Liberacao privada
 
+**Status: adiada ate o aceite local do MVP e uma nova decisao conjunta de
+infraestrutura. Nao execute este runbook para provisionar recursos.**
+
 Este runbook separa a preparacao automatizavel da Etapa 9C3a da integracao real
 da Etapa 9C3b. Executar os comandos abaixo nao declara o produto pronto para
 trafego publico.
 
 ## Decisoes externas obrigatorias
 
-O ADR-0019 seleciona Render Virginia e Google OIDC para o primeiro ambiente. O
-runbook operacional esta em
-[RENDER_PRIVATE_RELEASE.md](RENDER_PRIVATE_RELEASE.md). Antes da operacao real,
-continuam obrigatorios:
+O ADR-0020 substituiu a selecao antecipada do ADR-0019. Render e Google OIDC
+permanecem apenas como alternativas avaliadas. Antes de qualquer operacao real,
+continuam obrigatorios o aceite local, uma comparacao conjunta e uma nova ADR,
+alem de:
 
 - conta, workspace, aprovacao de custo e administradores;
 - hostname real, responsavel por DNS e certificados quando houver dominio;
@@ -18,8 +21,8 @@ continuam obrigatorios:
 - PostgreSQL, storage off-site de backup, agenda e alertas;
 - canal privado inicial e pessoas autorizadas.
 
-Nao adicione uma implementacao generica para esconder essas escolhas. O adapter
-do Render esta isolado no Blueprint e no script de startup.
+Nao adicione uma implementacao generica para esconder essas escolhas. Artefatos
+especificos de provedor permanecem inativos ate uma decisao aprovada.
 
 ## Segredos e usuario do container
 

@@ -1,7 +1,11 @@
 # ADR-0019: Render e Google OIDC para a primeira liberacao privada
 
-- Status: Aceito
+- Status: Substituido pelo ADR-0020
 - Data: 2026-09-25
+
+O ADR-0020 cancelou esta selecao antes de qualquer provisionamento. O
+`render.yaml` efetivo foi removido; o restante deste documento preserva o
+raciocinio historico da alternativa avaliada.
 
 ## Contexto
 

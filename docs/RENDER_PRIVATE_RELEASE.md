@@ -1,4 +1,8 @@
-# Liberacao privada no Render
+# Avaliacao de liberacao privada no Render
+
+**Status: alternativa nao selecionada. Este documento preserva a avaliacao
+tecnica e nao autoriza login, Blueprint, provisionamento ou custo. O ADR-0020
+substitui a decisao do ADR-0019.**
 
 Este runbook aplica a decisao do ADR-0019. Ele prepara um deploy real, mas nao
 substitui o checklist e as evidencias de [PRIVATE_RELEASE.md](PRIVATE_RELEASE.md).
@@ -29,7 +33,7 @@ somente de leitura para o pacote. O token fica no Render e nunca no Blueprint.
 Confirme a visibilidade do pacote antes de usar o digest; nao torne a imagem
 publica por conveniencia.
 
-A candidata atualmente selecionada e:
+A candidata produzida durante a avaliacao foi:
 
 - tag: `private-v0.1.0-rc.3`;
 - commit-fonte: `9dce699cf7e748a8a1f86a2665cb29b20232102f`;
@@ -43,12 +47,11 @@ como evidencia das tentativas; nao as reutilize.
 
 ## Criar o Blueprint
 
-O `render.yaml` efetivo ja esta materializado com o digest da candidata
-selecionada. Compare-o com `deploy/render/blueprint.example.yaml` antes do
-provisionamento. Para uma release futura, gere uma nova candidata, substitua
-somente o digest e os metadados de rastreabilidade, execute os testes de
-contrato e revise o diff. O marcador do template impede seu provisionamento por
-engano.
+Nao existe `render.yaml` efetivo. O arquivo
+`deploy/render/blueprint.example.yaml` e somente um artefato de comparacao e
+mantem um digest invalido de proposito. Se Render for escolhido futuramente por
+uma nova ADR, uma candidata nova devera ser gerada e revisada antes de criar um
+manifesto ativo.
 
 Conecte o repositorio ao Render e selecione `render.yaml`. Durante a criacao,
 informe apenas no painel:

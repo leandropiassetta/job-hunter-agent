@@ -584,9 +584,10 @@ Etapa 9C3a concluida no repositorio:
   authorization host, callback, `state`, `nonce` e PKCE `S256`;
 - runbook de bootstrap, smoke humano, graceful shutdown e evidencia minima.
 
-Etapa 9C3b1 concluida no repositorio:
+Etapa 9C3b1 concluida como avaliacao tecnica, sem decisao vigente:
 
-- ADR selecionando Render Virginia e Google OIDC para a liberacao privada;
+- comparacao inicial de Render Virginia, Google Cloud Run e host Docker
+  autogerenciado;
 - template de Blueprint image-backed com web service pago, PostgreSQL 17
   privado e configuracao OIDC;
 - publicacao por tag deliberada no GHCR com digest, SBOM e proveniencia;
@@ -596,28 +597,27 @@ Etapa 9C3b1 concluida no repositorio:
 - runbook de provisionamento, bootstrap, smoke e limites operacionais;
 - gatilhos mensuraveis para reavaliar regiao, provedor e capacidade.
 
-Etapa 9C3b2 parcialmente concluida; o ambiente externo nao foi provisionado.
+O ADR-0020 substituiu a selecao antecipada do ADR-0019. A Etapa 9C3b2 esta
+suspensa e nenhum ambiente externo foi provisionado.
 
 Concluido:
 
 - candidata `private-v0.1.0-rc.3` publicada no GHCR com SBOM, proveniencia e
   digest verificado pelo proprio runtime;
-- `render.yaml` materializado com o digest revisado e sem segredos;
+- template experimental preservado sem manifesto provisionavel;
 - gate remoto executado antes da publicacao e novamente dentro do workflow de
   release.
 
-Pendente de acesso, aprovacao de custo e operacao no ambiente:
+Gate obrigatorio antes de retomar qualquer liberacao externa:
 
-- aprovar o custo e provisionar o Blueprint materializado;
-- criar o cliente Google OIDC e manter a credencial fora do Git;
-- registrar o hostname HTTPS real e o redirect exato;
-- configurar TLS e ingress controlado sem origem derivada de headers;
-- executar login, callback, sessao, CSRF e logout com um IdP real;
-- manter cadastro fechado apos o primeiro vinculo deliberado;
-- comprovar health checks e encerramento gracioso no ambiente publicado;
-- conectar agenda, storage off-site e alertas de backup;
-- liberar trafego privado somente depois de confirmar que o ultimo backup e o
-  ultimo drill atendem ao RPO e a politica definida na Etapa 9C2.
+- executar o roteiro de `docs/LOCAL_MVP_ACCEPTANCE.md` com dados reais locais;
+- registrar problemas de utilidade, scoring, fluxo e usabilidade;
+- obter aceite explicito do usuario sobre o MVP local;
+- comparar em conjunto alternativas de compute, banco, identidade, regiao,
+  seguranca, operacao e custo;
+- comparar modelos de IA e politicas de envio de dados somente se a validacao
+  demonstrar necessidade;
+- registrar a escolha futura em nova ADR antes de autenticar ou provisionar.
 
 ### Etapa 10 - Porta de IA em shadow mode
 

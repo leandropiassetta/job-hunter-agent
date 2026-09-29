@@ -7,18 +7,13 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 BLUEPRINT_PATH = ROOT / "deploy" / "render" / "blueprint.example.yaml"
-RENDER_BLUEPRINT_PATH = ROOT / "render.yaml"
 IMAGE_DIGEST_MARKER = "sha256:REPLACE_WITH_RELEASE_DIGEST"
-RELEASE_IMAGE = (
-    "ghcr.io/leandropiassetta/job-hunter-agent"
-    "@sha256:e7e4045e322d02a03a969fd8ab8da31c07c2c9148672e909083c69120a75a38e"
-)
 RELEASE_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "release-image.yml"
 QUALITY_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "quality.yml"
 
 
-def _blueprint(path: Path = BLUEPRINT_PATH) -> dict[str, Any]:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+def _blueprint() -> dict[str, Any]:
+    raw = yaml.safe_load(BLUEPRINT_PATH.read_text(encoding="utf-8"))
     assert isinstance(raw, dict)
     return raw
 
@@ -66,17 +61,13 @@ def test_render_blueprint_keeps_oidc_closed_and_secrets_out_of_git() -> None:
     assert environment["JOB_HUNTER_OIDC_TRANSACTION_KEY"]["generateValue"] is True
 
 
-def test_effective_blueprint_pins_reviewed_release_without_configuration_drift() -> None:
-    template = _blueprint()
-    effective = _blueprint(RENDER_BLUEPRINT_PATH)
-    effective_text = RENDER_BLUEPRINT_PATH.read_text(encoding="utf-8")
+def test_render_blueprint_is_an_inert_evaluation_artifact() -> None:
+    template = BLUEPRINT_PATH.read_text(encoding="utf-8")
 
-    assert effective["services"][0]["image"]["url"] == RELEASE_IMAGE
-    template["services"][0]["image"]["url"] = RELEASE_IMAGE
-    assert effective == template
-    assert IMAGE_DIGEST_MARKER not in effective_text
-    assert "Release: private-v0.1.0-rc.3" in effective_text
-    assert "Source: 9dce699cf7e748a8a1f86a2665cb29b20232102f" in effective_text
+    assert "Evaluation artifact only" in template
+    assert "No hosting provider has been selected" in template
+    assert IMAGE_DIGEST_MARKER in template
+    assert not (ROOT / "render.yaml").exists()
 
 
 def test_release_workflow_requires_deliberate_tag_and_emits_supply_chain_metadata() -> None:

@@ -1,4 +1,6 @@
 # yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Evaluation artifact only. No hosting provider has been selected.
+# Do not provision this template before local product acceptance and a new ADR.
 # Replace this marker with the digest produced by the release-image workflow.
 # Keep the @sha256 form: tags are not accepted for a private release.
 services:

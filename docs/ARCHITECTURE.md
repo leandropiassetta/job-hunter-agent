@@ -10,10 +10,11 @@ canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
 uma primeira fonte publica permitida com sincronizacao operacional, alem da
 fronteira de identidade e do lifecycle persistente de sessoes.
 
-O smoke test com um IdP real permanece pendente fora do Git. O proximo incremento
-prepara deploy privado reproduzivel, segredos, backup e restauracao. Os demais
-controles operacionais do beta publico continuam na Etapa 9. IA e Playwright
-entram depois, na ordem definida pelo roadmap.
+Runtime reproduzivel, segredos, backup e restauracao estao preparados, mas a
+escolha de infraestrutura externa permanece deliberadamente aberta. O proximo
+incremento e o aceite local do MVP com dados reais fora do Git. Hospedagem, IdP
+e modelos de IA serao decididos em conjunto somente depois dessa validacao, na
+ordem definida pelo roadmap.
 
 ## 2. Diretrizes
 

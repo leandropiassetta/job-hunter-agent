@@ -41,13 +41,13 @@
   restore isolado e drill completo no CI.
 - A Etapa 9C3a entrega importacao administrativa de Profile, vinculo OIDC
   deliberado, preflight remoto limitado e runbook de evidencia.
-- A Etapa 9C3b1 seleciona Render Virginia e Google OIDC, com publicacao GHCR
-  por digest, template image-backed, PostgreSQL privado, migration pre-deploy e
-  gatilhos de reavaliacao.
-- A Etapa 9C3b2 possui uma candidata publicada e verificada por digest e um
-  `render.yaml` efetivo. O proximo incremento e provisionar o ambiente somente
-  apos aprovacao explicita do custo, configurar o cliente OIDC, executar smoke
-  real e liberar o acesso privado.
+- A avaliacao da Etapa 9C3b1 produziu uma candidata GHCR por digest e um
+  template experimental do Render, mas a escolha antecipada de Render e Google
+  OIDC foi substituida pelo ADR-0020. Nao existe manifesto ativo nem recurso
+  externo provisionado.
+- O proximo incremento e o aceite local do MVP com dados reais mantidos fora do
+  Git. Hospedagem, IdP e modelos de IA somente serao escolhidos em conjunto
+  depois desse gate, com alternativas, custos e riscos explicitos.
   Observabilidade, retencao e expurgo continuam nos incrementos seguintes da
   Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
@@ -67,6 +67,8 @@
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
 - Ao concluir mudancas validadas, criar commit e fazer push da branch atual por padrao, salvo instrucao contraria do usuario.
 - Nao abrir pull request sem solicitacao especifica.
+- Nao autenticar, provisionar ou criar recurso em provedor externo antes do
+  aceite local e de aprovacao humana explicita da alternativa e de seus custos.
 - Deploys usam imagem por digest; migrations rodam separadamente antes da API e
   nunca durante o startup de replicas.
 - Segredos de deploy entram por arquivos montados ou secret manager. Valor
