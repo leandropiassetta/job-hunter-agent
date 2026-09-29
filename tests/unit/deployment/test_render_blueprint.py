@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[3]
 BLUEPRINT_PATH = ROOT / "deploy" / "render" / "blueprint.example.yaml"
 IMAGE_DIGEST_MARKER = "sha256:REPLACE_WITH_RELEASE_DIGEST"
 RELEASE_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "release-image.yml"
+QUALITY_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "quality.yml"
 
 
 def _blueprint() -> dict[str, Any]:
@@ -77,3 +78,11 @@ def test_release_workflow_requires_deliberate_tag_and_emits_supply_chain_metadat
     assert "uses: actions/checkout@v" not in workflow
     assert "uses: docker/login-action@v" not in workflow
     assert "uses: docker/build-push-action@v" not in workflow
+
+
+def test_quality_workflow_runs_for_branches_without_competing_for_release_tags() -> None:
+    workflow = QUALITY_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+    assert '  push:\n    branches:\n      - "**"' in workflow
+    assert "tags-ignore:" not in workflow
+    assert "  workflow_call:" in workflow
