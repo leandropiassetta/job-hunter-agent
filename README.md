@@ -109,8 +109,9 @@ candidatura.
 
 As Etapas 9C1, 9C2, 9C3a e 9C3b1 entregam runtime reproduzivel, recuperacao
 exercitada, bootstrap deliberado, preflight e configuracao do primeiro ambiente.
-A Etapa 9C3b2 depende agora de aprovar o custo, publicar a imagem, materializar
-o Blueprint com seu digest, criar o cliente Google OIDC e executar o smoke real.
+A Etapa 9C3b2 ja possui candidata privada publicada, verificada por digest e
+materializada em `render.yaml`. O ambiente ainda depende de aprovacao explicita
+do custo, provisionamento no Render, cliente Google OIDC e smoke real.
 Consulte
 [RENDER_PRIVATE_RELEASE.md](docs/RENDER_PRIVATE_RELEASE.md). Observabilidade,
 retencao e expurgo continuam na Etapa 9; navegacao e IA permanecem posteriores.

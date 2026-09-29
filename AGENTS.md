@@ -44,8 +44,10 @@
 - A Etapa 9C3b1 seleciona Render Virginia e Google OIDC, com publicacao GHCR
   por digest, template image-backed, PostgreSQL privado, migration pre-deploy e
   gatilhos de reavaliacao.
-- O proximo incremento e a Etapa 9C3b2: provisionar o ambiente aprovado,
-  configurar o cliente OIDC, executar smoke real e liberar o acesso privado.
+- A Etapa 9C3b2 possui uma candidata publicada e verificada por digest e um
+  `render.yaml` efetivo. O proximo incremento e provisionar o ambiente somente
+  apos aprovacao explicita do custo, configurar o cliente OIDC, executar smoke
+  real e liberar o acesso privado.
   Observabilidade, retencao e expurgo continuam nos incrementos seguintes da
   Etapa 9.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da

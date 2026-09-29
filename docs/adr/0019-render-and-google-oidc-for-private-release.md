@@ -40,8 +40,9 @@ O template de Blueprint cria somente depois de receber um digest real:
 A imagem da aplicacao e publicada no GHCR somente por uma tag explicita
 `private-v*`. O workflow gera uma imagem `linux/amd64`, SBOM e proveniencia e
 informa seu digest. O template nao aceita tag mutavel nem e provisionavel com o
-marcador versionado. O arquivo `render.yaml` efetivo sera criado a partir dele
-somente depois da revisao do digest.
+marcador versionado. O arquivo `render.yaml` efetivo e criado a partir dele
+somente depois da revisao do digest e registra a candidata, o commit e o
+workflow de origem.
 
 O hostname HTTPS `onrender.com` sera a origem inicial. Um dominio proprio nao e
 pre-requisito tecnico para o beta privado e pode ser adicionado sem mudar a

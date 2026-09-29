@@ -596,9 +596,19 @@ Etapa 9C3b1 concluida no repositorio:
 - runbook de provisionamento, bootstrap, smoke e limites operacionais;
 - gatilhos mensuraveis para reavaliar regiao, provedor e capacidade.
 
-Etapa 9C3b2 pendente de acesso e operacao no ambiente:
+Etapa 9C3b2 parcialmente concluida; o ambiente externo nao foi provisionado.
 
-- aprovar o custo, publicar a imagem e materializar o Blueprint com seu digest;
+Concluido:
+
+- candidata `private-v0.1.0-rc.3` publicada no GHCR com SBOM, proveniencia e
+  digest verificado pelo proprio runtime;
+- `render.yaml` materializado com o digest revisado e sem segredos;
+- gate remoto executado antes da publicacao e novamente dentro do workflow de
+  release.
+
+Pendente de acesso, aprovacao de custo e operacao no ambiente:
+
+- aprovar o custo e provisionar o Blueprint materializado;
 - criar o cliente Google OIDC e manter a credencial fora do Git;
 - registrar o hostname HTTPS real e o redirect exato;
 - configurar TLS e ingress controlado sem origem derivada de headers;

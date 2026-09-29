@@ -29,12 +29,26 @@ somente de leitura para o pacote. O token fica no Render e nunca no Blueprint.
 Confirme a visibilidade do pacote antes de usar o digest; nao torne a imagem
 publica por conveniencia.
 
+A candidata atualmente selecionada e:
+
+- tag: `private-v0.1.0-rc.3`;
+- commit-fonte: `9dce699cf7e748a8a1f86a2665cb29b20232102f`;
+- workflow: `36599486959`;
+- imagem: `ghcr.io/leandropiassetta/job-hunter-agent@sha256:e7e4045e322d02a03a969fd8ab8da31c07c2c9148672e909083c69120a75a38e`.
+
+A `rc.1` falhou antes da publicacao por falta de um builder compativel com
+atestacoes. A `rc.2` foi publicada, mas nao foi promovida porque seu rotulo de
+data vinha de metadado inadequado do repositorio. As tags permanecem imutaveis
+como evidencia das tentativas; nao as reutilize.
+
 ## Criar o Blueprint
 
-Copie `deploy/render/blueprint.example.yaml` para `render.yaml`, substitua
-`REPLACE_WITH_RELEASE_DIGEST` pelos 64 caracteres do digest publicado e revise
-o diff. O arquivo efetivo pode ser versionado porque o digest nao e segredo. O
-marcador intencional impede que o template seja provisionado por engano.
+O `render.yaml` efetivo ja esta materializado com o digest da candidata
+selecionada. Compare-o com `deploy/render/blueprint.example.yaml` antes do
+provisionamento. Para uma release futura, gere uma nova candidata, substitua
+somente o digest e os metadados de rastreabilidade, execute os testes de
+contrato e revise o diff. O marcador do template impede seu provisionamento por
+engano.
 
 Conecte o repositorio ao Render e selecione `render.yaml`. Durante a criacao,
 informe apenas no painel:
