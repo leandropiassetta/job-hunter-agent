@@ -73,6 +73,9 @@ def test_release_workflow_requires_deliberate_tag_and_emits_supply_chain_metadat
     assert "uses: ./.github/workflows/quality.yml" in workflow
     assert "needs: quality" in workflow
     assert "docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069" in workflow
+    assert 'git show -s --format=%cI "$GITHUB_SHA"' in workflow
+    assert "BUILD_DATE=${{ steps.build-metadata.outputs.created }}" in workflow
+    assert "github.event.repository.updated_at" not in workflow
     assert 'docker pull "$IMAGE_NAME@$DIGEST"' in workflow
     assert "id-token: write" not in workflow
     assert "attestations: write" not in workflow
