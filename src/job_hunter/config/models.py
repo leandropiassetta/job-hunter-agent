@@ -115,12 +115,26 @@ class TechnologyScoring(ConfigModel):
     maximum_direct_technology_points: float = Field(ge=0, le=100)
     different_stack_transferability_base: float = Field(ge=0, le=100)
     aliases: dict[str, list[str]] = Field(min_length=1)
+    case_sensitive_aliases: dict[str, list[str]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def case_sensitive_aliases_reference_aliases(self) -> TechnologyScoring:
+        unknown = sorted(set(self.case_sensitive_aliases) - set(self.aliases))
+        if unknown:
+            raise ValueError(
+                "case_sensitive_aliases must reference configured technologies: "
+                + ", ".join(unknown)
+            )
+        return self
 
 
 class SignalRule(ConfigModel):
     id: str = Field(min_length=1)
     terms: list[str] = Field(min_length=1)
     points: float = Field(gt=0)
+    case_sensitive_terms: list[str] = Field(default_factory=list)
+    excluded_terms: list[str] = Field(default_factory=list)
+    title_only: bool = False
 
 
 class StackRules(ConfigModel):
@@ -141,6 +155,7 @@ class ScoringRules(ConfigModel):
     minimum_score: float = Field(ge=0, le=100)
     maximum_score: float = Field(ge=0, le=100)
     record_all_applied_rules: bool
+    case_sensitive_exclusions: list[str] = Field(default_factory=list)
     label_interview_indicator_as_heuristic: bool
     unknown_data_requires_negative_score: bool
     dimension_weights: DimensionWeights

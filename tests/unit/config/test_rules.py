@@ -34,3 +34,13 @@ def test_freshness_bands_must_be_contiguous() -> None:
 
     with pytest.raises(ValidationError, match="contiguous"):
         BusinessRules.model_validate(payload)
+
+
+def test_case_sensitive_aliases_must_reference_configured_technologies(
+    rules: BusinessRules,
+) -> None:
+    payload = rules.model_dump(mode="python")
+    payload["scoring"]["technology"]["case_sensitive_aliases"] = {"cobol": ["COBOL"]}
+
+    with pytest.raises(ValidationError, match="configured technologies"):
+        BusinessRules.model_validate(payload)

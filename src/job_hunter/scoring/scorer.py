@@ -24,7 +24,13 @@ from job_hunter.domain.models import (
     ScoreReason,
     utc_now,
 )
-from job_hunter.scoring.normalization import canonical_technology, contains_term, normalize_text
+from job_hunter.scoring.normalization import (
+    canonical_technology,
+    contains_exact_term,
+    contains_term,
+    normalize_text,
+)
+from job_hunter.scoring.signals import signal_matches
 
 
 class DeterministicScorer:
@@ -69,8 +75,13 @@ class DeterministicScorer:
         job_text = self._job_text(job)
         candidate_text = self._candidate_text(candidate)
 
+        exclusions = rules.scoring.case_sensitive_exclusions
         matched_roles = [
-            signal for signal in rules.scoring.role_signals if self._matches(job_text, signal)
+            signal
+            for signal in rules.scoring.role_signals
+            if signal_matches(
+                signal, title=job.title, text=job_text, case_sensitive_exclusions=exclusions
+            )
         ]
         primary_role = max(matched_roles, key=lambda item: item.points, default=None)
         direct_score = primary_role.points if primary_role else 0.0
@@ -97,15 +108,17 @@ class DeterministicScorer:
             )
 
         aliases = rules.scoring.technology.aliases
+        case_sensitive_aliases = rules.scoring.technology.case_sensitive_aliases
         candidate_technologies = {
-            canonical_technology(skill, aliases) for skill in candidate.validated_skill_names()
+            canonical_technology(skill, aliases, case_sensitive_aliases)
+            for skill in candidate.validated_skill_names()
         }
         professional_technologies = {
-            canonical_technology(skill, aliases)
+            canonical_technology(skill, aliases, case_sensitive_aliases)
             for skill in candidate.validated_skill_names(professional_only=True)
         }
         job_technologies = {
-            canonical_technology(skill, aliases)
+            canonical_technology(skill, aliases, case_sensitive_aliases)
             for skill in job.technologies
             if normalize_text(skill)
         }
@@ -113,6 +126,14 @@ class DeterministicScorer:
             canonical_name
             for canonical_name, configured_aliases in aliases.items()
             if any(contains_term(job_text, alias) for alias in configured_aliases)
+        )
+        job_technologies.update(
+            canonical_name
+            for canonical_name, configured_aliases in case_sensitive_aliases.items()
+            if any(
+                contains_exact_term(job_text, alias, excluded_phrases=exclusions)
+                for alias in configured_aliases
+            )
         )
         direct_technologies = sorted(job_technologies & candidate_technologies)
         if direct_technologies:
@@ -134,7 +155,7 @@ class DeterministicScorer:
             )
 
         primary_technology = (
-            canonical_technology(job.primary_technology, aliases)
+            canonical_technology(job.primary_technology, aliases, case_sensitive_aliases)
             if job.primary_technology
             else None
         )
@@ -187,9 +208,16 @@ class DeterministicScorer:
         job_fundamentals: list[SignalRule] = []
         matched_fundamentals: list[SignalRule] = []
         for signal in rules.scoring.fundamental_signals:
-            if self._matches(job_text, signal):
+            if signal_matches(
+                signal, title=job.title, text=job_text, case_sensitive_exclusions=exclusions
+            ):
                 job_fundamentals.append(signal)
-                if self._matches(candidate_text, signal):
+                if signal_matches(
+                    signal,
+                    title=candidate_text,
+                    text=candidate_text,
+                    case_sensitive_exclusions=exclusions,
+                ):
                     matched_fundamentals.append(signal)
 
         transfer_score = sum(signal.points for signal in matched_fundamentals)
@@ -393,10 +421,6 @@ class DeterministicScorer:
                 candidate.evidence_text or "",
             ]
         )
-
-    @staticmethod
-    def _matches(text: str, signal: SignalRule) -> bool:
-        return any(contains_term(text, term) for term in signal.terms)
 
     def _location_score(
         self,

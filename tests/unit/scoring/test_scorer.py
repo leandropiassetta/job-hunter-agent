@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+import pytest
+
 from job_hunter.application.mock_pipeline import MockPipelineResult
 from job_hunter.config.models import BusinessRules
 from job_hunter.domain.enums import Recommendation
@@ -179,3 +181,43 @@ def test_every_score_has_explainable_reasons(
         assert job.score is not None
         assert job.score.reasons
         assert all(reason.rule_id and reason.explanation for reason in job.score.reasons)
+
+
+def _precise_rules(rules: BusinessRules) -> BusinessRules:
+    payload = rules.model_dump(mode="python")
+    payload["scoring"]["technology"]["aliases"]["go"] = ["golang"]
+    payload["scoring"]["technology"]["case_sensitive_aliases"] = {"go": ["Go"]}
+    payload["scoring"]["case_sensitive_exclusions"] = ["go-to-market"]
+    return BusinessRules.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("description", "detected"),
+    [
+        ("Partner with the go-to-market team.", False),
+        ("Integrate with Google and MongoDB.", False),
+        ("Build payment services in Go.", True),
+    ],
+)
+def test_go_detection_is_precise(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+    description: str,
+    detected: bool,
+) -> None:
+    job = _job(pipeline_result, "mock-nimbus-dotnet-backend").model_copy(
+        update={
+            "description": description,
+            "requirements": [],
+            "technologies": [],
+            "primary_technology": None,
+        }
+    )
+
+    evaluation = DeterministicScorer().score(
+        job, candidate, _precise_rules(rules), evaluated_at=reference_time
+    )
+
+    assert ("technology:go" in evaluation.direct_matches) is detected
