@@ -18,6 +18,7 @@ from job_hunter.application.public_sources import (
     PublicJobRecord,
     PublicSourceConnectorError,
 )
+from job_hunter.collectors.location_text import parse_location_text
 from job_hunter.config.greenhouse_models import GreenhouseSourceConfig
 from job_hunter.domain.catalog import SourcePostingContent
 from job_hunter.domain.enums import (
@@ -29,8 +30,8 @@ from job_hunter.domain.enums import (
 )
 
 GREENHOUSE_API_HOST = "boards-api.greenhouse.io"
-GREENHOUSE_ADAPTER_VERSION = "greenhouse-job-board-2"
-GREENHOUSE_SCHEMA_VERSION = "1"
+GREENHOUSE_ADAPTER_VERSION = "greenhouse-job-board-3"
+GREENHOUSE_SCHEMA_VERSION = "2"
 
 
 class GreenhouseConnectorError(PublicSourceConnectorError):
@@ -102,13 +103,6 @@ def _seniority(title: str) -> Seniority:
     if re.search(r"\b(junior|jr)\b", folded):
         return Seniority.JUNIOR
     return Seniority.UNKNOWN
-
-
-def _country_code(location: str) -> str | None:
-    folded = _fold(location)
-    if re.search(r"\b(brazil|brasil)\b", folded):
-        return "BR"
-    return None
 
 
 class GreenhouseJobBoardConnector:
@@ -266,12 +260,15 @@ class GreenhouseJobBoardConnector:
                 if not description:
                     raise ValueError("job description is empty after HTML normalization")
                 location = job.location.name
+                parsed_location = parse_location_text(location)
                 artifact_sha256 = _canonical_sha256(raw_job)
                 content = SourcePostingContent(
                     availability=JobAvailability.OPEN,
                     title=job.title,
                     company=self._config.company_name,
-                    country_code=_country_code(location),
+                    country_code=parsed_location.country_code,
+                    state_code=parsed_location.state_code,
+                    city=parsed_location.city,
                     region=location,
                     work_mode=_work_mode(job.title, location),
                     contract_type=ContractType.UNKNOWN,

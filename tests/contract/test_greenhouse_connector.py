@@ -92,6 +92,8 @@ def test_connector_uses_fixed_read_only_endpoint_and_normalizes_conservatively(
     assert record.source_published_at is None
     assert record.content.description == "Role\nBuild reliable APIs."
     assert record.content.country_code == "BR"
+    assert record.content.city is None
+    assert record.content.state_code is None
     assert record.content.region == "Remote - Brazil"
     assert record.content.work_mode is WorkMode.REMOTE
     assert record.content.seniority is Seniority.SENIOR
@@ -99,6 +101,33 @@ def test_connector_uses_fixed_read_only_endpoint_and_normalizes_conservatively(
     assert record.content.job_language == "pt-BR"
     assert record.content.requirements == ()
     assert record.artifact_sha256 != record.payload_sha256
+
+
+def test_connector_parses_city_and_state_from_location_text(reference_time: datetime) -> None:
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, json={"jobs": [_job(201, location="Florianópolis, SC")]}
+        )
+    )
+
+    batch = _collect(transport, reference_time)
+
+    content = batch.records[0].content
+    assert content.city == "Florianópolis"
+    assert content.state_code == "SC"
+    assert content.country_code is None
+    assert content.region == "Florianópolis, SC"
+    assert batch.adapter_version == "greenhouse-job-board-3"
+    assert batch.schema_version == "2"
+
+
+def test_repeated_collection_keeps_payload_hashes_stable(reference_time: datetime) -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"jobs": [_job(301)]}))
+
+    first = _collect(transport, reference_time)
+    second = _collect(transport, reference_time)
+
+    assert first.records[0].payload_sha256 == second.records[0].payload_sha256
 
 
 def test_invalid_record_is_isolated_and_does_not_hide_valid_jobs(
