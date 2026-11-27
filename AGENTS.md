@@ -45,11 +45,9 @@
   template experimental do Render, mas a escolha antecipada de Render e Google
   OIDC foi substituida pelo ADR-0020. Nao existe manifesto ativo nem recurso
   externo provisionado.
-- O proximo incremento e o aceite local do MVP com dados reais mantidos fora do
-  Git. Hospedagem, IdP e modelos de IA somente serao escolhidos em conjunto
-  depois desse gate, com alternativas, custos e riscos explicitos.
-  Observabilidade, retencao e expurgo continuam nos incrementos seguintes da
-  Etapa 9.
+- A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
+  local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
+  Observabilidade, retencao e expurgo passam da Etapa 9 para a Etapa 10.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Coleta externa exige

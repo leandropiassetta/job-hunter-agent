@@ -76,9 +76,9 @@ O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas
 - revalidacao concorrente das dependencias antes de criar uma avaliacao;
 - testes unitarios, de integracao e de contrato.
 
-O proximo incremento sera o aceite local do MVP pessoal com dados reais fora do
-Git. A infraestrutura e os modelos externos permanecem sem escolha ate que esse
-fluxo seja validado pelo usuario. Ainda nao fazem parte desta entrega:
+A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
+local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA. Ainda nao
+fazem parte desta entrega:
 
 - deduplicacao heuristica entre fontes;
 - fontes reais adicionais;

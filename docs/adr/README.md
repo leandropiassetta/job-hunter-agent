@@ -34,3 +34,4 @@ Estados utilizados:
 - [ADR-0018: Preflight de release privada e bootstrap de identidade](0018-private-release-preflight-and-identity-bootstrap.md)
 - [ADR-0019: Render e Google OIDC para a primeira liberacao privada (substituido)](0019-render-and-google-oidc-for-private-release.md)
 - [ADR-0020: Aceite local antes da escolha de infraestrutura e IA](0020-local-acceptance-before-infrastructure.md)
+- [ADR-0021: Escopo e sequencia do MVP SaaS](0021-saas-mvp-scope-and-sequence.md)

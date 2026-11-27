@@ -107,8 +107,10 @@ candidatura.
 
 ## Proximo incremento
 
-O proximo incremento e provar o MVP localmente com o curriculo e as preferencias
-reais mantidos fora do Git. O fluxo de aceite cobre Profile, importacao de vagas,
+A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
+local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
+O aceite prova o MVP localmente com o curriculo e as preferencias reais mantidos
+fora do Git e cobre Profile, importacao de vagas,
 matching, justificativas, estados pessoais e persistencia apos reinicio. Consulte
 [LOCAL_MVP_ACCEPTANCE.md](docs/LOCAL_MVP_ACCEPTANCE.md).
 

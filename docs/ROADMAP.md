@@ -386,7 +386,8 @@ Limitacoes conhecidas:
 
 ### Etapa 9 - Preparacao para beta publico
 
-**Status:** em andamento.
+**Status:** concluida parcialmente. Os itens restantes (observabilidade,
+retencao, exportacao e liberacao externa) passam para a Etapa 10 (ADR-0021).
 
 Escopo:
 
@@ -619,7 +620,112 @@ Gate obrigatorio antes de retomar qualquer liberacao externa:
   demonstrar necessidade;
 - registrar a escolha futura em nova ADR antes de autenticar ou provisionar.
 
-### Etapa 10 - Porta de IA em shadow mode
+### Etapa 10 - MVP SaaS
+
+**Status:** em andamento (ADR-0021).
+
+Transforma o MVP pessoal em um MVP SaaS publico para vagas de engenharia de
+software no Brasil, com cadastro aberto, custo alvo de ate US$ 15 por mes e
+as Etapas 10E e 10G como gates humanos. Nenhuma conta externa e criada antes da
+aprovacao da 10G.
+
+#### Etapa 10A - Scoring v2
+
+**Status:** em andamento.
+
+Escopo: evoluir o matching deterministico para uma versao 2 mais util e
+auditavel, mantendo reproducibilidade e justificativas por evidencia.
+
+Criterios de aceite:
+
+- o scoring v2 e versionado e reproduzivel;
+- cada match preserva justificativas e evidencias;
+- a invalidacao versionada reavalia matches antigos.
+
+#### Etapa 10B - API JSON e SPA
+
+**Status:** planejada.
+
+Escopo: API JSON autenticada e SPA React + TypeScript + Vite servida pelo
+FastAPI na mesma origem, com formulario de perfil por texto de curriculo colado
+(sem IA) e fluxo "colar vaga".
+
+Criterios de aceite:
+
+- o usuario cadastra o perfil e cola vagas pela SPA;
+- toda operacao privada deriva `user_id` do principal autenticado;
+- nao ha servidor Node em producao.
+
+#### Etapa 10C - Feed automatico e worker continuo
+
+**Status:** planejada.
+
+Escopo: worker continuo que sincroniza as fontes e gera o feed ranqueado por
+usuario, com matching inicial automatico para novas oportunidades.
+
+Criterios de aceite:
+
+- novas vagas aparecem no feed sem comando manual;
+- falha de uma fonte nao interrompe as demais;
+- o worker respeita cotas e limites por usuario.
+
+#### Etapa 10D - Lever, Ashby e registro curado de fontes
+
+**Status:** planejada.
+
+Escopo: conectores Lever e Ashby e registro de fontes com lista curada e revisada
+de empresas, validando que o contrato nao depende da primeira plataforma e
+preservando todas as publicacoes quando representarem a mesma oportunidade.
+Gupy, LinkedIn e Indeed ficam fora.
+
+Criterios de aceite:
+
+- os novos conectores nao exigem mudanca nas regras de matching;
+- testes de contrato protegem todos os conectores;
+- possiveis duplicidades preservam canais e URLs;
+- falha ou mudanca de uma fonte nao quebra as demais.
+
+#### Etapa 10E - Aceite local
+
+**Status:** planejada (gate humano).
+
+Escopo: o usuario valida o fluxo completo localmente com curriculo e vagas
+reais fora do Git, conforme `docs/LOCAL_MVP_ACCEPTANCE.md`.
+
+Criterios de aceite:
+
+- aceite explicito do usuario sobre o MVP local;
+- historico preservado apos reinicio;
+- sem aceite, nao ha escolha de hospedagem, IdP ou modelos de IA.
+
+#### Etapa 10F - Endurecimento para cadastro aberto
+
+**Status:** planejada.
+
+Escopo: teto configuravel de contas, cotas por usuario, limites de uso,
+observabilidade sem dados pessoais, retencao, expurgo e exportacao, e revisao de
+seguranca e privacidade.
+
+Criterios de aceite:
+
+- isolamento entre usuarios protegido e testado;
+- incidentes e falhas de fonte observaveis sem expor dados pessoais;
+- retencao e expurgo preservam dependencias e trilha minima auditavel.
+
+#### Etapa 10G - Infraestrutura e lancamento
+
+**Status:** planejada (gate humano).
+
+Escopo: escolha conjunta de hospedagem, banco, identidade e regiao dentro do
+custo alvo, registrada em nova ADR, e lancamento publico.
+
+Criterios de aceite:
+
+- aprovacao humana explicita da alternativa e de seus custos;
+- backup e restauracao exercitados no ambiente publicado;
+- o fluxo completo funciona no ambiente publicado.
+
+### Etapa 11 - Porta de IA em shadow mode
 
 Escopo:
 
@@ -636,23 +742,6 @@ Criterios de aceite:
 - indisponibilidade do provedor nao interrompe o matching deterministico;
 - resultados podem ser reprocessados e comparados;
 - nenhuma afirmacao nova sobre o candidato e promovida automaticamente.
-
-### Etapa 11 - Segundo conector real
-
-Escopo:
-
-- integrar uma segunda fonte permitida com caracteristicas diferentes;
-- validar que o contrato nao depende da primeira plataforma;
-- preferir conector generico de ATS quando houver contrato comum;
-- medir cobertura, atualidade, custo, falhas e qualidade por fonte;
-- preservar todas as publicacoes quando representarem a mesma oportunidade.
-
-Criterios de aceite:
-
-- o novo conector nao exige mudanca nas regras de matching;
-- testes de contrato protegem ambos os conectores;
-- possiveis duplicidades preservam canais e URLs;
-- falha ou mudanca de uma fonte nao quebra a outra.
 
 ### Etapa 12 - Playwright publico e somente leitura
 
