@@ -97,6 +97,7 @@ class RuleCategory(StrEnum):
     GAP = "gap"
     RISK = "risk"
     AVAILABILITY = "availability"
+    PREFERENCE = "preference"
 
 
 class PriorityLevel(StrEnum):

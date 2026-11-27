@@ -152,6 +152,13 @@ class RiskRules(ConfigModel):
     unknown_mandatory_english_requires_review: bool
 
 
+class PreferenceScoring(ConfigModel):
+    role_target_bonus: float = Field(default=0, ge=0, le=20)
+    technology_target_bonus: float = Field(default=0, ge=0, le=20)
+    technology_target_max_bonus: float = Field(default=0, ge=0, le=40)
+    seniority_outside_accepted_adjustment: float = Field(default=0, ge=-40, le=0)
+
+
 class ScoringRules(ConfigModel):
     minimum_score: float = Field(ge=0, le=100)
     maximum_score: float = Field(ge=0, le=100)
@@ -166,6 +173,7 @@ class ScoringRules(ConfigModel):
     fundamental_signals: list[SignalRule] = Field(min_length=1)
     stack_rules: StackRules
     risk_rules: RiskRules
+    preferences: PreferenceScoring = Field(default_factory=PreferenceScoring)
 
     @model_validator(mode="after")
     def valid_bounds_and_unique_signals(self) -> ScoringRules:

@@ -29,6 +29,7 @@ from job_hunter.domain.enums import (
     ProfileSourceKind,
     Recommendation,
     RuleCategory,
+    Seniority,
     SourceAccessMethod,
 )
 from job_hunter.domain.models import ScoreEvaluation, ScoreReason
@@ -39,6 +40,7 @@ from job_hunter.domain.profile import (
     ProfileSource,
     ResumeContent,
     ResumeVersion,
+    TechnologyTarget,
     User,
 )
 
@@ -297,3 +299,21 @@ def test_candidate_projection_carries_work_mode_preferences(
 
     assert not candidate.preferences.hybrid_enabled
     assert not candidate.preferences.onsite_enabled
+
+
+def test_candidate_projection_carries_seniority_and_technology_targets(
+    reference_time: datetime,
+    profile_user_id: UUID,
+    resume_content: ResumeContent,
+    preference_content: PreferenceContent,
+) -> None:
+    preferences = preference_content.model_copy(
+        update={"technology_targets": (TechnologyTarget(technology="Go"),)}
+    )
+
+    candidate = project_candidate_profile(
+        _snapshot(profile_user_id, reference_time, resume_content, preferences)
+    )
+
+    assert candidate.preferences.accepted_seniorities == [Seniority.JUNIOR, Seniority.MID]
+    assert candidate.preferences.technology_targets == ["Go"]

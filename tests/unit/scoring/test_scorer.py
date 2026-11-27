@@ -6,7 +6,7 @@ import pytest
 
 from job_hunter.application.mock_pipeline import MockPipelineResult
 from job_hunter.config.models import BusinessRules
-from job_hunter.domain.enums import Recommendation
+from job_hunter.domain.enums import Recommendation, RuleCategory, Seniority
 from job_hunter.domain.models import CandidateProfileVersion, JobPosting, Location
 from job_hunter.scoring.scorer import DeterministicScorer
 
@@ -221,3 +221,40 @@ def test_go_detection_is_precise(
     )
 
     assert ("technology:go" in evaluation.direct_matches) is detected
+
+
+def test_preference_adjustments_change_priority_and_are_explained(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+) -> None:
+    job = _job(pipeline_result, "mock-nimbus-dotnet-backend").model_copy(
+        update={"seniority": Seniority.SPECIALIST}
+    )
+    junior = candidate.model_copy(
+        update={
+            "preferences": candidate.preferences.model_copy(
+                update={"accepted_seniorities": [Seniority.JUNIOR]}
+            )
+        }
+    )
+    payload = rules.model_dump(mode="python")
+    payload["scoring"]["preferences"] = {
+        "role_target_bonus": 0,
+        "technology_target_bonus": 0,
+        "technology_target_max_bonus": 0,
+        "seniority_outside_accepted_adjustment": 0,
+    }
+    neutral_rules = BusinessRules.model_validate(payload)
+    payload["scoring"]["preferences"]["seniority_outside_accepted_adjustment"] = -10
+    penalized_rules = BusinessRules.model_validate(payload)
+
+    neutral = DeterministicScorer().score(job, junior, neutral_rules, evaluated_at=reference_time)
+    penalized = DeterministicScorer().score(
+        job, junior, penalized_rules, evaluated_at=reference_time
+    )
+
+    assert penalized.priority_score == pytest.approx(neutral.priority_score - 10, abs=0.02)
+    assert any(reason.category is RuleCategory.PREFERENCE for reason in penalized.reasons)
+    assert "Job seniority 'specialist' is outside the accepted seniorities." in penalized.risks

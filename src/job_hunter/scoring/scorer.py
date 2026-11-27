@@ -28,6 +28,7 @@ from job_hunter.scoring.normalization import (
     contains_term,
     normalize_text,
 )
+from job_hunter.scoring.preferences import assess_preferences
 from job_hunter.scoring.signals import signal_matches
 
 
@@ -282,6 +283,13 @@ class DeterministicScorer:
 
         language_adjustment = self._language_adjustment(job, candidate, rules, reasons)
         final_adjustment += language_adjustment
+
+        preferences = assess_preferences(
+            job, candidate, rules, job_technologies=frozenset(job_technologies)
+        )
+        final_adjustment += preferences.adjustment
+        reasons.extend(preferences.reasons)
+        risks.extend(preferences.risks)
 
         if self._requires_advanced_english(job_text):
             english_level = normalize_text(candidate.language_proficiency.get("english", "unknown"))

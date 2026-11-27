@@ -68,6 +68,8 @@ def project_candidate_profile(snapshot: ProfileSnapshot) -> CandidateProfileVers
             remote_brazil=preferences.remote_brazil,
             hybrid_enabled=preferences.hybrid_enabled,
             onsite_enabled=preferences.onsite_enabled,
+            accepted_seniorities=list(preferences.accepted_seniorities),
+            technology_targets=[item.technology for item in preferences.technology_targets],
             accepted_location_group_ids=list(preferences.accepted_location_group_ids),
             other_locations_require_review=preferences.other_locations_require_review,
             preferred_job_languages=list(preferences.preferred_job_languages),
