@@ -1,0 +1,83 @@
+# FICTIONAL EXAMPLE ONLY.
+# Keep real profile documents under config/local/, which is ignored by Git.
+
+schema_version = 1
+user_id = "00000000-0000-4000-8000-000000000001"
+user_display_name = "Pessoa Ficticia"
+
+[resume]
+candidate_name = "Pessoa Ficticia"
+professional_summary = "Profissional ficticio usado apenas para validar o formato."
+
+[resume.location]
+country_code = "BR"
+state_code = "EX"
+city = "Cidade Exemplo"
+
+[[resume.experiences]]
+experience_id = "fictional-experience-1"
+employer = "Empresa Ficticia"
+role = "Pessoa Desenvolvedora"
+current = false
+summary = "Experiencia inteiramente ficticia."
+achievements = ["Resultado ficticio sem dados pessoais"]
+skills = ["Tecnologia Ficticia"]
+
+[resume.experiences.started_at]
+year = 2024
+month = 1
+
+[resume.experiences.ended_at]
+year = 2024
+month = 12
+
+[[resume.education]]
+education_id = "fictional-education-1"
+institution = "Instituicao Ficticia"
+program = "Curso Ficticio"
+completed = true
+
+[resume.education.started_at]
+year = 2020
+month = 1
+
+[resume.education.ended_at]
+year = 2021
+month = 12
+
+[[resume.skills]]
+skill = "Tecnologia Ficticia"
+evidence_type = "study"
+professionally_validated = false
+years_of_experience = 0
+
+[[resume.languages]]
+language = "Ingles"
+proficiency = "unknown"
+validated = false
+
+[preferences]
+remote_brazil = true
+hybrid_enabled = true
+onsite_enabled = true
+accepted_location_group_ids = ["example-region"]
+other_locations_require_review = true
+preferred_job_languages = ["pt-BR"]
+other_job_languages_auto_exclude = false
+accepted_seniorities = ["junior", "mid"]
+accepted_contract_types = ["clt", "pj"]
+
+[[preferences.role_targets]]
+role = "Funcao Ficticia"
+priority = "medium"
+
+[[preferences.technology_targets]]
+technology = "Tecnologia Ficticia"
+priority = "medium"
+
+[[preferences.preferred_criteria]]
+criterion_id = "example-learning"
+description = "Oportunidade ficticia de aprendizado"
+
+[preferences.salary_expectation]
+configured = false

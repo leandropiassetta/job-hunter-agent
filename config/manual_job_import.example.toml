@@ -1,0 +1,29 @@
+# FICTIONAL EXAMPLE ONLY.
+# Keep real job documents under config/local/, which is ignored by Git.
+
+schema_version = 1
+user_id = "00000000-0000-4000-8000-000000000001"
+idempotency_key = "fictional-job-001"
+original_url = "https://jobs.example.test/fictional-job-001"
+source_published_at = 2026-07-20T12:00:00Z
+
+[job]
+availability = "open"
+title = "Pessoa Desenvolvedora de Software"
+company = "Empresa Ficticia"
+country_code = "BR"
+city = "Cidade Exemplo"
+state_code = "EX"
+region = "Regiao Exemplo"
+work_mode = "remote"
+contract_type = "clt"
+seniority = "mid"
+job_language = "pt-BR"
+description = """
+Vaga inteiramente ficticia para validar a importacao manual privada.
+Nenhuma empresa, pessoa ou oportunidade real e representada.
+"""
+requirements = [
+  "Fundamentos ficticios de engenharia de software",
+  "Experiencia com Tecnologia Ficticia",
+]

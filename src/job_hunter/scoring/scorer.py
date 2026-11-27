@@ -7,15 +7,12 @@ from datetime import datetime
 from job_hunter.config.models import (
     BusinessRules,
     FreshnessBand,
-    LocationGroupRule,
     SignalRule,
 )
 from job_hunter.domain.enums import (
     JobStatus,
-    PriorityLevel,
     Recommendation,
     RuleCategory,
-    WorkMode,
 )
 from job_hunter.domain.models import (
     CandidateProfileVersion,
@@ -24,7 +21,15 @@ from job_hunter.domain.models import (
     ScoreReason,
     utc_now,
 )
-from job_hunter.scoring.normalization import canonical_technology, contains_term, normalize_text
+from job_hunter.scoring.location import assess_location
+from job_hunter.scoring.normalization import (
+    canonical_technology,
+    contains_exact_term,
+    contains_term,
+    normalize_text,
+)
+from job_hunter.scoring.preferences import assess_preferences
+from job_hunter.scoring.signals import signal_matches
 
 
 class DeterministicScorer:
@@ -69,8 +74,13 @@ class DeterministicScorer:
         job_text = self._job_text(job)
         candidate_text = self._candidate_text(candidate)
 
+        exclusions = rules.scoring.case_sensitive_exclusions
         matched_roles = [
-            signal for signal in rules.scoring.role_signals if self._matches(job_text, signal)
+            signal
+            for signal in rules.scoring.role_signals
+            if signal_matches(
+                signal, title=job.title, text=job_text, case_sensitive_exclusions=exclusions
+            )
         ]
         primary_role = max(matched_roles, key=lambda item: item.points, default=None)
         direct_score = primary_role.points if primary_role else 0.0
@@ -97,18 +107,33 @@ class DeterministicScorer:
             )
 
         aliases = rules.scoring.technology.aliases
+        case_sensitive_aliases = rules.scoring.technology.case_sensitive_aliases
         candidate_technologies = {
-            canonical_technology(skill, aliases) for skill in candidate.validated_skill_names()
+            canonical_technology(skill, aliases, case_sensitive_aliases)
+            for skill in candidate.validated_skill_names()
         }
         professional_technologies = {
-            canonical_technology(skill, aliases)
+            canonical_technology(skill, aliases, case_sensitive_aliases)
             for skill in candidate.validated_skill_names(professional_only=True)
         }
         job_technologies = {
-            canonical_technology(skill, aliases)
+            canonical_technology(skill, aliases, case_sensitive_aliases)
             for skill in job.technologies
             if normalize_text(skill)
         }
+        job_technologies.update(
+            canonical_name
+            for canonical_name, configured_aliases in aliases.items()
+            if any(contains_term(job_text, alias) for alias in configured_aliases)
+        )
+        job_technologies.update(
+            canonical_name
+            for canonical_name, configured_aliases in case_sensitive_aliases.items()
+            if any(
+                contains_exact_term(job_text, alias, excluded_phrases=exclusions)
+                for alias in configured_aliases
+            )
+        )
         direct_technologies = sorted(job_technologies & candidate_technologies)
         if direct_technologies:
             technology_points = min(
@@ -129,13 +154,19 @@ class DeterministicScorer:
             )
 
         primary_technology = (
-            canonical_technology(job.primary_technology, aliases)
+            canonical_technology(job.primary_technology, aliases, case_sensitive_aliases)
             if job.primary_technology
             else None
         )
         different_primary_stack = bool(
             primary_technology and primary_technology not in professional_technologies
         )
+        inferred_stack_difference = bool(
+            primary_technology is None
+            and job_technologies
+            and not job_technologies.intersection(professional_technologies)
+        )
+        different_stack = different_primary_stack or inferred_stack_difference
         if different_primary_stack:
             direct_score += rules.scoring.stack_rules.unproven_primary_language_adjustment
             gap = (
@@ -155,17 +186,41 @@ class DeterministicScorer:
                     evidence=[job.primary_technology or "unknown"],
                 )
             )
+        elif inferred_stack_difference:
+            technical_gaps.extend(
+                f"No validated professional evidence for detected technology: {technology}."
+                for technology in sorted(job_technologies)
+            )
+            reasons.append(
+                ScoreReason(
+                    rule_id="gap.detected-stack-unproven",
+                    category=RuleCategory.GAP,
+                    impact=0,
+                    explanation=(
+                        "Detected job technologies have no validated professional match; "
+                        "this does not exclude the job."
+                    ),
+                    evidence=sorted(job_technologies),
+                )
+            )
 
         job_fundamentals: list[SignalRule] = []
         matched_fundamentals: list[SignalRule] = []
         for signal in rules.scoring.fundamental_signals:
-            if self._matches(job_text, signal):
+            if signal_matches(
+                signal, title=job.title, text=job_text, case_sensitive_exclusions=exclusions
+            ):
                 job_fundamentals.append(signal)
-                if self._matches(candidate_text, signal):
+                if signal_matches(
+                    signal,
+                    title=candidate_text,
+                    text=candidate_text,
+                    case_sensitive_exclusions=exclusions,
+                ):
                     matched_fundamentals.append(signal)
 
         transfer_score = sum(signal.points for signal in matched_fundamentals)
-        if different_primary_stack and primary_role:
+        if different_stack and primary_role:
             transfer_score += rules.scoring.technology.different_stack_transferability_base
             reasons.append(
                 ScoreReason(
@@ -213,11 +268,11 @@ class DeterministicScorer:
                 )
             )
 
-        location_score, location_reasons, location_reviews = self._location_score(
-            job, candidate, rules
-        )
-        reasons.extend(location_reasons)
-        review_reasons.extend(location_reviews)
+        location = assess_location(job, candidate, rules)
+        location_score = location.score
+        reasons.extend(location.reasons)
+        review_reasons.extend(location.review_reasons)
+        risks.extend(location.risks)
 
         freshness_score, freshness_reason, freshness_review = self._freshness_score(
             job, rules, timestamp
@@ -229,7 +284,16 @@ class DeterministicScorer:
         language_adjustment = self._language_adjustment(job, candidate, rules, reasons)
         final_adjustment += language_adjustment
 
-        if self._requires_advanced_english(job_text):
+        preferences = assess_preferences(
+            job, candidate, rules, job_technologies=frozenset(job_technologies)
+        )
+        final_adjustment += preferences.adjustment
+        reasons.extend(preferences.reasons)
+        risks.extend(preferences.risks)
+
+        if self._requires_advanced_english(
+            job_text, rules.scoring.risk_rules.mandatory_english_terms
+        ):
             english_level = normalize_text(candidate.language_proficiency.get("english", "unknown"))
             if english_level in {"", "unknown", "desconhecido"}:
                 adjustment = rules.scoring.risk_rules.unknown_mandatory_english_adjustment
@@ -260,7 +324,7 @@ class DeterministicScorer:
                     category=RuleCategory.RISK,
                     impact=adjustment,
                     explanation=risk,
-                    evidence=[job.location.city],
+                    evidence=[job.location.city or "unknown"],
                 )
             )
 
@@ -278,7 +342,11 @@ class DeterministicScorer:
                     category=RuleCategory.AVAILABILITY,
                     impact=-100,
                     explanation="The source confirms that the job no longer accepts applications.",
-                    evidence=[str(item.original_url) for item in job.observations],
+                    evidence=[
+                        str(item.original_url)
+                        for item in job.observations
+                        if item.original_url is not None
+                    ],
                 )
             )
 
@@ -299,7 +367,7 @@ class DeterministicScorer:
         human_review = bool(review_reasons)
         recommendation = self._recommendation(priority_score, active, human_review, rules)
         recommended_different_stack = bool(
-            different_primary_stack
+            different_stack
             and primary_role
             and len(matched_fundamentals) >= 2
             and active
@@ -328,6 +396,18 @@ class DeterministicScorer:
             recommended_despite_stack_difference=recommended_different_stack,
         )
 
+    def freshness_rule_id(
+        self,
+        job: JobPosting,
+        rules: BusinessRules,
+        *,
+        evaluated_at: datetime,
+    ) -> str:
+        """Return the exact freshness rule that would be used by scoring."""
+
+        _, reason, _ = self._freshness_score(job, rules, evaluated_at)
+        return reason.rule_id
+
     @staticmethod
     def _job_text(job: JobPosting) -> str:
         return " ".join(
@@ -346,74 +426,9 @@ class DeterministicScorer:
             [
                 *(item.skill for item in candidate.skill_evidence),
                 *(item.role for item in candidate.role_preference),
+                candidate.evidence_text or "",
             ]
         )
-
-    @staticmethod
-    def _matches(text: str, signal: SignalRule) -> bool:
-        return any(contains_term(text, term) for term in signal.terms)
-
-    def _location_score(
-        self,
-        job: JobPosting,
-        candidate: CandidateProfileVersion,
-        rules: BusinessRules,
-    ) -> tuple[float, list[ScoreReason], list[str]]:
-        reasons: list[ScoreReason] = []
-        reviews: list[str] = []
-        if (
-            job.work_mode is WorkMode.REMOTE
-            and job.location.country_code == "BR"
-            and candidate.preferences.remote_brazil
-            and rules.work_modes.remote_brazil_enabled
-        ):
-            score = 100.0
-            explanation = "The job explicitly supports remote work in Brazil."
-        else:
-            group = self._matching_location_group(job, rules)
-            if group is not None and job.work_mode in {WorkMode.HYBRID, WorkMode.ONSITE}:
-                score = self._priority_score(group.priority)
-                explanation = f"The city belongs to configured location group '{group.id}'."
-            elif job.work_mode is WorkMode.REMOTE:
-                score = 45.0
-                explanation = (
-                    "The job is remote, but remote availability for Brazil is not confirmed."
-                )
-                reviews.append(explanation)
-            elif rules.work_modes.other_locations_keep_eligible:
-                score = 30.0
-                explanation = "The location is outside configured groups but remains eligible."
-                if rules.work_modes.other_locations_require_review:
-                    reviews.append(explanation)
-            else:
-                score = 0.0
-                explanation = "The location is outside configured groups."
-
-        reasons.append(
-            ScoreReason(
-                rule_id="location.compatibility",
-                category=RuleCategory.LOCATION,
-                impact=score,
-                explanation=explanation,
-                evidence=[job.location.city, job.work_mode.value],
-            )
-        )
-        return score, reasons, reviews
-
-    @staticmethod
-    def _matching_location_group(job: JobPosting, rules: BusinessRules) -> LocationGroupRule | None:
-        city = normalize_text(job.location.city)
-        for group in rules.location_groups:
-            if (
-                group.country_code.casefold() != job.location.country_code.casefold()
-                or group.state_code.casefold() != (job.location.state_code or "").casefold()
-            ):
-                continue
-            for configured_city in group.cities:
-                candidates = [configured_city.canonical_name, *configured_city.aliases]
-                if any(city == normalize_text(candidate) for candidate in candidates):
-                    return group
-        return None
 
     def _freshness_score(
         self,
@@ -434,17 +449,22 @@ class DeterministicScorer:
                 None,
             )
         if job.published_at is None:
-            message = "Publication date is unknown and requires review."
+            unknown = rules.freshness_unknown
+            message = (
+                "Publication date is unknown and requires review."
+                if unknown.requires_review
+                else "Publication date is unknown; urgency is neutral."
+            )
             return (
-                50.0,
+                unknown.score,
                 ScoreReason(
                     rule_id="freshness.unknown",
                     category=RuleCategory.FRESHNESS,
-                    impact=50,
+                    impact=unknown.score,
                     explanation=message,
                     evidence=[],
                 ),
-                message,
+                message if unknown.requires_review else None,
             )
 
         age_days = max(0, (evaluated_at.date() - job.published_at.date()).days)
@@ -510,19 +530,8 @@ class DeterministicScorer:
         return adjustment
 
     @staticmethod
-    def _requires_advanced_english(job_text: str) -> bool:
-        terms = ["advanced english", "fluent english", "ingles avancado", "ingles fluente"]
+    def _requires_advanced_english(job_text: str, terms: list[str]) -> bool:
         return any(contains_term(job_text, term) for term in terms)
-
-    @staticmethod
-    def _priority_score(priority: PriorityLevel) -> float:
-        return {
-            PriorityLevel.VERY_HIGH: 100.0,
-            PriorityLevel.HIGH: 90.0,
-            PriorityLevel.MEDIUM: 70.0,
-            PriorityLevel.LOW: 50.0,
-            PriorityLevel.VERY_LOW: 30.0,
-        }[priority]
 
     @staticmethod
     def _clamp(value: float, rules: BusinessRules) -> float:

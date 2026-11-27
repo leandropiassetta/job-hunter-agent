@@ -2,15 +2,27 @@
 
 ## 1. Status do documento
 
-Este documento descreve componentes implementados e planejados. A Fase 2 implementa dominio, configuracao de regras, consolidacao em memoria, scoring, coletores ficticios, relatorios e CLI.
+Este documento descreve componentes implementados e planejados. A Fase 2, os
+Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a Etapa 9B1 e a
+implementacao da Etapa 9B2 implementam dominio, configuracao,
+consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
+canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
+uma primeira fonte publica permitida com sincronizacao operacional, alem da
+fronteira de identidade e do lifecycle persistente de sessoes.
 
-Continuam planejados: persistencia, deduplicacao heuristica, API, cache, agenda, fontes reais, descoberta e navegacao por IA. Diretorios vazios representam somente essas responsabilidades futuras.
+Runtime reproduzivel, segredos, backup e restauracao estao preparados, mas a
+escolha de infraestrutura externa permanece deliberadamente aberta. A Etapa 10
+(MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite local
+(10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
 
 ## 2. Diretrizes
 
 A arquitetura deve permanecer modular sem introduzir camadas que nao removam uma dependencia real. As principais diretrizes sao:
 
+- monolito modular evoluido por fluxos verticais verificaveis;
+- MVP como primeiro fluxo habilitado do produto final, nao como sistema paralelo;
 - dominio independente de frameworks e fontes externas;
+- casos de uso independentes de ORM, HTTP, filas e provedores de IA;
 - regras de negocio deterministicas antes de qualquer analise por IA;
 - configuracao externa, validada e versionada;
 - conectores independentes por fonte;
@@ -20,40 +32,177 @@ A arquitetura deve permanecer modular sem introduzir camadas que nao removam uma
 - dados pessoais fora do controle de versao;
 - automacao de candidatura somente com revisao e autorizacao especificas.
 
+Cada incremento devera responder se continuara valido em producao, se introduz acoplamento desnecessario, se cria uma migracao futura insegura e se alguma abstracao ainda nao possui necessidade demonstravel. Qualidade de producao nao significa implementar toda a visao antecipadamente: significa preservar invariantes, rastreabilidade e evolucao segura no proximo fluxo validavel.
+
 ## 3. Contexto futuro
 
 ```text
-Fontes permitidas -> Coletores isolados -> Observacoes imutaveis
-                                              |
-                                              v
-                              Normalizacao e fatos evidenciados
-                                              |
-                                              v
-                               Deduplicacao e consolidacao
-                                              |
-                            +-----------------+-----------------+
-                            |                                   |
-                            v                                   v
-                      Persistencia                Conflitos e revisao humana
-                            |
-Perfil local -> Regras configuradas -> Scoring -> Relatorios e API
+Usuario -> ResumeVersion -> PreferenceVersion
+                                  |
+                                  v
+Fontes permitidas -> SourcePosting/Observation -> Opportunity
+                                                   |
+                                                   v
+                                     Matching deterministico
+                                                   |
+                                                   v
+                                          Dashboard do usuario
 
-Descoberta permitida -> Fontes candidatas -> Revisao humana -> Registro de fontes
-                                                               |
-                                                               v
-                                                Agenda e politicas de consulta
+Descoberta -> Proposta -> Revisao -> SourceRegistry -> Coleta central
+Importacao manual -------------------------------> Pipeline canonico
 ```
 
 O fluxo deve conservar a origem de cada campo relevante. Uma transformacao nao pode apagar o valor original recebido da fonte, e um valor consolidado deve apontar para todas as evidencias que o sustentam ou contradizem.
+
+### 3.1 Catalogo central e isolamento multiusuario
+
+Vagas e evidencias publicas sao coletadas uma vez e permanecem no catalogo compartilhado. Perfis, avaliacoes, candidaturas, respostas aprovadas, decisoes humanas e memoria privada sao sempre isolados por `user_id`. Uma vaga pode atender varios usuarios sem compartilhar score, justificativa ou estado de candidatura.
+
+```text
+SourceRegistry -> SourceSyncState -> SourcePosting -> SourcePostingObservation
+                                              |
+                                              v
+                                         Opportunity
+                                              |
+                      +-----------------------+-----------------------+
+                      |                                               |
+             UserJobMatch do usuario A                       UserJobMatch do usuario B
+                      |                                               |
+          UserOpportunityState A                      UserOpportunityState B
+```
+
+`SourcePosting` preserva a publicacao de cada canal. `Opportunity` apenas
+relaciona publicacoes provavelmente equivalentes; o agrupamento nunca apaga
+LinkedIn, Indeed, pagina oficial ou outra evidencia. Nesta etapa cada publicacao
+possui sua propria oportunidade e nenhuma heuristica de deduplicacao e executada.
+
+`SourcePostingObservation` e append-only e registra cada versao observada. A
+projecao atual pode mudar, mas descricao, status e salario anteriores continuam
+reconstruiveis. `SourcePosting` guarda somente o ponteiro atual; a relacao das
+observacoes reconstrui o historico sem uma lista duplicada e crescente. A
+identidade e `(scope, source_id, original_id)`; fontes sem identificador estavel
+exigirao uma regra explicita posterior.
+
+`CatalogScope` define a fronteira de visibilidade. `PRIVATE` exige
+`owner_user_id`; `SHARED` nao admite owner. Toda consulta de repositorio recebe
+o escopo, e o banco impede que uma oportunidade relacione uma publicacao de
+outro escopo. O ownership privado usa `ON DELETE RESTRICT` para que exclusoes
+futuras passem pela politica de retencao, em vez de apagarem historico por
+cascata.
+
+`UserJobMatch` registra o mesmo escopo da oportunidade. Um usuario somente pode
+avaliar uma oportunidade privada que lhe pertence; oportunidades compartilhadas
+podem originar matches independentes para varios usuarios. Referencias compostas
+no PostgreSQL protegem o escopo, o ownership e o pertencimento de cada evidencia
+a oportunidade avaliada.
+
+`SourceSyncState` e estado operacional persistente, nao cache. Ultima tentativa,
+ultimo sucesso remoto, ultimo uso de cache, ultima mudanca, erro e proxima
+consulta permitida sobrevivem a limpeza do cache. Os campos de cursor e
+validadores HTTP existem no contrato, mas o conector Greenhouse atual nao os
+preenche porque a listagem usada nao os fornece ao adaptador.
+
+O coletor normaliza somente campos explicitos e preserva o conteudo original permitido ou seu hash. Enriquecimento por IA sera um processo posterior, versionado e reexecutavel, sem acesso a ferramentas ou autoridade para alterar politicas.
+
+A coleta central usara planos de cobertura derivados da demanda agregada. Fontes publicas compartilhadas poderao ser centrais; fontes autenticadas, personalizadas ou restritas exigirao fluxos especificos por usuario e permissao.
+
+### 3.2 Estado minimo do usuario
+
+Disponibilidade da publicacao, avaliacao de matching e decisao pessoal sao dimensoes independentes. O relacionamento inicial usa `NEW`, `SAVED`, `INTERESTED` ou `IGNORED`.
+
+Uma candidatura manual cria um recibo `ManualApplication` minimo com usuario,
+oportunidade, publicacao, canal e instante. `APPLIED` e uma projecao derivada da
+existencia de um ou mais recibos. Canais diferentes nao sao consolidados
+destrutivamente. A maquina detalhada de candidatura atualmente modelada em
+memoria e exploratoria, nao faz parte do contrato persistente do MVP e devera
+ser reavaliada antes de qualquer migration.
+
+### 3.3 Importacao manual
+
+A importacao manual e um adaptador permanente. Conteudo informado pelo usuario e
+sua URL de proveniencia entram no mesmo pipeline canonico das fontes futuras.
+Essa entrada e privada por construcao e nao contamina o catalogo compartilhado.
+A URL armazenada e somente proveniencia e nao e acessada. Qualquer acesso remoto posterior devera validar
+destino privado, autenticacao, redirecionamentos, limites e politica da fonte.
+
+O campo atualmente chamado `idempotency_key` funciona como a identidade logica
+estavel da publicacao manual dentro do escopo do usuario. Ele nao representa a
+chave de retry de uma futura requisicao HTTP; a API devera separar esses dois
+conceitos e usar um nome como `manual_posting_key` no contrato externo. Repetir
+o mesmo payload nao cria registros; alterar conteudo ou proveniencia cria uma
+nova `SourcePostingObservation` e atualiza atomicamente o ponteiro da
+publicacao. O arquivo local original permanece fora do banco, com referencia
+relativa e hash do artefato preservados.
+
+### 3.4 Profile versionado
+
+`User` e o proprietario dos dados privados e guarda somente os identificadores das versoes atuais. Seu nome de exibicao pertence a conta e nao e sincronizado pelo curriculo; `ResumeContent.candidate_name` registra separadamente o nome declarado no artefato. `ResumeVersion` e `PreferenceVersion` sao snapshots imutaveis com UUID proprio, numero sequencial, ator, instante, origem e hash do conteudo estruturado.
+
+O arquivo original permanece fora do repositorio e nao e incorporado silenciosamente ao snapshot. A importacao local calcula um hash exato do artefato bruto e hashes semanticos independentes para curriculo e preferencias. Assim, a auditoria distingue representacao de conteudo estruturado sem persistir o arquivo original. Datas profissionais aceitam precisao anual quando o mes nao estiver comprovado; o sistema nao completa datas ausentes. O adaptador textual atual aceita somente UTF-8 em `.txt`, normaliza quebras de linha e exige uma raiz local permitida.
+
+Idempotencia e relativa a versao ativa: repetir conteudo, fonte e ator nao cria versao. Restaurar A depois de B cria uma nova versao C; o mesmo conteudo recebido de outra fonte ou ator tambem cria versao para preservar proveniencia. Um recibo separado para tentativas sem mudanca nao foi criado porque ainda nao existe consumidor desse dado.
+
+`ProfileRepository` permanece unico porque os casos de uso atuais tratam `User` e suas versoes como uma unica fronteira transacional. Separar tres repositorios agora aumentaria coordenacao sem permitir transacoes independentes demonstradas; a decisao devera ser revista se os padroes de acesso divergirem. O contrato usa erros explicitos de conflito, concorrencia e referencia, evitando que erros do futuro ORM vazem para a aplicacao.
+
+O UUID e a identidade da versao. O numero sequencial serve para exibicao e
+ordenacao. O caso de uso bloqueia a linha do usuario com `SELECT FOR UPDATE`,
+calcula o proximo numero, insere a versao, atualiza o ponteiro ativo e confirma a
+transacao. `UNIQUE(user_id, version_number)` permanece como defesa final. A
+`revision` registra a evolucao do estado, mas nao participa do mecanismo normal
+de escrita concorrente.
+
+As implementacoes PostgreSQL e em memoria obedecem a mesma porta de Unit of
+Work. A primeira usa transacao SQL; a segunda trabalha sobre uma copia e publica
+o estado somente no commit. Uma falha intermediaria em `import_profile` causa
+rollback total nos dois adaptadores. Erros de SQLAlchemy e Psycopg sao traduzidos
+para a taxonomia de Profile, e retries futuros serao permitidos somente para
+falhas transitorias explicitamente classificadas.
+
+As preferencias incluem alvos de cargo e tecnologia, criterios obrigatorios, desejaveis e de exclusao, localidades, modalidades, senioridade e contratos. `remote_brazil` representa a politica inicial aprovada, nao uma generalizacao internacional; a expansao para outros paises exigira evolucao versionada do schema quando houver caso de uso concreto.
+
+### 3.5 Modelos canonicos e projecoes
+
+Somente modelos com identidade, ownership e historico proprios sao canonicos.
+Modelos do scorer sao projecoes descartaveis e reconstruiveis:
+
+```text
+ResumeVersion + PreferenceVersion
+    -> CandidateProfileVersion
+
+SourcePostingObservation + SourcePosting + Opportunity
+    -> JobPosting
+
+algoritmo deterministico
+    -> ScoreEvaluation
+
+ScoreEvaluation + referencias canonicas
+    -> MatchEvaluation
+```
+
+Uma projecao nao possui ciclo de vida proprio e nao pode ser persistida como
+segunda fonte de verdade. O dominio canonico nunca importa modelos do scorer.
+Esta decisao e suas consequencias estao registradas no ADR-0005.
+
+`MatchEvaluationInput` referencia as versoes exatas de curriculo, preferencias e
+politica, o algoritmo, o instante de referencia e uma ou mais observacoes da
+oportunidade. A avaliacao e append-only e possui uma chave de requisicao
+separada: retry e idempotente, enquanto uma reavaliacao deliberada cria historico.
+
+`ScoringPolicyVersion` preserva o JSON canonico completo e seu hash. O snapshot
+e armazenado uma vez por versao e referenciado pelas avaliacoes. `UserJobMatch`
+mantem somente o ponteiro para a avaliacao atual; a relacao das avaliacoes
+reconstroi o historico sem uma lista duplicada.
+
+Essas decisoes estao detalhadas no ADR-0007.
 
 ## 4. Estrutura de diretorios
 
 ```text
 src/job_hunter/
   api/              # Rotas e contratos HTTP futuros
-  application/      # Consolidacao e pipeline em memoria
+  application/      # Casos de uso e portas de repositorio
   domain/           # Entidades, valores, enums e invariantes atuais
-  infrastructure/   # Persistencia, HTTP, relogio e logging
+  infrastructure/   # Adaptadores em memoria e PostgreSQL
   collectors/       # Porta comum e adaptadores ficticios atuais
   discovery/        # Descoberta e propostas de novas fontes
   navigation/       # Navegacao adaptativa e memoria futura
@@ -63,15 +212,17 @@ src/job_hunter/
 tests/
   unit/              # Regras isoladas atuais
   integration/       # Pipeline, relatorios e CLI atuais
+    postgresql/       # Migrations, transacoes e concorrencia reais
   contract/          # Compatibilidade dos coletores ficticios
   replay/            # Reproducao de navegacoes futuras
 config/
   local/             # Dados reais, ignorados pelo Git
 docs/                # Decisoes, produto e evolucao
+  adr/               # Registros de decisoes arquiteturais
 scripts/             # Operacoes locais futuras
 ```
 
-Os diretorios `api`, `infrastructure`, `discovery`, `navigation` e `tests/replay` permanecem apenas estruturais.
+Os diretorios `navigation` e `tests/replay` permanecem apenas estruturais.
 
 ## 5. Limites dos modulos
 
@@ -81,7 +232,7 @@ Contera os conceitos centrais sem importar FastAPI, SQLAlchemy, HTTPX ou impleme
 
 Conceitos planejados:
 
-- perfil do candidato e sua versao;
+- `User`, `ResumeVersion` e `PreferenceVersion` implementados;
 - evidencia profissional validada;
 - preferencias e respostas aprovadas;
 - vaga normalizada;
@@ -113,9 +264,51 @@ Orquestrara casos de uso sem conhecer detalhes de HTTP ou SQL. Casos de uso prev
 - registrar decisao humana;
 - importar manualmente uma URL.
 
+### Infrastructure
+
+Implementa adaptadores para portas definidas pela aplicacao. Os repositorios apenas armazenam, consultam e protegem unicidade, referencias e isolamento por usuario; nao calculam score, nao agrupam oportunidades e nao decidem transicoes.
+
+O adaptador em memoria usa copias profundas e commit explicito para validar os
+contratos sem compartilhar mutacoes acidentais. Ele permanece como ferramenta de
+teste, sem durabilidade ou concorrencia entre processos.
+
+Profile, Catalog, Matching e interacoes pessoais usam PostgreSQL, SQLAlchemy 2
+e Alembic no fluxo persistente.
+Os adaptadores armazenam snapshots JSONB versionados e mantem identidade,
+ownership, hashes, ordenacao e ponteiros atuais em colunas e restricoes
+explicitas. Matching preserva avaliacoes append-only e serializa somente o par
+usuario-oportunidade por advisory lock transacional, permitindo que outras
+oportunidades do mesmo usuario sejam processadas em paralelo. Casos de uso de
+escrita coordenam transacoes por Unit of Work.
+O dashboard usa um query service tipado e um adaptador de leitura PostgreSQL com
+paginacao por cursor. Escopo e usuario sao aplicados na consulta, sem obrigar a
+reconstrucao de agregados de escrita ou expor ORM na API.
+
 ### Collectors
 
 Cada fonte implementara um contrato comum e versionado. O adaptador sera responsavel por converter o resultado permitido da fonte para um envelope canonico de coleta, preservando o conteudo original permitido ou seu hash quando a retencao integral nao for autorizada.
+
+A primeira implementacao usa a Job Board API publica oficial do Greenhouse. O
+conector e generico por board, mas cada instancia precisa de configuracao local,
+revisao de politica e aprovacao explicita. O host e o metodo `GET` sao fixos; o
+adaptador nao segue redirecionamentos, nao recebe credenciais e limita timeout,
+tamanho da resposta e quantidade de registros.
+
+O envelope `PublicCollectionBatch` pertence a aplicacao e separa registros
+validos de falhas individuais. O schema JSON do Greenhouse fica privado ao
+adaptador. A coleta termina antes da primeira escrita; depois cada registro e
+importado em uma Unit of Work independente. Assim, uma falha remota nao altera o
+catalogo e uma falha pontual de persistencia nao desfaz registros validos do
+mesmo lote.
+
+Publicacoes Greenhouse usam escopo `SHARED` e identidade
+`(shared, source_id, original_id)`. Um advisory lock transacional serializa a
+primeira gravacao concorrente e a restricao unica permanece como defesa final.
+Uma mudanca cria nova observacao; o mesmo hash nao cria historico duplicado.
+Ausencia em uma listagem nao prova encerramento e nao altera disponibilidade.
+Hash do artefato remoto e hash do payload normalizado sao separados. Mudanca da
+versao do adaptador reprocessa o mesmo artefato em nova observacao, preservando
+a linhagem da transformacao.
 
 O restante do sistema nao podera depender de classes especificas de LinkedIn, Gupy, Greenhouse ou qualquer outra fonte.
 
@@ -145,9 +338,17 @@ Coletores devem ser isolados operacionalmente. Timeout, indisponibilidade ou mud
 
 ### Discovery
 
-Contera o servico de descoberta de fontes e estrategias independentes para mecanismos permitidos. Seu resultado sera uma proposta, nunca um conector habilitado.
+Contem o servico deterministico de descoberta em memoria e estrategias independentes que implementam uma porta comum.
 
-A descoberta comparara dominio, tipo de plataforma, ATS identificado e capacidades com o registro atual. Fontes desconhecidas serao encaminhadas a uma fila de revisao com evidencias e justificativa.
+Somente IDs presentes na allowlist da configuracao podem ser executados. Falhas sao isoladas por estrategia e nao descartam resultados produzidos pelas demais.
+
+O incremento atual normaliza o hostname de forma conservadora, compara dominios exatos com o registro conhecido e deduplica evidencias por fingerprint. Ele nao tenta inferir automaticamente dominios registraveis.
+
+Cada evidencia preserva estrategia, tipo, URLs, instante observado, mecanismo de acesso sugerido, capacidades e confianca. Candidatos consolidam evidencias sem confundir instancia de fonte com tipo de conector.
+
+O resultado e uma proposta auditavel que exige revisao humana e nunca aprova nem habilita uma fonte automaticamente.
+
+As estrategias atuais usam apenas dados ficticios `.example.test`. Descoberta em rede, agendamento e persistencia pertencem aos incrementos seguintes.
 
 Modelos de linguagem poderao futuramente ajudar a resumir documentacao ou classificar uma proposta, mas nao terao autoridade para aprovar acesso, interpretar termos como permissao ou habilitar um conector.
 
@@ -181,11 +382,41 @@ O resultado nao pode conter somente uma nota final. As dimensoes permanecem aces
 
 ### Infrastructure
 
-Contera adaptadores para SQLAlchemy, PostgreSQL, SQLite de desenvolvimento, HTTPX, cache, agenda, relogio e logs estruturados. O dominio dependera de protocolos, nunca dessas implementacoes.
+Contera adaptadores para SQLAlchemy, PostgreSQL, HTTPX, cache, agenda, relogio e logs estruturados. O dominio dependera de protocolos, nunca dessas implementacoes. PostgreSQL sera usado tambem no fluxo operacional local; adaptadores em memoria atenderao testes unitarios.
 
 ### API
 
-FastAPI sera introduzido apenas quando houver casos de uso estaveis. Schemas HTTP nao serao reutilizados diretamente como entidades persistidas.
+FastAPI expoe os casos de uso estaveis e serve o dashboard. A camada HTTP
+depende de portas de bearer e sessao, que resolvem uma credencial verificada para um
+`AuthenticatedPrincipal` com usuario interno, subject autenticado e ator de
+auditoria. Rotas derivam ownership somente desse principal e nunca aceitam
+`user_id` do cliente como autoridade.
+
+O adaptador local combina usuario e bearer configurados por ambiente. Ele fica
+em `127.0.0.1` e usa `TrustedHost`, CSP, `no-store`, token somente em memoria e
+comparacao em tempo constante. Esse adaptador permanece exclusivo de
+desenvolvimento e nao e autenticacao de producao.
+
+No modo publico, OIDC Authorization Code com PKCE substitui o bearer no
+composition root sem mudar dominio ou casos de uso. O vinculo entre identidade
+externa e `User` interno e persistido por `(issuer, subject)` sem usar e-mail
+como chave.
+Sessoes opacas possuem expiracao e revogacao server-side; somente hashes do
+token e do segredo anti-CSRF chegam ao banco. O adaptador HTTP valida sessao,
+origem e CSRF e emite cookies `__Host-`, `Secure` e `SameSite=Lax`. O cookie de
+sessao e `HttpOnly`; o cookie anti-CSRF e legivel pelo dashboard e conferido
+tambem contra o hash server-side.
+
+Cada inicio de login cria uma tentativa OIDC curta e de uso unico. O banco
+recebe somente o hash do `state`; `nonce` e verificador PKCE ficam em envelope
+Fernet autenticado. O callback bloqueia e consome a tentativa antes da troca do
+codigo, o que impede replay entre instancias. Discovery e JWKS usam HTTPS,
+allowlist explicita, limites de tamanho e nenhum redirecionamento. A origem
+publica e a callback derivam somente da configuracao, nunca de headers do proxy.
+Tokens OIDC existem apenas durante a validacao no backend.
+
+Schemas de mutacao HTTP nao sao entidades persistidas; as respostas
+de leitura usam read models da aplicacao, nunca registros SQLAlchemy.
 
 ### Reports
 
@@ -221,7 +452,9 @@ Variaveis de ambiente apontarao para os arquivos locais. Segredos futuros nao de
 
 ### Configuracao de localidade
 
-Localidades serao grupos nomeados, compostos por cidades canonicas e aliases. Regras de modalidade referenciam esses grupos, permitindo expansao sem alteracao de codigo.
+Localidades sao grupos nomeados, compostos por cidades canonicas e aliases. Os grupos formam um catalogo versionado na politica e cada usuario escolhe os seus. Regras de modalidade referenciam esses grupos, permitindo expansao sem alteracao de codigo.
+
+UF ou pais ausentes contam como desconhecidos, nunca como divergencia.
 
 Remoto no Brasil e uma regra independente dos grupos de cidades. Uma sede fora da regiao prioritaria nao reduz a compatibilidade quando a vaga aceita trabalho remoto no Brasil.
 
@@ -231,7 +464,7 @@ Idiomas podem receber prioridade relativa. Nenhum idioma sera configurado como e
 
 ### Configuracao de frescor
 
-Faixas de dias produzem prioridade ou ajuste gradual. Nao existe idade maxima de elegibilidade enquanto a vaga estiver aberta.
+Faixas de dias produzem prioridade ou ajuste gradual. Nao existe idade maxima de elegibilidade enquanto a vaga estiver aberta. A data de publicacao desconhecida recebe uma nota neutra configuravel (`freshness_unknown`), com revisao humana opcional.
 
 ### Configuracao de fontes
 
@@ -256,6 +489,12 @@ Politicas de descoberta, monitoramento e cache ficam separadas do estado operaci
 A politica de navegacao definira estrategia de acesso, dominios aprovados, acoes permitidas e bloqueadas, orcamentos, confianca minima, condicoes de parada, memoria e criterios de promocao.
 
 Configuracao nao concede permissao por si so. Uma fonte tambem precisa estar aprovada no registro. Estado da sessao, decisoes e resultados pertencem ao historico operacional, nao ao arquivo de politica.
+
+### Configuracao de retencao
+
+A politica global definira ciclo de vida por classe de dado, simulacao, tamanho de lote, bloqueios, tombstones e reconciliacao de backups. Uma fonte podera impor prazo mais restritivo. Conflitos que nao possam ser resolvidos de modo deterministico serao bloqueados para revisao.
+
+Prazos reais ficarao em configuracao local ignorada pelo Git. O repositorio mantera apenas valores ilustrativos desabilitados. Alterar uma politica criara uma nova versao; execucoes anteriores permanecerao ligadas a versao efetivamente aplicada.
 
 ### Configuracao de confianca
 
@@ -300,6 +539,20 @@ Envelope comum para qualquer decisao automatica. Registra decisao, resultado, mo
 ### NavigationFailure e AdaptationProposal
 
 `NavigationFailure` classifica causa, etapa, impacto, evidencias e recuperacoes tentadas. `AdaptationProposal` descreve uma mudanca candidata, escopo de aplicacao, riscos, casos de replay e criterios de promocao ou reversao.
+
+### OperationalMemoryEpisode e StrategyPerformance
+
+`OperationalMemoryEpisode` preserva uma tentativa com contexto, estrategia, versao, decisoes, evidencias, resultado, falhas, recuperacoes, custo e confianca. O registro e imutavel; correcoes e novas tentativas geram novos episodios.
+
+`StrategyPerformance` e uma projecao reconstruivel por fonte, dominio, tipo de pagina, tarefa e versao da estrategia. Resume tentativas, sucessos, falhas classificadas, atualidade, custo e confianca sem substituir os episodios que sustentam as metricas.
+
+### RetentionPolicy, PurgeRun e PurgeTombstone
+
+`RetentionPolicy` define por classe de dado os prazos de uso ativo, arquivamento e expurgo, alem de bloqueios, tratamento de backup e versao aplicada. A politica efetiva pode ser restringida por uma fonte especifica.
+
+`PurgeEligibility` representa o resultado deterministico da verificacao de dependencias. Um episodio sera elegivel somente quando a lista de dependencias estiver vazia e a verificacao estiver completa; estado desconhecido equivale a bloqueio.
+
+`PurgeRun` registra planejamento, simulacao, lotes, resultados e falhas de uma execucao. `PurgeTombstone` preserva somente identificador ou hash nao reversivel, classe, periodo, motivo, politica, executor e instante. Ele nao contem o payload eliminado.
 
 ### LearnedNavigationRule e ValidationRun
 
@@ -364,22 +617,28 @@ Armazena dimensoes, motivos, recomendacao, revisao das regras e instantes da ava
 
 ### StatusTransition
 
-Registra status anterior, novo status, data, ator e motivo. Uma vaga encerrada e marcada como `EXPIRADA`; o registro nao e apagado.
+Registra estado anterior, novo estado, data, ator e motivo dentro de uma dimensao explicita. Disponibilidade da publicacao, estado do matching e decisao pessoal do usuario nao compartilham a mesma maquina. Uma publicacao encerrada sai da fila ativa sem apagar seu registro.
 
 ## 8. Descoberta, navegacao, monitoramento e cache
 
 ### Sequencia do primeiro fluxo real
 
-A primeira entrega com fontes reais sera uma fatia vertical dividida em incrementos:
+O primeiro fluxo real seguira a ordem registrada no roadmap:
 
-1. descobrir e registrar plataformas candidatas;
-2. selecionar a estrategia permitida e reutilizar conectores existentes;
-3. navegar com Playwright e IA quando nao houver API ou feed permitido;
-4. adicionar cache, agenda e estado de sincronizacao por fonte;
-5. persistir evidencias e decisoes antes de considerar o fluxo operacional;
-6. executar normalizacao, scoring e relatorio sobre vagas reais permitidas.
+1. versionar usuario, curriculo e preferencias;
+2. introduzir PostgreSQL, migrations e Unit of Work;
+3. persistir o catalogo canonico e importar uma vaga privada;
+4. executar matching deterministico e auditavel;
+5. disponibilizar FastAPI e dashboard para concluir o MVP pessoal;
+6. integrar uma primeira fonte permitida com sincronizacao manual;
+7. automatizar sincronizacao por scheduler e workers;
+8. adicionar autenticacao e controles operacionais para o MVP publico.
 
-FastAPI nao participa desse caminho critico e sera adicionada depois que os casos de uso estiverem estabilizados.
+A sincronizacao por scheduler e worker one-shot foi habilitada na Etapa 8A, e a
+reavaliacao assincrona de matching na Etapa 8B. IA em shadow mode, segundo
+conector e Playwright entram depois desse fluxo. A descoberta ficticia ja
+implementada permanece como fundacao, mas nao habilita fontes nem antecipa
+navegacao.
 
 ### Descoberta configuravel
 
@@ -435,7 +694,11 @@ Adaptacao automatica durante a sessao sera aceita apenas quando:
 
 ### Aprendizado controlado
 
-Episodios bem-sucedidos e falhos formarao um conjunto de avaliacao. A memoria armazenara padroes contextuais, nao instrucoes globais irrestritas.
+Episodios bem-sucedidos e falhos formarao a memoria operacional e um conjunto de avaliacao. A memoria armazenara padroes contextuais, nao instrucoes globais irrestritas.
+
+Antes do planejamento, uma porta de memoria recuperara episodios equivalentes e projecoes de desempenho. O seletor inicial usara regras deterministicas para ponderar equivalencia de contexto, atualidade, taxa de sucesso, falhas, confianca e custo. A decisao devera referenciar os episodios consultados e explicar como influenciaram a escolha.
+
+Depois da execucao, o novo episodio sera anexado e as projecoes serao recalculadas. O dado original nao sera sobrescrito. Retencao, expiracao e reducao de peso de memorias antigas serao configuraveis.
 
 Uma recuperacao pode ser usada apenas na sessao atual quando verificavel. Para virar uma regra persistente, deve passar por replay, fixtures sanitizadas ou sinteticas, verificacao de politicas, regressao e, quando possivel, shadow mode ou ambiente de teste.
 
@@ -443,19 +706,80 @@ Promocoes de regras serao versionadas e reversiveis. Resultados antigos permanec
 
 Quando todas as recuperacoes seguras falharem, sera criado um diagnostico com causa, evidencia, impacto, opcoes consideradas, solucao recomendada e resultado de eventual validacao em teste. Intervencao humana sera solicitada apenas quando nenhuma continuacao automatica permanecer segura e confiavel.
 
+### Retencao e expurgo
+
+Uma porta de retencao calculara a politica efetiva por classe de dado e fonte. O mecanismo de recuperacao consultara apenas memorias ativas; arquivamento e expurgo serao executados por jobs separados para que falhas de limpeza nao afetem a navegacao.
+
+O fluxo de expurgo sera:
+
+1. selecionar candidatos pelo relogio injetavel e pela versao da politica;
+2. construir o grafo de dependencias e aceitar apenas candidatos sem nenhuma dependencia;
+3. produzir e persistir uma simulacao;
+4. executar lotes idempotentes em transacoes curtas;
+5. gravar tombstones e metricas sem copiar o payload removido;
+6. reconciliar replicas e backups conforme sua politica de ciclo de vida.
+
+Integridade referencial sera verificada novamente antes de cada lote para evitar corrida entre simulacao e exclusao. Conflitos de politica, dependencias desconhecidas ou falhas de reconciliacao interrompem somente o lote afetado e geram revisao, sem transformar uma exclusao parcial em sucesso.
+
 ### Monitoramento por fonte
 
-Um agendador monitorara continuamente apenas instancias habilitadas, conforme a frequencia configurada para cada uma. Ele aplicara politica individual de limite, timeout, retry e backoff. A indisponibilidade de uma fonte abre falha apenas para aquela instancia.
+Na Etapa 8A, cada invocacao do scheduler avalia uma instancia habilitada e cria
+no maximo um job idempotente. O ambiente executa periodicamente esse comando,
+por exemplo com cron ou `CronJob`. O worker reivindica no maximo um job e nao
+mantem transacao aberta durante HTTP ou importacao.
+
+A fila transacional usa PostgreSQL, `FOR UPDATE SKIP LOCKED`, leases
+persistentes e recuperacao de leases expirados. A agenda e serializada por
+fonte e coalesce novas janelas enquanto existir um job nao terminal da mesma
+fonte. Tentativas, resultado, retry, backoff e jitter sao auditaveis. A
+indisponibilidade de uma fonte abre falha apenas para aquela instancia.
 
 APIs oficiais e feeds publicos tem precedencia. Consultas incrementais, cursores e filtros estaveis devem ser usados quando suportados para reduzir trafego e latencia.
 
 O sistema diferenciara tentativa, sucesso remoto, resposta sem alteracao, mudanca detectada e uso de cache. Essa distincao sera exibida em diagnosticos e relatorios operacionais.
 
+Ainda nao existe heartbeat durante um lote. O lease deve exceder o timeout HTTP
+e o tempo esperado de importacao; heartbeat sera introduzido se a duracao ou o
+volume observado exigirem renovacao segura.
+
+### Invalidacao e reavaliacao de matching
+
+Uma avaliacao atual e comparada a um `MatchDependencySnapshot` reconstruivel.
+O snapshot referencia as versoes ativas de curriculo e preferencias, a politica
+de scoring, o algoritmo, as observacoes atuais da oportunidade e a regra de
+frescor aplicavel. O instante bruto nao participa do hash; o tempo invalida o
+resultado apenas ao atravessar uma faixa configurada de frescor.
+
+O scheduler recebe `user_id`, pagina somente seus `UserJobMatch` existentes e
+agenda as relacoes cujo hash mudou. Ele nao lista usuarios, nao combina todo o
+catalogo com todos os perfis e nao cria matches iniciais. Cada job preserva a
+avaliacao anterior, o hash esperado e as causas explicitas da invalidacao.
+
+Jobs e tentativas de reavaliacao usam tabelas e portas proprias. Eles
+compartilham apenas o contrato de lifecycle operacional com a sincronizacao de
+fontes: claim com `SKIP LOCKED`, lease recuperavel, retry limitado, backoff e
+jitter. No maximo um job nao terminal pode existir por usuario-oportunidade.
+
+Antes do scoring, o worker reconstrui as dependencias mais recentes. O caso de
+uso de Matching confirma novamente o hash sob o advisory lock da identidade e
+mantem locks compartilhados no usuario, nas publicacoes e na oportunidade ate o
+commit. Avaliacoes concorrentes podem ler as mesmas dependencias; uma escrita no
+mesmo perfil ou vaga aguarda. Mudanca na composicao da oportunidade durante a
+aquisicao gera erro transitorio. O request id deterministico por snapshot
+permite recuperar uma avaliacao ja persistida sem criar outra se o worker cair
+antes de concluir o job.
+
 ### Cache
 
-O cache sera acessado por uma porta independente da biblioteca ou backend escolhido. A politica sera definida por fonte e tipo de requisicao.
+O cache operacional e acessado por uma porta independente. A implementacao
+atual persiste no PostgreSQL apenas o `PublicCollectionBatch` normalizado,
+recriavel e sem credenciais. A chave inclui fonte, hash da configuracao, versao
+do adaptador e versao do schema. TTL e expurgo sao configuraveis por fonte.
 
-Comportamentos previstos:
+Uma leitura do cache e registrada como tal e preserva o instante da coleta
+remota original. Ela nao atualiza `last_remote_success_at`.
+
+Comportamentos futuros:
 
 - chave composta por fonte, endpoint, consulta normalizada, pagina e escopo nao secreto;
 - TTL configuravel e invalidacao por mudanca de regras ou schema;
@@ -538,11 +862,92 @@ A deduplicacao usara sinais progressivos:
 
 Casos incertos serao marcados como possiveis duplicidades. A consolidacao preservara todas as fontes e URLs observadas.
 
-## 12. Persistencia futura
+## 12. Persistencia operacional
 
-PostgreSQL sera o banco de producao. SQLite podera ser usado apenas para desenvolvimento inicial e testes. SQLAlchemy 2 sera a camada de persistencia e Alembic controlara migrations.
+PostgreSQL e usado no primeiro fluxo operacional persistente, inclusive no
+desenvolvimento local por Docker Compose. SQLAlchemy 2 implementa os adaptadores
+de Profile e Catalog, e Alembic controla migrations. SQLite nao e referencia do
+fluxo operacional; mapas em memoria continuam atendendo testes unitarios que nao
+exercitam persistencia.
 
-Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, status e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito.
+Escritas de Profile, Catalog, Matching, interacoes e operacoes de fonte ou
+reavaliacao sao
+coordenadas por Unit of Work. A importacao
+manual bloqueia o usuario para serializar a chave de idempotencia dentro do
+escopo, insere observacao, publicacao, oportunidade e associacao na mesma
+transacao. Repositorios permanecem orientados a agregados e invariantes de
+armazenamento. Consultas do dashboard usam read models proprios, filtros e
+cursor opaco, sem colocar regras de negocio no adaptador de leitura. Vagas sem
+avaliacao permanecem na lista depois das vagas pontuadas.
+
+Jobs de fonte e de matching possuem modelos e tabelas separados. Ambos usam
+leases e `SKIP LOCKED`, mas nenhum repositorio operacional executa regras do
+dominio. O scheduler de fontes serializa a janela por fonte; o de matching
+serializa usuario-oportunidade e seleciona somente relacoes existentes. Cache
+recriavel e estado duravel permanecem separados.
+
+As migrations seguem roll-forward como estrategia principal. Downgrade sera
+implementado e testado quando a transformacao for segura e operacionalmente
+util, sem prometer reversao automatica de operacoes destrutivas.
+
+### 12.1 Runtime de deploy
+
+API e tarefas operacionais usam a mesma imagem OCI imutavel. A imagem roda com
+usuario numerico sem privilegios, codigo somente leitura e dependencias de
+producao em versoes exatas. O artefato implantado e selecionado por digest; tags
+servem apenas para descoberta no registry.
+
+Migrations sao um job explicito anterior ao startup da aplicacao. Nenhuma
+replica altera o schema ao iniciar. PostgreSQL possui ciclo de vida externo ao
+container e a estrategia de mudanca do schema permanece roll-forward.
+
+Segredos podem ser fornecidos diretamente no desenvolvimento ou por arquivos
+montados usando `_FILE` no deploy. As duas formas sao mutuamente exclusivas. O
+contrato nao depende de Compose: um orchestrator ou secret manager futuro pode
+montar os mesmos arquivos sem alterar regras de negocio.
+
+`/api/health` mede liveness do processo e `/api/ready` confirma acesso ao banco.
+TLS termina em ingress controlado, que encaminha para uma porta ligada ao
+loopback. A origem OIDC continua vindo da URL publica validada; headers de proxy
+nao participam da construcao de callbacks.
+
+### 12.2 Backup e recuperacao
+
+Uma imagem operacional separada contem `pg_dump`, `pg_restore`, `psql` e
+`age`. Ela nao recebe trafego e nao compartilha dependencias ou permissoes com a
+API. O backup logico custom e criptografado em streaming para recipients
+publicos; a identidade privada existe somente no processo de restauracao.
+
+Arquivo e manifesto formam uma unidade. O manifesto registra hash do artefato,
+schema, versoes e fingerprints sem URL de conexao, credenciais ou conteudo do
+banco. Copia off-site, retencao e exclusao auditavel pertencem ao storage do
+ambiente, pois remover caminhos arbitrarios nao e responsabilidade do produto.
+
+Restore sempre usa um banco vazio, isolado e descartavel de verificacao, com
+credencial propria. Nome seguro, confirmacao humana, ausencia de objetos e
+fingerprint diferente da origem sao pre-condicoes independentes. O plaintext
+existe apenas em `tmpfs`, e o restore usa uma transacao antes de validar schema,
+constraints e inventario. Recuperacao real faz cutover para um banco novo
+somente apos verificacao e aprovacao.
+
+### 12.3 Bootstrap e gate de liberacao privada
+
+O bootstrap nao possui modelo canonico concorrente. A importacao administrativa
+reutiliza `ProfileService`; o vinculo deliberado reutiliza `IdentityService` e
+seu Unit of Work. O adapter local aceita o `subject` apenas por arquivo privado
+dentro de uma raiz permitida. A CLI nao recebe nem registra o valor original.
+
+O preflight pertence a infraestrutura operacional. Ele observa somente
+endpoints publicos, limita bytes e tempo, nao segue redirects e nao possui
+credenciais. Seu resultado comprova health, readiness e a construcao segura da
+requisicao OIDC, mas nao representa autenticacao concluida.
+
+O gate final pertence ao ambiente de deploy: TLS, secret manager, login humano,
+callback, sessao, CSRF, logout, cadastro fechado, graceful shutdown, backup e
+restore drill geram evidencias fora do Git. Adaptadores especificos de cloud so
+serao criados depois da escolha concreta do ambiente.
+
+Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, observacoes, evidencias, consolidacoes, scores, estados pessoais e decisoes humanas sera imutavel ou auditavel. Exclusao logica sera preferida quando a rastreabilidade for requisito, respeitando a politica explicita de expurgo.
 
 ## 13. Seguranca e observabilidade
 
@@ -562,15 +967,15 @@ Historico de perfil, fontes candidatas, propostas, estado de sincronizacao, obse
 - Logs de navegacao terao redacao de dados sensiveis e nao armazenarao credenciais ou cookies.
 - Orcamentos de tempo, acoes, tokens e requisicoes limitarao loops e custos.
 
-## 14. Dependencias planejadas
+## 14. Dependencias
 
 Dependencias so entram quando houver uso concreto:
 
 - Pydantic para modelos e validacao;
 - Typer para comandos locais;
-- FastAPI para API;
-- SQLAlchemy 2 e Alembic para persistencia;
-- HTTPX para integracoes HTTP permitidas;
+- SQLAlchemy 2, Alembic e Psycopg para a persistencia implementada;
+- FastAPI e Uvicorn para API e dashboard local implementados;
+- HTTPX no ambiente de teste da API e, futuramente, para integracoes permitidas;
 - BeautifulSoup para paginas publicas simples e autorizadas;
 - Playwright para navegacao futura somente em fontes e acoes permitidas;
 - PostgreSQL em producao;
@@ -580,8 +985,14 @@ LangGraph e modelos de linguagem ficam fora dos primeiros incrementos determinis
 
 ## 15. Decisoes registradas
 
+Os ADRs em `docs/adr/` sao a fonte autoritativa para decisoes que possuem contexto e consequencias proprias. A tabela abaixo resume decisoes complementares.
+
 | Decisao | Motivo |
 | --- | --- |
+| Fluxos verticais em monolito modular | Validar resultados reais sem criar um MVP paralelo ou microservicos prematuros |
+| PostgreSQL no primeiro fluxo persistente | Evitar divergencias tardias de concorrencia, tipos e migrations |
+| Importacao manual permanente | Cobrir vagas sem conector usando o mesmo pipeline auditavel |
+| Estado pessoal minimo | Evitar antecipar a maquina completa de candidatura e duas fontes de verdade para `APPLIED` |
 | Configuracao pessoal fora do Git | Reduzir exposicao de dados pessoais |
 | Regras versionadas e configuraveis | Permitir ajuste sem alterar logica central e preservar auditoria |
 | Dominio independente | Evitar acoplamento com frameworks e fontes |

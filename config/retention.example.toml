@@ -1,0 +1,89 @@
+# Declarative example only. Retention is disabled until persistence exists.
+# Values are illustrative and must be reviewed before operational use.
+
+schema_version = 1
+enabled = false
+policy_version = "example-v1"
+timezone = "UTC"
+conflict_action = "BLOCK_AND_REVIEW"
+source_policy_precedence = "MOST_RESTRICTIVE"
+
+[execution]
+schedule = "0 3 * * *"
+dry_run_by_default = true
+require_manual_approval_for_first_run = true
+batch_size = 500
+maximum_batches_per_run = 20
+continue_after_batch_failure = true
+
+[protection]
+protect_referenced_records = true
+protect_active_learned_rules = true
+protect_open_reviews = true
+protect_open_incidents = true
+allow_manual_hold = true
+block_on_unknown_dependency = true
+
+[audit]
+write_purge_tombstone = true
+include_non_reversible_hash = true
+include_removed_payload = false
+record_policy_version = true
+record_executor = true
+record_reason = true
+record_counts = true
+
+[backup_propagation]
+enabled = true
+track_pending_deletions = true
+block_success_until_reconciled = true
+maximum_reconciliation_days = 30
+
+[classes.operational_memory_episode]
+active_for_days = 90
+archive_after_days = 90
+purge_after_days = 365
+exclude_expired_from_retrieval = true
+anonymize_before_purge = false
+
+[classes.navigation_payload]
+active_for_days = 7
+archive_after_days = 7
+purge_after_days = 30
+exclude_expired_from_retrieval = true
+anonymize_before_purge = true
+
+[classes.job_evidence]
+active_for_days = 365
+archive_after_days = 365
+purge_after_days = 1825
+exclude_expired_from_retrieval = false
+anonymize_before_purge = true
+
+[classes.decision_audit_record]
+active_for_days = 365
+archive_after_days = 365
+purge_after_days = 1825
+exclude_expired_from_retrieval = false
+anonymize_before_purge = true
+
+[classes.structured_log]
+active_for_days = 30
+archive_after_days = 30
+purge_after_days = 90
+exclude_expired_from_retrieval = true
+anonymize_before_purge = true
+
+[classes.cache_entry]
+active_for_days = 7
+archive = false
+purge_after_days = 7
+exclude_expired_from_retrieval = true
+anonymize_before_purge = false
+
+[classes.purge_tombstone]
+active_for_days = 365
+archive_after_days = 365
+purge_after_days = 3650
+exclude_expired_from_retrieval = false
+anonymize_before_purge = false

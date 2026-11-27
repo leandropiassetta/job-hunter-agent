@@ -1,0 +1,39 @@
+name: job-hunter-restore-verify
+
+services:
+  restore-verify:
+    image: ${JOB_HUNTER_POSTGRES_OPS_IMAGE:?set the immutable PostgreSQL operations image digest}
+    command: ["restore-verify"]
+    environment:
+      AGE_IDENTITY_FILE: /run/secrets/age-identity
+      BACKUP_ARTIFACT: ${JOB_HUNTER_BACKUP_ARTIFACT:?set the encrypted backup basename}
+      BACKUP_DIRECTORY: /backups
+      PGSERVICE: job_hunter_restore
+      PGSERVICEFILE: /run/secrets/postgresql-service
+      RESTORE_CONFIRMATION: restore-isolated-database
+      RESTORE_WORK_DIRECTORY: /restore-work
+    secrets:
+      - age_identity
+      - restore_postgresql_service
+    volumes:
+      - type: bind
+        source: ${JOB_HUNTER_BACKUP_DIRECTORY:?set the protected backup directory}
+        target: /backups
+        read_only: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /restore-work:size=${JOB_HUNTER_RESTORE_TMPFS_SIZE:-1073741824},mode=700,uid=70,gid=70
+    user: "70:70"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: ${JOB_HUNTER_RESTORE_MEMORY_LIMIT:-1536m}
+    cpus: 1.0
+
+secrets:
+  age_identity:
+    file: ${JOB_HUNTER_BACKUP_AGE_IDENTITY_FILE:?set the age identity file}
+  restore_postgresql_service:
+    file: ${JOB_HUNTER_RESTORE_PGSERVICE_FILE:?set the isolated restore PostgreSQL service file}

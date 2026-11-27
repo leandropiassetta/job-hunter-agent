@@ -1,0 +1,177 @@
+#!/bin/sh
+
+set -eu
+
+: "${JOB_HUNTER_IMAGE:?JOB_HUNTER_IMAGE is required}"
+: "${JOB_HUNTER_POSTGRES_OPS_IMAGE:?JOB_HUNTER_POSTGRES_OPS_IMAGE is required}"
+
+POSTGRES_IMAGE="postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
+TEST_PASSWORD="fictitious-backup-drill-password"
+suffix=$$
+network="job-hunter-backup-drill-${suffix}"
+source_container="job-hunter-backup-source-${suffix}"
+target_container="job-hunter-backup-target-${suffix}"
+work_directory=$(mktemp -d "${TMPDIR:-/tmp}/job-hunter-backup-drill.XXXXXX")
+backup_directory="${work_directory}/backups"
+mkdir -m 700 "$backup_directory"
+
+cleanup() {
+    status=$?
+    trap - EXIT
+    docker rm --force --volumes "$source_container" "$target_container" >/dev/null 2>&1 || true
+    docker network rm "$network" >/dev/null 2>&1 || true
+    rm -rf -- "$work_directory"
+    exit "$status"
+}
+
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+wait_for_postgresql() {
+    container_name=$1
+    database_name=$2
+    attempts=0
+    until docker exec "$container_name" pg_isready \
+        --username=job_hunter \
+        --dbname="$database_name" >/dev/null 2>&1; do
+        attempts=$((attempts + 1))
+        [ "$attempts" -lt 30 ] || return 1
+        sleep 1
+    done
+}
+
+docker network create "$network" >/dev/null
+docker run --detach \
+    --name "$source_container" \
+    --network "$network" \
+    --env POSTGRES_DB=job_hunter_source \
+    --env POSTGRES_USER=job_hunter \
+    --env POSTGRES_PASSWORD="$TEST_PASSWORD" \
+    "$POSTGRES_IMAGE" >/dev/null
+docker run --detach \
+    --name "$target_container" \
+    --network "$network" \
+    --env POSTGRES_DB=job_hunter_restore_verify \
+    --env POSTGRES_USER=job_hunter \
+    --env POSTGRES_PASSWORD="$TEST_PASSWORD" \
+    "$POSTGRES_IMAGE" >/dev/null
+
+wait_for_postgresql "$source_container" job_hunter_source
+wait_for_postgresql "$target_container" job_hunter_restore_verify
+
+docker run --rm \
+    --network "$network" \
+    --env JOB_HUNTER_DATABASE_URL="postgresql+psycopg://job_hunter:${TEST_PASSWORD}@${source_container}:5432/job_hunter_source" \
+    "$JOB_HUNTER_IMAGE" \
+    alembic upgrade head
+docker run --rm \
+    --network "$network" \
+    --read-only \
+    --tmpfs /tmp:size=64m,mode=1777 \
+    --env JOB_HUNTER_DATABASE_URL="postgresql+psycopg://job_hunter:${TEST_PASSWORD}@${source_container}:5432/job_hunter_source" \
+    "$JOB_HUNTER_IMAGE" \
+    python -m job_hunter local-match \
+        --profile /app/config/profile_import.example.toml \
+        --job /app/config/manual_job_import.example.toml \
+        --allowed-root /app/config \
+        --markdown /tmp/local-match.md
+
+cat > "${work_directory}/source-service.conf" <<EOF
+[job_hunter_source]
+host=${source_container}
+port=5432
+dbname=job_hunter_source
+user=job_hunter
+password=${TEST_PASSWORD}
+EOF
+cat > "${work_directory}/target-service.conf" <<EOF
+[job_hunter_restore]
+host=${target_container}
+port=5432
+dbname=job_hunter_restore_verify
+user=job_hunter
+password=${TEST_PASSWORD}
+EOF
+
+docker run --rm --entrypoint age-keygen "$JOB_HUNTER_POSTGRES_OPS_IMAGE" \
+    > "${work_directory}/age-identity.txt" 2>/dev/null
+# The parent directory is 0700. The bind-mounted file must also be readable by
+# the container's non-root UID on Linux runners.
+chmod 644 "${work_directory}/age-identity.txt"
+docker run --rm \
+    --entrypoint age-keygen \
+    --mount "type=bind,source=${work_directory}/age-identity.txt,target=/identity.txt,readonly" \
+    "$JOB_HUNTER_POSTGRES_OPS_IMAGE" \
+    -y /identity.txt > "${work_directory}/age-recipients.txt"
+chmod 644 \
+    "${work_directory}/source-service.conf" \
+    "${work_directory}/target-service.conf" \
+    "${work_directory}/age-identity.txt" \
+    "${work_directory}/age-recipients.txt"
+chmod 777 "$backup_directory"
+
+docker run --rm \
+    --network "$network" \
+    --read-only \
+    --tmpfs /tmp:size=16m,mode=1777 \
+    --cap-drop ALL \
+    --security-opt no-new-privileges \
+    --mount "type=bind,source=${work_directory}/source-service.conf,target=/run/secrets/postgresql-service,readonly" \
+    --mount "type=bind,source=${work_directory}/age-recipients.txt,target=/run/config/age-recipients,readonly" \
+    --mount "type=bind,source=${backup_directory},target=/backups" \
+    --env PGSERVICEFILE=/run/secrets/postgresql-service \
+    --env PGSERVICE=job_hunter_source \
+    --env AGE_RECIPIENT_FILE=/run/config/age-recipients \
+    --env BACKUP_DIRECTORY=/backups \
+    --env APPLICATION_REVISION=backup-drill \
+    "$JOB_HUNTER_POSTGRES_OPS_IMAGE" \
+    backup
+
+set -- "$backup_directory"/*.dump.age
+[ "$#" -eq 1 ] && [ -f "$1" ] || {
+    printf '%s\n' "backup drill did not produce exactly one encrypted archive" >&2
+    exit 1
+}
+backup_artifact=$(basename "$1")
+
+restore_backup() {
+    docker run --rm \
+        --network "$network" \
+        --read-only \
+        --tmpfs /tmp:size=16m,mode=1777 \
+        --tmpfs /restore-work:size=256m,mode=700,uid=70,gid=70 \
+        --cap-drop ALL \
+        --security-opt no-new-privileges \
+        --mount "type=bind,source=${work_directory}/target-service.conf,target=/run/secrets/postgresql-service,readonly" \
+        --mount "type=bind,source=${work_directory}/age-identity.txt,target=/run/secrets/age-identity,readonly" \
+        --mount "type=bind,source=${backup_directory},target=/backups,readonly" \
+        --env PGSERVICEFILE=/run/secrets/postgresql-service \
+        --env PGSERVICE=job_hunter_restore \
+        --env AGE_IDENTITY_FILE=/run/secrets/age-identity \
+        --env BACKUP_DIRECTORY=/backups \
+        --env BACKUP_ARTIFACT="$backup_artifact" \
+        --env RESTORE_WORK_DIRECTORY=/restore-work \
+        --env RESTORE_CONFIRMATION=restore-isolated-database \
+        "$JOB_HUNTER_POSTGRES_OPS_IMAGE" \
+        restore-verify
+}
+
+restore_backup
+
+restored_users=$(docker exec "$target_container" \
+    psql --no-psqlrc --tuples-only --no-align \
+        --username=job_hunter \
+        --dbname=job_hunter_restore_verify \
+        --command='SELECT count(*) FROM profile_users')
+[ "$restored_users" -gt 0 ] || {
+    printf '%s\n' "backup drill restored no fictitious users" >&2
+    exit 1
+}
+
+if restore_backup >/dev/null 2>&1; then
+    printf '%s\n' "backup drill allowed reuse of a non-empty restore target" >&2
+    exit 1
+fi
+
+printf '{"event":"postgresql_backup_restore_drill_completed","restored_users":%s}\n' \
+    "$restored_users"

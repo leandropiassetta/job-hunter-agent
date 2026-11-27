@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Evaluation artifact only. No hosting provider has been selected.
+# Do not provision this template before local product acceptance and a new ADR.
+# Replace this marker with the digest produced by the release-image workflow.
+# Keep the @sha256 form: tags are not accepted for a private release.
+services:
+  - type: web
+    name: job-hunter-private
+    runtime: image
+    image:
+      url: ghcr.io/leandropiassetta/job-hunter-agent@sha256:REPLACE_WITH_RELEASE_DIGEST
+      creds:
+        fromRegistryCreds:
+          name: job-hunter-ghcr
+    plan: 0.5c-512mb
+    region: virginia
+    numInstances: 1
+    dockerCommand: /app/deploy/render/start-web
+    preDeployCommand: alembic upgrade head
+    healthCheckPath: /api/ready
+    maxShutdownDelaySeconds: 30
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: JOB_HUNTER_ENV
+        value: production
+      - key: JOB_HUNTER_LOG_LEVEL
+        value: INFO
+      - key: JOB_HUNTER_AUTH_MODE
+        value: oidc
+      - key: JOB_HUNTER_DATABASE_URL
+        fromDatabase:
+          name: job-hunter-postgres
+          property: connectionString
+      - key: JOB_HUNTER_RULES_PATH
+        value: /app/config/business_rules.example.toml
+      - key: JOB_HUNTER_OIDC_ISSUER
+        value: https://accounts.google.com
+      - key: JOB_HUNTER_OIDC_METADATA_URL
+        value: https://accounts.google.com/.well-known/openid-configuration
+      - key: JOB_HUNTER_OIDC_ALLOWED_HOSTS
+        value: accounts.google.com,oauth2.googleapis.com,www.googleapis.com
+      - key: JOB_HUNTER_OIDC_CLIENT_ID
+        sync: false
+      - key: JOB_HUNTER_OIDC_CLIENT_SECRET
+        sync: false
+      - key: JOB_HUNTER_OIDC_TRANSACTION_KEY
+        generateValue: true
+      - key: JOB_HUNTER_OIDC_ALLOW_REGISTRATION
+        value: "false"
+
+databases:
+  - name: job-hunter-postgres
+    plan: 0.1c-256mb
+    region: virginia
+    postgresMajorVersion: "17"
+    databaseName: job_hunter
+    user: job_hunter
+    diskSizeGB: 1
+    storageAutoscalingEnabled: false
+    connectionPool: none
+    ipAllowList: []

@@ -1,0 +1,444 @@
+"""Use cases for scoped catalog access and private manual job imports."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from pydantic import AnyHttpUrl, AwareDatetime, ConfigDict, Field, field_validator
+
+from job_hunter.application.catalog_errors import (
+    CatalogConflictError,
+    CatalogNotFoundError,
+    CatalogReferenceError,
+)
+from job_hunter.application.catalog_uow import CatalogUnitOfWorkFactory
+from job_hunter.application.repositories import JobCatalogRepository
+from job_hunter.domain.catalog import (
+    CatalogScope,
+    Opportunity,
+    SourcePosting,
+    SourcePostingContent,
+    SourcePostingObservation,
+)
+from job_hunter.domain.enums import ConfidenceLevel, JobAvailability, SourceAccessMethod
+from job_hunter.domain.models import DomainModel
+
+MANUAL_SOURCE_ID = "manual-entry"
+MANUAL_ADAPTER_VERSION = "manual-content-1"
+CATALOG_SCHEMA_VERSION = "2"
+
+
+class ImmutableCatalogCommand(DomainModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class ImportManualJobCommand(ImmutableCatalogCommand):
+    user_id: UUID
+    idempotency_key: str = Field(min_length=1, max_length=200)
+    recorded_at: AwareDatetime
+    original_url: AnyHttpUrl | None = None
+    source_published_at: AwareDatetime | None = None
+    source_reference: str = Field(default="manual-input", min_length=1, max_length=500)
+    artifact_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    content: SourcePostingContent
+
+
+class ManualJobImportResult(ImmutableCatalogCommand):
+    posting: SourcePosting
+    observation: SourcePostingObservation
+    opportunity: Opportunity
+    posting_created: bool
+    observation_created: bool
+
+
+class ImportPublicJobCommand(ImmutableCatalogCommand):
+    source_id: str = Field(min_length=1, max_length=100)
+    original_id: str = Field(min_length=1, max_length=200)
+    recorded_at: AwareDatetime
+    original_url: AnyHttpUrl
+    source_published_at: AwareDatetime | None = None
+    source_reference: str = Field(min_length=1, max_length=500)
+    payload_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    artifact_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    ingestion_method: SourceAccessMethod
+    adapter_version: str = Field(min_length=1, max_length=100)
+    schema_version: str = Field(min_length=1, max_length=50)
+    content: SourcePostingContent
+
+    @field_validator("ingestion_method")
+    @classmethod
+    def require_permitted_public_method(
+        cls,
+        value: SourceAccessMethod,
+    ) -> SourceAccessMethod:
+        permitted_methods = {
+            SourceAccessMethod.OFFICIAL_API,
+            SourceAccessMethod.PUBLIC_FEED,
+            SourceAccessMethod.PUBLIC_PAGE,
+            SourceAccessMethod.GENERIC_CONNECTOR,
+            SourceAccessMethod.DEDICATED_CONNECTOR,
+            SourceAccessMethod.PERMITTED_SEARCH,
+        }
+        if value not in permitted_methods:
+            raise ValueError("public job import requires a permitted public access method")
+        return value
+
+
+class PublicJobImportResult(ImmutableCatalogCommand):
+    posting: SourcePosting
+    observation: SourcePostingObservation
+    opportunity: Opportunity
+    posting_created: bool
+    observation_created: bool
+
+
+def _payload_sha256(command: ImportManualJobCommand) -> str:
+    canonical = json.dumps(
+        {
+            "artifact_sha256": command.artifact_sha256,
+            "content": command.content.model_dump(mode="json"),
+            "original_url": str(command.original_url) if command.original_url else None,
+            "source_reference": command.source_reference,
+            "source_published_at": (
+                command.source_published_at.isoformat()
+                if command.source_published_at is not None
+                else None
+            ),
+        },
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode()
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _require_opportunity(
+    repository: JobCatalogRepository,
+    scope: CatalogScope,
+    posting: SourcePosting,
+) -> Opportunity:
+    opportunity = repository.get_opportunity_by_posting(scope, posting.source_posting_id)
+    if opportunity is None:
+        raise CatalogReferenceError("source posting has no canonical opportunity")
+    return opportunity
+
+
+class CatalogService:
+    """Coordinate canonical catalog operations through one Unit of Work."""
+
+    def __init__(self, unit_of_work_factory: CatalogUnitOfWorkFactory) -> None:
+        self._unit_of_work_factory = unit_of_work_factory
+
+    def import_manual_job(self, command: ImportManualJobCommand) -> ManualJobImportResult:
+        scope = CatalogScope.private(command.user_id)
+        with self._unit_of_work_factory() as unit_of_work:
+            owner = unit_of_work.profiles.get_user_for_update(command.user_id)
+            if owner is None:
+                raise CatalogReferenceError("manual job import requires an existing user")
+
+            repository = unit_of_work.catalog
+            existing = repository.get_posting_by_identity(
+                scope,
+                MANUAL_SOURCE_ID,
+                command.idempotency_key,
+            )
+            payload_sha256 = _payload_sha256(command)
+            if existing is not None:
+                result = self._update_existing_manual_job(
+                    repository,
+                    scope,
+                    existing,
+                    command,
+                    payload_sha256,
+                )
+            else:
+                result = self._create_manual_job(
+                    repository,
+                    scope,
+                    command,
+                    payload_sha256,
+                )
+            unit_of_work.commit()
+            return result
+
+    def import_public_job(self, command: ImportPublicJobCommand) -> PublicJobImportResult:
+        scope = CatalogScope.shared()
+        with self._unit_of_work_factory() as unit_of_work:
+            repository = unit_of_work.catalog
+            repository.lock_posting_identity(
+                scope,
+                command.source_id,
+                command.original_id,
+            )
+            existing = repository.get_posting_by_identity(
+                scope,
+                command.source_id,
+                command.original_id,
+            )
+            if existing is None:
+                result = self._create_public_job(repository, scope, command)
+            else:
+                result = self._update_existing_public_job(
+                    repository,
+                    scope,
+                    existing,
+                    command,
+                )
+            unit_of_work.commit()
+            return result
+
+    def get_private_opportunity(
+        self,
+        user_id: UUID,
+        opportunity_id: UUID,
+    ) -> Opportunity:
+        scope = CatalogScope.private(user_id)
+        with self._unit_of_work_factory() as unit_of_work:
+            opportunity = unit_of_work.catalog.get_opportunity(scope, opportunity_id)
+            if opportunity is None:
+                raise CatalogNotFoundError("opportunity was not found")
+            return opportunity
+
+    def list_private_opportunities(self, user_id: UUID) -> list[Opportunity]:
+        scope = CatalogScope.private(user_id)
+        with self._unit_of_work_factory() as unit_of_work:
+            return unit_of_work.catalog.list_opportunities(scope)
+
+    @staticmethod
+    def _create_public_job(
+        repository: JobCatalogRepository,
+        scope: CatalogScope,
+        command: ImportPublicJobCommand,
+    ) -> PublicJobImportResult:
+        posting_id = uuid5(
+            NAMESPACE_URL,
+            f"job-hunter:{scope.key}:{command.source_id}:{command.original_id}",
+        )
+        observation = SourcePostingObservation(
+            source_posting_id=posting_id,
+            observed_at=command.recorded_at,
+            source_published_at=command.source_published_at,
+            original_url=command.original_url,
+            source_reference=command.source_reference,
+            payload_sha256=command.payload_sha256,
+            artifact_sha256=command.artifact_sha256,
+            ingestion_method=command.ingestion_method,
+            adapter_version=command.adapter_version,
+            schema_version=command.schema_version,
+            content=command.content,
+        )
+        confirmed_open_at = (
+            command.recorded_at if command.content.availability is JobAvailability.OPEN else None
+        )
+        posting = SourcePosting(
+            source_posting_id=posting_id,
+            scope=scope,
+            source_id=command.source_id,
+            original_id=command.original_id,
+            original_url=command.original_url,
+            first_discovered_at=command.recorded_at,
+            last_observed_at=command.recorded_at,
+            last_confirmed_open_at=confirmed_open_at,
+            availability=command.content.availability,
+            current_observation_id=observation.observation_id,
+        )
+        opportunity = Opportunity(
+            scope=scope,
+            source_posting_ids=(posting.source_posting_id,),
+            created_at=command.recorded_at,
+            updated_at=command.recorded_at,
+            deduplication_confidence=ConfidenceLevel.UNKNOWN,
+            deduplication_reasons=("No cross-source grouping was performed.",),
+            human_review_required=False,
+        )
+        repository.save_observation(observation)
+        repository.save_posting(posting)
+        repository.save_opportunity(opportunity)
+        return PublicJobImportResult(
+            posting=posting,
+            observation=observation,
+            opportunity=opportunity,
+            posting_created=True,
+            observation_created=True,
+        )
+
+    @staticmethod
+    def _update_existing_public_job(
+        repository: JobCatalogRepository,
+        scope: CatalogScope,
+        posting: SourcePosting,
+        command: ImportPublicJobCommand,
+    ) -> PublicJobImportResult:
+        if command.recorded_at < posting.last_observed_at:
+            raise CatalogConflictError("public job import cannot precede the latest observation")
+        current = repository.get_observation(scope, posting.current_observation_id)
+        if current is None:
+            raise CatalogReferenceError("current source posting observation is missing")
+        opportunity = _require_opportunity(repository, scope, posting)
+        if (
+            current.payload_sha256 == command.payload_sha256
+            and current.artifact_sha256 == command.artifact_sha256
+            and current.ingestion_method is command.ingestion_method
+            and current.adapter_version == command.adapter_version
+            and current.schema_version == command.schema_version
+            and current.source_reference == command.source_reference
+        ):
+            return PublicJobImportResult(
+                posting=posting,
+                observation=current,
+                opportunity=opportunity,
+                posting_created=False,
+                observation_created=False,
+            )
+        if command.recorded_at == posting.last_observed_at:
+            raise CatalogConflictError("a changed public job requires a later observation time")
+
+        observation = SourcePostingObservation(
+            source_posting_id=posting.source_posting_id,
+            observed_at=command.recorded_at,
+            source_published_at=command.source_published_at,
+            original_url=command.original_url,
+            source_reference=command.source_reference,
+            payload_sha256=command.payload_sha256,
+            artifact_sha256=command.artifact_sha256,
+            ingestion_method=command.ingestion_method,
+            adapter_version=command.adapter_version,
+            schema_version=command.schema_version,
+            content=command.content,
+        )
+        confirmed_open_at = posting.last_confirmed_open_at
+        if command.content.availability is JobAvailability.OPEN:
+            confirmed_open_at = command.recorded_at
+        updated_posting = posting.model_copy(
+            update={
+                "original_url": command.original_url,
+                "last_observed_at": command.recorded_at,
+                "last_confirmed_open_at": confirmed_open_at,
+                "availability": command.content.availability,
+                "current_observation_id": observation.observation_id,
+            }
+        )
+        updated_opportunity = opportunity.model_copy(update={"updated_at": command.recorded_at})
+        repository.save_observation(observation)
+        repository.save_posting(updated_posting)
+        repository.save_opportunity(updated_opportunity)
+        return PublicJobImportResult(
+            posting=updated_posting,
+            observation=observation,
+            opportunity=updated_opportunity,
+            posting_created=False,
+            observation_created=True,
+        )
+
+    @staticmethod
+    def _create_manual_job(
+        repository: JobCatalogRepository,
+        scope: CatalogScope,
+        command: ImportManualJobCommand,
+        payload_sha256: str,
+    ) -> ManualJobImportResult:
+        posting_id = uuid5(
+            NAMESPACE_URL,
+            f"job-hunter:{scope.key}:{MANUAL_SOURCE_ID}:{command.idempotency_key}",
+        )
+        observation = SourcePostingObservation(
+            source_posting_id=posting_id,
+            observed_at=command.recorded_at,
+            source_published_at=command.source_published_at,
+            original_url=command.original_url,
+            source_reference=command.source_reference,
+            payload_sha256=payload_sha256,
+            artifact_sha256=command.artifact_sha256,
+            ingestion_method=SourceAccessMethod.MANUAL_IMPORT,
+            adapter_version=MANUAL_ADAPTER_VERSION,
+            schema_version=CATALOG_SCHEMA_VERSION,
+            content=command.content,
+        )
+        posting = SourcePosting(
+            source_posting_id=posting_id,
+            scope=scope,
+            source_id=MANUAL_SOURCE_ID,
+            original_id=command.idempotency_key,
+            original_url=command.original_url,
+            first_discovered_at=command.recorded_at,
+            last_observed_at=command.recorded_at,
+            availability=command.content.availability,
+            current_observation_id=observation.observation_id,
+        )
+        opportunity = Opportunity(
+            scope=scope,
+            source_posting_ids=(posting.source_posting_id,),
+            created_at=command.recorded_at,
+            updated_at=command.recorded_at,
+            deduplication_confidence=ConfidenceLevel.UNKNOWN,
+            deduplication_reasons=("No cross-source grouping was performed.",),
+            human_review_required=False,
+        )
+        repository.save_observation(observation)
+        repository.save_posting(posting)
+        repository.save_opportunity(opportunity)
+        return ManualJobImportResult(
+            posting=posting,
+            observation=observation,
+            opportunity=opportunity,
+            posting_created=True,
+            observation_created=True,
+        )
+
+    @staticmethod
+    def _update_existing_manual_job(
+        repository: JobCatalogRepository,
+        scope: CatalogScope,
+        posting: SourcePosting,
+        command: ImportManualJobCommand,
+        payload_sha256: str,
+    ) -> ManualJobImportResult:
+        if command.recorded_at < posting.last_observed_at:
+            raise CatalogConflictError("manual job import cannot precede the latest observation")
+        current = repository.get_observation(scope, posting.current_observation_id)
+        if current is None:
+            raise CatalogReferenceError("current source posting observation is missing")
+        opportunity = _require_opportunity(repository, scope, posting)
+        if current.payload_sha256 == payload_sha256:
+            return ManualJobImportResult(
+                posting=posting,
+                observation=current,
+                opportunity=opportunity,
+                posting_created=False,
+                observation_created=False,
+            )
+        if command.recorded_at == posting.last_observed_at:
+            raise CatalogConflictError("a changed manual job requires a later observation time")
+
+        observation = SourcePostingObservation(
+            source_posting_id=posting.source_posting_id,
+            observed_at=command.recorded_at,
+            source_published_at=command.source_published_at,
+            original_url=command.original_url,
+            source_reference=command.source_reference,
+            payload_sha256=payload_sha256,
+            artifact_sha256=command.artifact_sha256,
+            ingestion_method=SourceAccessMethod.MANUAL_IMPORT,
+            adapter_version=MANUAL_ADAPTER_VERSION,
+            schema_version=CATALOG_SCHEMA_VERSION,
+            content=command.content,
+        )
+        updated_posting = posting.model_copy(
+            update={
+                "original_url": command.original_url,
+                "last_observed_at": command.recorded_at,
+                "availability": command.content.availability,
+                "current_observation_id": observation.observation_id,
+            }
+        )
+        repository.save_observation(observation)
+        repository.save_posting(updated_posting)
+        return ManualJobImportResult(
+            posting=updated_posting,
+            observation=observation,
+            opportunity=opportunity,
+            posting_created=False,
+            observation_created=True,
+        )

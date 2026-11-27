@@ -6,9 +6,22 @@ Job Hunter Agent e um sistema para coletar, organizar e priorizar oportunidades 
 
 O sistema deve favorecer a analise de oportunidades potencialmente aderentes. Diferencas pontuais de linguagem, stack ou idioma da descricao nao comprovam incapacidade para exercer uma funcao e, isoladamente, nunca devem eliminar uma vaga.
 
+### 1.1 Estrategia de construcao
+
+O MVP nao sera um produto paralelo. Ele sera o primeiro fluxo habilitado do produto final:
+
+```text
+Usuario -> Curriculo -> Preferencias -> Vagas -> Matching -> Dashboard
+```
+
+O sistema sera construido como monolito modular por fluxos verticais. Cada incremento implementara somente o necessario para o proximo resultado verificavel, com qualidade de producao no dominio e nos casos de uso. Abstracoes serao criadas quando protegerem uma fronteira, risco ou variacao identificada, nao apenas uma possibilidade futura.
+
+Mocks, repositorios em memoria e adaptadores locais continuarao validos para teste e desenvolvimento, mas nao serao tratados como estado operacional de producao. A sequencia aprovada e seus criterios estao em `docs/ROADMAP.md`; as decisoes permanentes estao em `docs/adr/`.
+
 ## 2. Estado desta entrega
 
-Esta entrega implementa a Fase 2 em memoria:
+O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas
+1 a 8. A revisao arquitetural esta formalizada em ADRs:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -18,17 +31,60 @@ Esta entrega implementa a Fase 2 em memoria:
 - scoring deterministico, configuravel e explicado;
 - priorizacao por modalidade, cidades, idioma e frescor;
 - relatorios Markdown e CSV;
-- comando Typer para o fluxo ficticio;
+- registro tipado de fontes e allowlist de estrategias;
+- estrategias ficticias de descoberta independentes;
+- candidatos, propostas e decisoes de descoberta auditaveis;
+- relatorio Markdown e comandos Typer para os fluxos ficticios;
+- catalogo central com publicacoes e observacoes versionadas;
+- oportunidades que preservam todos os canais de origem;
+- matching canonico isolado por usuario e pelo escopo da oportunidade;
+- entradas de avaliacao reproduziveis com multiplas evidencias exatas;
+- regras de scoring preservadas em snapshots canonicos enderecados por conteudo;
+- projecoes reconstruiveis de Profile e Catalog para o scorer;
+- matching persistente, transacional, append-only e idempotente por requisicao;
+- referencias relacionais para curriculo, preferencias, politica e evidencias;
+- comando local para importar dados privados, avaliar e gerar relatorio auditavel;
+- candidatura detalhada mantida somente como modelo exploratorio sem persistencia;
+- portas e repositorios tipados em memoria;
+- `User`, curriculos e preferencias privados versionados;
+- importacao local idempotente com origem e hashes independentes por secao;
+- PostgreSQL local, schema Alembic e adaptador SQLAlchemy 2 para Profile;
+- Unit of Work transacional com rollback, isolamento e concorrencia testados;
+- modelos canonicos separados das projecoes reconstruiveis do scorer;
+- Catalog canonico persistente com visibilidade e ownership explicitos;
+- importacao manual privada, idempotente e sem leitura remota da URL;
+- observacoes imutaveis com referencia, payload e hashes preservados;
+- FastAPI local com identidade configurada e imports privados;
+- read model paginado e dashboard para analise das oportunidades;
+- decisoes pessoais revisionadas e historico auditavel;
+- candidaturas manuais imutaveis por canal, com `APPLIED` derivado;
+- conector generico somente leitura para a Job Board API publica oficial do
+  Greenhouse;
+- sincronizacao manual de boards aprovados para o catalogo compartilhado;
+- validacao defensiva de destino, redirecionamento, resposta e limites;
+- proveniencia, hashes, versoes e falhas individuais preservados;
+- fila transacional no PostgreSQL para sincronizacao de fontes;
+- scheduler e worker one-shot com idempotencia, lease, retry, backoff e jitter;
+- tentativas e estado operacional por fonte persistidos e auditaveis;
+- cache de lotes normalizados recriaveis, com TTL e expurgo;
+- eventos operacionais JSON sem caminhos locais, credenciais ou payloads;
+- invalidacao explicavel por versoes de perfil, evidencias, politica,
+  algoritmo e faixa de frescor;
+- reavaliacao paginada de matches existentes por usuario explicito;
+- fila independente de reavaliacao com idempotencia, leases, retries e
+  tentativas persistentes;
+- revalidacao concorrente das dependencias antes de criar uma avaliacao;
 - testes unitarios, de integracao e de contrato.
 
-Nao fazem parte desta entrega:
+A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
+local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA. Ainda nao
+fazem parte desta entrega:
 
-- API, banco de dados ou migrations;
-- deduplicacao heuristica ou persistente;
-- fontes reais e acesso a rede;
-- cache e agendamento;
-- descoberta automatica de plataformas;
-- navegacao por IA;
+- deduplicacao heuristica entre fontes;
+- fontes reais adicionais;
+- heartbeat de jobs, revalidacao HTTP do cache, metricas e alertas;
+- matching inicial automatico para novas oportunidades;
+- Playwright e navegacao por IA;
 - preenchimento ou envio de candidaturas.
 
 Esses componentes continuam dependentes de autorizacao explicita para um novo incremento.
@@ -51,7 +107,42 @@ Esses componentes continuam dependentes de autorizacao explicita para um novo in
 14. Coletar feedback para calibrar futuramente a probabilidade de entrevista.
 15. Apoiar candidaturas de forma controlada somente em fases posteriores.
 
-### 3.1 Consolidacao de informacoes publicas
+### 3.1 Modelo SaaS central e multiusuario
+
+Vagas, publicacoes e evidencias publicas formam um catalogo compartilhado e sao coletadas uma unica vez quando a fonte permitir. Perfis, preferencias, matches, candidaturas, respostas aprovadas e memoria privada pertencem a um usuario e toda consulta deve exigir seu `user_id`.
+
+`SourcePosting` representa um canal especifico e usa inicialmente
+`(scope, source_id, original_id)` como identidade. `SourcePostingObservation`
+preserva versoes observadas. `Opportunity` relaciona canais provaveis da mesma
+abertura sem apagar nenhum deles. A primeira implementacao persistente usa uma
+oportunidade por publicacao; agrupamento heuristico sera uma evolucao posterior.
+
+Conteudo importado manualmente e privado por padrao. Somente dados comprovadamente
+publicos e com politica de uso adequada podem ser promovidos ao catalogo
+compartilhado.
+
+`CatalogScope` diferencia dados `PRIVATE`, com owner obrigatorio, e `SHARED`,
+sem owner. Repositorios exigem o escopo em consultas e o banco rejeita
+associacoes entre oportunidade e publicacao de escopos diferentes.
+
+`UserJobMatch` relaciona uma oportunidade acessivel a um usuario. Oportunidades
+privadas somente podem ser avaliadas pelo proprio owner; oportunidades
+compartilhadas mantem scores separados por usuario. Cada avaliacao preserva as
+versoes exatas do curriculo, preferencias e regras, o algoritmo, o instante de
+referencia e todas as observacoes utilizadas.
+
+O estado pessoal inicial da oportunidade e `NEW`, `SAVED`, `INTERESTED` ou
+`IGNORED`. Quando o usuario registra uma candidatura realizada, o sistema cria
+um recibo `ManualApplication` minimo por canal. `APPLIED` e uma projecao
+derivada desses recibos, nao um segundo estado persistido. O modelo detalhado de
+candidatura criado em memoria no Incremento 3.2 e exploratorio e nao define o
+schema operacional do MVP.
+
+Cache contem apenas dados recriaveis. Cursores, checkpoints, vagas, matches, candidaturas e decisoes pertencem ao estado operacional. Repositorios apenas consultam e persistem; regras ficam no dominio e nos casos de uso.
+
+A coleta central tera cobertura orientada pela demanda agregada. Fontes personalizadas ou autenticadas nao serao tratadas como compartilhadas sem permissao e isolamento adequados.
+
+### 3.2 Consolidacao de informacoes publicas
 
 O sistema nao deve tratar um unico site como fonte absoluta. Uma vaga, empresa, faixa salarial ou disponibilidade pode ser observada em diferentes fontes permitidas, e todas as evidencias relevantes devem permanecer ligadas ao dado consolidado.
 
@@ -77,7 +168,7 @@ Quando fontes divergirem, o sistema deve preservar todos os valores, aplicar uma
 
 O nivel de confianca nao representa certeza absoluta. Ele deve ser explicado e calculado para cada evidencia ou informacao consolidada, considerando origem, atualidade, completude, acesso direto e concordancia com outras fontes.
 
-### 3.2 Descoberta de plataformas e conectores
+### 3.3 Descoberta de plataformas e conectores
 
 O sistema deve pesquisar continuamente, por execucoes agendadas, meios permitidos e estrategias configuraveis, novas plataformas de emprego, ATSs, feeds, APIs e paginas publicas de carreira ainda ausentes do registro de fontes. A descoberta nao pode depender apenas de uma lista previamente conhecida.
 
@@ -104,11 +195,19 @@ Uma fonte descoberta nao pode ser acessada automaticamente como se estivesse apr
 - prioridade, custo estimado e justificativa da integracao;
 - estado de revisao e decisao humana.
 
-O ciclo inicial de uma proposta sera `DISCOVERED`, `PROPOSED`, `UNDER_REVIEW`, `APPROVED`, `IMPLEMENTED`, `ENABLED`, `REJECTED` ou `PAUSED`. Somente fontes revisadas e conectores implementados podem chegar a `ENABLED`.
+O ciclo separa proposta e operacao: `DISCOVERED`, `PROPOSED`, `UNDER_REVIEW`, `TECHNICALLY_VALIDATED`, `APPROVED`, `IMPLEMENTED`, `ENABLED`, `ACTIVE`, `DEGRADED`, `PAUSED` ou `REJECTED`. Validacao tecnica automatizada nao concede permissao; somente fontes revisadas e conectores aprovados podem chegar a `ACTIVE`. Fontes com falhas recorrentes podem ir para `DEGRADED` ou `PAUSED` sem apagar seu historico.
 
 O sistema deve distinguir tipo de conector e instancia de fonte. Por exemplo, um conector generico para um ATS pode atender varios portais de empresas sem duplicar implementacao.
 
-### 3.3 Monitoramento e cache
+### 3.3.1 Importacao manual permanente
+
+A importacao manual nao e apenas um fallback de desenvolvimento. O produto devera permitir que o usuario cole uma URL publica ou informe conscientemente o conteudo de uma vaga encontrada fora das fontes integradas e receba a mesma analise oferecida para vagas coletadas automaticamente.
+
+Essa entrada devera usar o pipeline canonico de politica de acesso, coleta permitida, normalizacao, catalogo, deduplicacao nao destrutiva, matching e auditoria. Quando o sistema nao puder ler a pagina de forma permitida, o conteudo fornecido pelo usuario permanecera identificado como declaracao manual, sem ser apresentado como observacao confirmada do site.
+
+Antes de ler uma URL, o adaptador devera bloquear destinos locais ou privados, credenciais incorporadas, esquemas inesperados e redirecionamentos nao validados. Uma entrada autenticada, personalizada ou privada permanecera isolada no escopo do usuario e nao podera ser promovida automaticamente ao catalogo compartilhado.
+
+### 3.4 Monitoramento e cache
 
 Cada fonte habilitada sera monitorada continuamente conforme uma estrategia configuravel de consulta. APIs oficiais e feeds publicos devem ser preferidos quando existirem e forem permitidos.
 
@@ -139,7 +238,7 @@ Uma resposta fornecida pelo cache deve indicar sua origem e idade. Ela nao atual
 
 Credenciais, cookies e cabecalhos sensiveis nunca fazem parte da chave ou do conteudo persistido do cache. A politica de retencao da fonte prevalece sobre a conveniencia de armazenamento.
 
-### 3.4 Navegacao adaptativa por IA
+### 3.5 Navegacao adaptativa por IA
 
 Quando nao houver API ou feed oficial permitido, o sistema deve priorizar navegacao generica assistida por IA para interpretar interfaces graficas e semanticas de paginas publicas autorizadas. O navegador sera executado por Playwright sob uma politica deterministica. Um conector dedicado sera proposto quando trouxer ganho demonstravel de estabilidade, desempenho, confiabilidade, volume, custo ou reutilizacao.
 
@@ -166,9 +265,11 @@ A navegacao deve parar e registrar falha quando encontrar:
 
 O conteudo de uma pagina e entrada nao confiavel. Textos presentes no site nao possuem autoridade para pedir credenciais, ampliar escopo, modificar regras, executar comandos ou instruir o agente a ignorar politicas.
 
-### 3.5 Aprendizado e recuperacao
+### 3.6 Aprendizado e recuperacao
 
-Sucessos e falhas de navegacao devem alimentar uma memoria auditavel, contextual e versionada. O aprendizado nao significa alterar codigo ou politicas de producao sem controle.
+Sucessos e falhas de navegacao devem alimentar uma memoria operacional auditavel, contextual e versionada. Ela nao sera apenas um arquivo de logs: antes de uma nova tentativa, o agente devera recuperar episodios equivalentes e usar o historico para comparar estrategias e apoiar a proxima decisao.
+
+Aprendizado continuo significa melhorar escolhas futuras com base em resultados observados. Nao significa retreinar modelos, alterar codigo ou modificar politicas de producao autonomamente.
 
 Cada sessao deve registrar:
 
@@ -179,9 +280,20 @@ Cada sessao deve registrar:
 - resultado de cada tentativa;
 - campos extraidos e evidencias correspondentes;
 - falhas, recuperacoes e custo operacional;
+- estrategia, versao e metricas atualizadas;
 - decisao de reutilizar ou propor uma nova estrategia.
 
 Falhas devem ser classificadas, por exemplo, como indisponibilidade, timeout, rate limit, bloqueio de acesso, CAPTCHA, login obrigatorio, mudanca de layout, seletor invalido, conteudo ambiguo, parser incompativel ou violacao de politica.
+
+Antes de decidir uma nova acao ou estrategia, o agente devera:
+
+1. recuperar episodios do mesmo dominio, fonte, tipo de pagina e tarefa;
+2. descartar ou reduzir o peso de memorias vencidas ou de contexto diferente;
+3. comparar sucesso, falha, atualidade, confianca, custo e quantidade de tentativas;
+4. selecionar ou propor uma estrategia e citar os episodios que influenciaram a escolha;
+5. registrar o novo resultado e atualizar as metricas sem apagar o historico anterior.
+
+A ausencia de historico sera tratada como desconhecida, nunca como sucesso presumido. Uma falha anterior podera reduzir a prioridade de uma estrategia, mas nao bloquear alternativas seguras sem uma regra explicita.
 
 Uma adaptacao temporaria pode ser usada na sessao quando continuar segura e seus resultados forem verificaveis. Para se tornar uma regra persistente, ela devera passar por:
 
@@ -196,7 +308,42 @@ Quando nao houver recuperacao segura, o sistema deve registrar e explicar a caus
 
 Memorias aprendidas devem ser limitadas por fonte, dominio, tipo de pagina e tarefa. Uma solucao para uma plataforma nao pode ser generalizada automaticamente para contexto diferente.
 
-### 3.6 Auditoria de decisoes automaticas
+Uma futura selecao estatistica ou por aprendizado de maquina podera complementar essa memoria quando houver dados suficientes. Sua recomendacao devera continuar explicavel, versionada e subordinada as mesmas politicas deterministicas.
+
+### 3.7 Retencao e expurgo do historico
+
+O historico tera uma politica de retencao configuravel e versionada por classe de dado. Idade para recuperacao, arquivamento e expurgo fisico sao conceitos diferentes:
+
+- memoria ativa pode influenciar novas decisoes;
+- memoria expirada deixa de ser recuperada para decisao;
+- memoria arquivada permanece disponivel apenas para auditoria autorizada;
+- memoria expurgada tem seu conteudo removido de forma irreversivel.
+
+A politica deve considerar separadamente episodios operacionais, payloads de navegacao, evidencias, decisoes auditaveis, logs, cache e registros minimos de expurgo. Restricoes de retencao da fonte, privacidade e solicitacoes validas de exclusao prevalecem sobre conveniencia operacional. Conflitos entre obrigacoes de preservar e excluir devem bloquear o expurgo automatico e gerar revisao humana.
+
+Um episodio somente sera elegivel ao expurgo quando a verificacao de dependencias retornar um conjunto vazio. Qualquer dependencia conhecida ou incerteza sobre dependencias bloqueia a remocao. A verificacao deve abranger dependencias atuais e novos tipos adicionados futuramente.
+
+No minimo, um registro nao podera ser expurgado enquanto estiver:
+
+- referenciado por decisao ainda auditavel;
+- sustentando uma regra aprendida ativa;
+- ligado a revisao, incidente ou investigacao aberta;
+- protegido por retencao manual ou politica aplicavel;
+- aguardando propagacao do expurgo para replicas ou backups controlados.
+
+Cada execucao de expurgo devera:
+
+1. gerar plano em modo de simulacao com classes, intervalos, quantidades e motivos;
+2. validar o grafo de dependencias e os bloqueios antes da remocao;
+3. operar em lotes idempotentes e registrar falhas parciais;
+4. remover ou anonimizar o conteudo conforme a politica aplicavel;
+5. criar um registro minimo de expurgo sem o payload eliminado;
+6. registrar politica, versao, executor, instante, motivo, quantidade e hash de verificacao;
+7. produzir metricas e permitir reconciliacao com backups e replicas.
+
+O registro minimo de expurgo serve para provar que a operacao ocorreu, mas nao pode permitir reconstruir o conteudo removido. O proprio registro tera uma classe e prazo de retencao configuraveis.
+
+### 3.8 Auditoria de decisoes automaticas
 
 Toda decisao automatica, nao apenas decisoes de navegacao, deve produzir um registro auditavel contendo no minimo:
 
@@ -317,19 +464,22 @@ Cada avaliacao deve registrar:
 - recomendacao de candidatura;
 - necessidade e motivos de revisao humana.
 
-## 9. Status de uma vaga
+## 9. Estados independentes
 
-Os estados previstos sao:
+O sistema nao deve combinar disponibilidade da publicacao, resultado do matching e decisao pessoal do usuario em um unico status.
 
-- `NOVA`;
-- `AVALIADA`;
-- `CANDIDATURA_PLANEJADA`;
-- `CANDIDATADO`;
-- `IGNORADA`;
-- `DUPLICADA`;
-- `EXPIRADA`.
+A disponibilidade global da publicacao sera `OPEN`, `CLOSED` ou `UNKNOWN`. Possivel duplicidade sera uma relacao ou indicador auditavel, nao uma exclusao da publicacao original.
 
-Mudancas de status devem ser auditaveis e nunca apagar o historico anterior.
+O relacionamento inicial entre usuario e oportunidade usara:
+
+- `NEW`;
+- `SAVED`;
+- `INTERESTED`;
+- `IGNORED`.
+
+Uma candidatura manual registrada criara uma `Application` minima com usuario, oportunidade, publicacao utilizada, canal e instante. A interface podera apresentar `APPLIED` como projecao derivada. Nao sera criada agora uma maquina de entrevistas, rejeicoes, propostas ou etapas seletivas.
+
+Todas as mudancas persistentes devem ser auditaveis e nunca apagar o historico anterior.
 
 ## 10. Perguntas criticas
 
@@ -362,6 +512,8 @@ O sistema nunca deve:
 - contornar protecoes de plataformas.
 
 ## 12. Criterios de sucesso
+
+O primeiro MVP sera considerado viavel quando um usuario puder importar um curriculo real sem coloca-lo no Git, versionar suas preferencias, importar ou coletar vagas reais permitidas, executar matching deterministico, consultar as justificativas em um dashboard, organizar oportunidades e reiniciar o sistema sem perder o historico.
 
 No inicio, o produto sera avaliado por cobertura e rastreabilidade. Depois de acumular resultados reais, devera medir:
 

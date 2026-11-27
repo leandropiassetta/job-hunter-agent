@@ -1,0 +1,102 @@
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches:
+      - "**"
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+        env:
+          POSTGRES_DB: job_hunter_test
+          POSTGRES_USER: job_hunter
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U job_hunter -d job_hunter_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      JOB_HUNTER_DATABASE_URL: postgresql+psycopg://job_hunter:ci-only-password@127.0.0.1:5432/job_hunter_test
+      JOB_HUNTER_TEST_DATABASE_URL: postgresql+psycopg://job_hunter:ci-only-password@127.0.0.1:5432/job_hunter_test
+      JOB_HUNTER_REQUIRE_POSTGRES_TESTS: "1"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project
+        run: python -m pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check src tests
+
+      - name: Format
+        run: ruff format --check src tests
+
+      - name: Validate operational scripts
+        run: sh -n scripts/database-operations scripts/backup-restore-drill deploy/render/start-web
+
+      - name: Type check
+        run: mypy src tests
+
+      - name: Test
+        run: pytest
+
+      - name: Verify migrations
+        run: |
+          alembic upgrade head
+          alembic check
+
+      - name: Build production image
+        run: |
+          docker build \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --build-arg VCS_REF="$GITHUB_SHA" \
+            --tag job-hunter-agent:test \
+            .
+
+      - name: Verify production image contract
+        run: |
+          test "$(docker image inspect job-hunter-agent:test --format '{{.Config.User}}')" = "10001:10001"
+          docker run --rm --entrypoint python job-hunter-agent:test \
+            -c "import os; import job_hunter; assert os.getuid() == 10001"
+
+      - name: Build PostgreSQL operations image
+        run: |
+          docker build \
+            --file Dockerfile.postgres-ops \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --build-arg VCS_REF="$GITHUB_SHA" \
+            --tag job-hunter-postgres-ops:test \
+            .
+
+      - name: Verify PostgreSQL operations image
+        run: |
+          test "$(docker image inspect job-hunter-postgres-ops:test --format '{{.Config.User}}')" = "70:70"
+          docker run --rm --entrypoint sh job-hunter-postgres-ops:test \
+            -c 'test "$(id -u)" = "70" && age --version && pg_dump --version'
+
+      - name: Exercise encrypted backup and isolated restore
+        env:
+          JOB_HUNTER_IMAGE: job-hunter-agent:test
+          JOB_HUNTER_POSTGRES_OPS_IMAGE: job-hunter-postgres-ops:test
+        run: scripts/backup-restore-drill

@@ -1,10 +1,9 @@
-# Non-executable example of the future business-rules schema.
-# Numeric values are proposed initial defaults and must remain configurable.
+# Default product scoring policy. Any change to this file or to the rules schema requires a new revision.
 
 schema_version = 1
 policy_id = "default-job-prioritization"
-revision = 1
-effective_from = "2026-01-01"
+revision = 2
+effective_from = "2026-11-27"
 
 [eligibility]
 different_primary_stack_auto_exclude = false
@@ -34,33 +33,203 @@ hybrid_in_accepted_groups_enabled = true
 onsite_in_accepted_groups_enabled = true
 other_locations_keep_eligible = true
 other_locations_require_review = true
+disabled_work_mode_location_score = 20
 
 [[location_groups]]
 id = "greater-florianopolis"
-label = "Grande Florianopolis"
+label = "Grande Florianópolis"
 country_code = "BR"
 state_code = "SC"
 priority = "high"
+cities = [
+  { canonical_name = "Florianópolis", aliases = ["florianopolis", "floripa"] },
+  { canonical_name = "Palhoça", aliases = ["palhoca"] },
+  { canonical_name = "São José", aliases = ["sao jose", "sao jose sc"] },
+  { canonical_name = "Biguaçu", aliases = ["biguacu"] },
+  { canonical_name = "Santo Amaro da Imperatriz", aliases = ["santo amaro da imperatriz", "st amaro da imperatriz"] },
+]
 
-[[location_groups.cities]]
-canonical_name = "Florianopolis"
-aliases = ["florianopolis", "floripa"]
+[[location_groups]]
+id = "north-santa-catarina"
+label = "Norte e Vale do Itajaí (SC)"
+country_code = "BR"
+state_code = "SC"
+priority = "high"
+cities = [
+  { canonical_name = "Joinville", aliases = ["joinville"] },
+  { canonical_name = "Jaraguá do Sul", aliases = ["jaragua do sul"] },
+  { canonical_name = "Blumenau", aliases = ["blumenau"] },
+  { canonical_name = "Itajaí", aliases = ["itajai"] },
+  { canonical_name = "Balneário Camboriú", aliases = ["balneario camboriu"] },
+  { canonical_name = "Brusque", aliases = ["brusque"] },
+]
 
-[[location_groups.cities]]
-canonical_name = "Palhoca"
-aliases = ["palhoca"]
+[[location_groups]]
+id = "greater-sao-paulo"
+label = "Grande São Paulo"
+country_code = "BR"
+state_code = "SP"
+priority = "high"
+cities = [
+  { canonical_name = "São Paulo", aliases = ["sao paulo", "sampa"] },
+  { canonical_name = "Guarulhos", aliases = ["guarulhos"] },
+  { canonical_name = "Osasco", aliases = ["osasco"] },
+  { canonical_name = "Barueri", aliases = ["barueri", "alphaville"] },
+  { canonical_name = "Santana de Parnaíba", aliases = ["santana de parnaiba"] },
+  { canonical_name = "Santo André", aliases = ["santo andre"] },
+  { canonical_name = "São Bernardo do Campo", aliases = ["sao bernardo do campo"] },
+  { canonical_name = "São Caetano do Sul", aliases = ["sao caetano do sul"] },
+  { canonical_name = "Diadema", aliases = ["diadema"] },
+  { canonical_name = "Cotia", aliases = ["cotia"] },
+  { canonical_name = "Mogi das Cruzes", aliases = ["mogi das cruzes"] },
+]
 
-[[location_groups.cities]]
-canonical_name = "Sao Jose"
-aliases = ["sao jose", "sao jose sc"]
+[[location_groups]]
+id = "campinas-region"
+label = "Região de Campinas"
+country_code = "BR"
+state_code = "SP"
+priority = "high"
+cities = [
+  { canonical_name = "Campinas", aliases = ["campinas"] },
+  { canonical_name = "Valinhos", aliases = ["valinhos"] },
+  { canonical_name = "Vinhedo", aliases = ["vinhedo"] },
+  { canonical_name = "Paulínia", aliases = ["paulinia"] },
+  { canonical_name = "Hortolândia", aliases = ["hortolandia"] },
+  { canonical_name = "Sumaré", aliases = ["sumare"] },
+  { canonical_name = "Indaiatuba", aliases = ["indaiatuba"] },
+  { canonical_name = "Jaguariúna", aliases = ["jaguariuna"] },
+]
 
-[[location_groups.cities]]
-canonical_name = "Biguacu"
-aliases = ["biguacu"]
+[[location_groups]]
+id = "paraiba-valley"
+label = "Vale do Paraíba (SP)"
+country_code = "BR"
+state_code = "SP"
+priority = "high"
+cities = [
+  { canonical_name = "São José dos Campos", aliases = ["sao jose dos campos"] },
+  { canonical_name = "Jacareí", aliases = ["jacarei"] },
+  { canonical_name = "Taubaté", aliases = ["taubate"] },
+]
 
-[[location_groups.cities]]
-canonical_name = "Santo Amaro da Imperatriz"
-aliases = ["santo amaro da imperatriz", "st amaro da imperatriz"]
+[[location_groups]]
+id = "greater-rio-de-janeiro"
+label = "Grande Rio"
+country_code = "BR"
+state_code = "RJ"
+priority = "high"
+cities = [
+  { canonical_name = "Rio de Janeiro", aliases = ["rio de janeiro", "rio"] },
+  { canonical_name = "Niterói", aliases = ["niteroi"] },
+  { canonical_name = "Duque de Caxias", aliases = ["duque de caxias"] },
+  { canonical_name = "Nova Iguaçu", aliases = ["nova iguacu"] },
+  { canonical_name = "São Gonçalo", aliases = ["sao goncalo"] },
+]
+
+[[location_groups]]
+id = "greater-belo-horizonte"
+label = "Grande Belo Horizonte"
+country_code = "BR"
+state_code = "MG"
+priority = "high"
+cities = [
+  { canonical_name = "Belo Horizonte", aliases = ["belo horizonte", "bh"] },
+  { canonical_name = "Contagem", aliases = ["contagem"] },
+  { canonical_name = "Nova Lima", aliases = ["nova lima"] },
+  { canonical_name = "Betim", aliases = ["betim"] },
+]
+
+[[location_groups]]
+id = "greater-curitiba"
+label = "Grande Curitiba"
+country_code = "BR"
+state_code = "PR"
+priority = "high"
+cities = [
+  { canonical_name = "Curitiba", aliases = ["curitiba"] },
+  { canonical_name = "São José dos Pinhais", aliases = ["sao jose dos pinhais"] },
+  { canonical_name = "Pinhais", aliases = ["pinhais"] },
+  { canonical_name = "Colombo", aliases = ["colombo"] },
+  { canonical_name = "Araucária", aliases = ["araucaria"] },
+]
+
+[[location_groups]]
+id = "greater-porto-alegre"
+label = "Grande Porto Alegre"
+country_code = "BR"
+state_code = "RS"
+priority = "high"
+cities = [
+  { canonical_name = "Porto Alegre", aliases = ["porto alegre", "poa"] },
+  { canonical_name = "Canoas", aliases = ["canoas"] },
+  { canonical_name = "Novo Hamburgo", aliases = ["novo hamburgo"] },
+  { canonical_name = "São Leopoldo", aliases = ["sao leopoldo"] },
+  { canonical_name = "Gravataí", aliases = ["gravatai"] },
+]
+
+[[location_groups]]
+id = "federal-district"
+label = "Distrito Federal"
+country_code = "BR"
+state_code = "DF"
+priority = "high"
+cities = [
+  { canonical_name = "Brasília", aliases = ["brasilia"] },
+  { canonical_name = "Taguatinga", aliases = ["taguatinga"] },
+  { canonical_name = "Águas Claras", aliases = ["aguas claras"] },
+]
+
+[[location_groups]]
+id = "greater-recife"
+label = "Grande Recife"
+country_code = "BR"
+state_code = "PE"
+priority = "high"
+cities = [
+  { canonical_name = "Recife", aliases = ["recife"] },
+  { canonical_name = "Olinda", aliases = ["olinda"] },
+  { canonical_name = "Jaboatão dos Guararapes", aliases = ["jaboatao dos guararapes"] },
+]
+
+[[location_groups]]
+id = "greater-salvador"
+label = "Grande Salvador"
+country_code = "BR"
+state_code = "BA"
+priority = "high"
+cities = [
+  { canonical_name = "Salvador", aliases = ["salvador"] },
+  { canonical_name = "Lauro de Freitas", aliases = ["lauro de freitas"] },
+  { canonical_name = "Camaçari", aliases = ["camacari"] },
+]
+
+[[location_groups]]
+id = "greater-fortaleza"
+label = "Grande Fortaleza"
+country_code = "BR"
+state_code = "CE"
+priority = "high"
+cities = [
+  { canonical_name = "Fortaleza", aliases = ["fortaleza"] },
+  { canonical_name = "Caucaia", aliases = ["caucaia"] },
+  { canonical_name = "Maracanaú", aliases = ["maracanau"] },
+]
+
+[[location_groups]]
+id = "greater-goiania"
+label = "Grande Goiânia"
+country_code = "BR"
+state_code = "GO"
+priority = "high"
+cities = [
+  { canonical_name = "Goiânia", aliases = ["goiania"] },
+  { canonical_name = "Aparecida de Goiânia", aliases = ["aparecida de goiania"] },
+]
+
+[freshness_unknown]
+score = 50
+requires_review = false
 
 [job_language]
 preferred = ["pt-BR", "pt"]
@@ -109,6 +278,13 @@ maximum_score = 100
 record_all_applied_rules = true
 label_interview_indicator_as_heuristic = true
 unknown_data_requires_negative_score = false
+case_sensitive_exclusions = ["go-to-market", "go to market", "go-live", "go live", "go-to", "on the go"]
+
+[scoring.preferences]
+role_target_bonus = 8
+technology_target_bonus = 4
+technology_target_max_bonus = 8
+seniority_outside_accepted_adjustment = -10
 
 [scoring.dimension_weights]
 direct_fit = 40
@@ -128,52 +304,73 @@ maximum_direct_technology_points = 50
 different_stack_transferability_base = 40
 
 [scoring.technology.aliases]
-go = ["go", "golang"]
+go = ["golang"]
 python = ["python", "fastapi", "django", "flask"]
-java = ["java", "spring", "spring boot"]
-nodejs = ["node", "node.js", "nodejs", "typescript"]
-javascript = ["javascript", "react", "vue", "angular"]
+java = ["java", "spring boot", "spring framework"]
+nodejs = ["node.js", "nodejs", "typescript"]
+javascript = ["javascript", "reactjs", "react.js", "react native", "vue", "vue.js", "angular"]
 csharp = ["c#", "csharp", ".net", "dotnet"]
 kotlin = ["kotlin"]
 scala = ["scala"]
 rust = ["rust"]
-ruby = ["ruby", "rails"]
+ruby = ["ruby", "ruby on rails"]
 php = ["php", "laravel"]
-elixir = ["elixir", "phoenix"]
+elixir = ["elixir", "phoenix framework", "phoenix liveview"]
+
+[scoring.technology.case_sensitive_aliases]
+go = ["Go"]
+java = ["Spring"]
+nodejs = ["Node"]
+javascript = ["React"]
+ruby = ["Rails"]
 
 [[scoring.role_signals]]
 id = "software-engineering"
-terms = ["software engineer", "software developer", "engenharia de software", "desenvolvedor de software"]
-points = 35
+terms = ["software engineer", "software developer", "engenharia de software", "desenvolvedor de software", "software development engineer", "desenvolvedora de software", "engenheiro de software", "engenheira de software", "engenheiro(a) de software", "pessoa engenheira de software"]
+points = 30
 
 [[scoring.role_signals]]
 id = "backend"
 terms = ["backend", "back-end", "back end"]
-points = 40
+points = 30
 
 [[scoring.role_signals]]
 id = "full-stack"
 terms = ["full stack", "full-stack", "fullstack"]
-points = 32
+points = 30
 
 [[scoring.role_signals]]
 id = "frontend"
 terms = ["frontend", "front-end", "front end"]
-points = 22
+points = 30
 
 [[scoring.role_signals]]
 id = "platform"
-terms = ["platform engineer", "engenheiro de plataforma"]
+terms = ["platform engineer", "engenheiro de plataforma", "engenheira de plataforma", "site reliability engineer", "devops engineer"]
 points = 30
 
 [[scoring.role_signals]]
 id = "systems"
-terms = ["systems engineer", "engenheiro de sistemas"]
-points = 28
+terms = ["systems engineer", "engenheiro de sistemas", "engenheira de sistemas"]
+points = 30
+
+[[scoring.role_signals]]
+id = "developer-title"
+terms = ["desenvolvedor", "desenvolvedora", "pessoa desenvolvedora", "developer", "programador", "programadora", "dev"]
+excluded_terms = ["business developer", "desenvolvedor de negocios", "desenvolvedora de negocios"]
+title_only = true
+points = 30
+
+[[scoring.role_signals]]
+id = "technical-leadership"
+terms = ["tech lead", "technical lead", "lider tecnico", "lider tecnica", "staff engineer", "principal engineer"]
+title_only = true
+points = 30
 
 [[scoring.fundamental_signals]]
 id = "apis"
-terms = ["api", "apis", "rest", "restful"]
+terms = ["api", "apis", "restful"]
+case_sensitive_terms = ["REST"]
 points = 15
 
 [[scoring.fundamental_signals]]
@@ -222,6 +419,7 @@ missing_required_engineering_fundamentals_adjustment = -20
 mandatory_relocation_adjustment = -25
 unknown_mandatory_english_adjustment = -6
 unknown_mandatory_english_requires_review = true
+mandatory_english_terms = ["advanced english", "fluent english", "fluent in english", "english fluency", "english proficiency", "proficiency in english", "advanced level of english", "ingles avancado", "ingles fluente", "fluencia em ingles"]
 
 [salary]
 candidate_expectation_type = "CANDIDATE_EXPECTATION"

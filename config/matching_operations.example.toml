@@ -1,0 +1,9 @@
+# Fictitious defaults for one-shot matching scheduler and workers.
+
+schema_version = 1
+scan_batch_size = 100
+max_attempts = 3
+base_backoff_seconds = 30
+max_backoff_seconds = 1800
+jitter_seconds = 10
+lease_seconds = 300

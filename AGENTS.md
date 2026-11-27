@@ -2,10 +2,107 @@
 
 ## Estado atual
 
-- A Fase 2 possui nucleo deterministico em memoria, configuracao validada, fontes ficticias, scoring, relatorios e testes.
-- Nao adicionar persistencia, API, fontes reais, descoberta, cache ou navegacao por IA ate autorizacao explicita para o proximo incremento.
-- Todo comportamento executavel atual deve permanecer sem rede e usar apenas dados ficticios por padrao.
-- Nao fazer commits sem autorizacao explicita do usuario.
+- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a
+  Etapa 9B1, as Etapas 9C1, 9C2, 9C3a e 9C3b1 estao concluidos; a Etapa 9B2 esta
+  implementada e aguarda smoke test com IdP real fora do Git.
+- Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
+- Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
+- Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
+- O UUID identifica uma versao. O numero sequencial e informativo, alocado sob bloqueio do usuario e protegido por unicidade no PostgreSQL.
+- Matching canonico registra escopo da oportunidade, evidencias multiplas, versoes
+  exatas, hash de entrada, politica completa e request idempotente; o historico
+  nao e duplicado dentro de `UserJobMatch`.
+- Matching possui Unit of Work em memoria e PostgreSQL, serializacao concorrente
+  por usuario-oportunidade, avaliacoes append-only e CLI `local-match`.
+- Projecoes do scorer sao reconstruidas de Profile e Catalog; campos ausentes
+  permanecem desconhecidos e nao recebem valores fabricados.
+- FastAPI e o dashboard usam identidade local configurada, query service
+  paginado e imports privados; esse bearer de loopback nao e autenticacao SaaS.
+- `UserOpportunityState` e revisionado; candidaturas manuais sao recibos
+  imutaveis por canal e `APPLIED` continua derivado.
+- A Etapa 7 integra a Job Board API publica oficial do Greenhouse por um
+  conector generico, somente leitura, acionado manualmente e testado sem rede.
+- A Etapa 8A implementa fila transacional no PostgreSQL, scheduler e worker
+  one-shot, leases recuperaveis, retries com backoff e jitter, cache recriavel
+  e estado operacional por fonte.
+- A Etapa 8B implementa invalidacao versionada de matches existentes, jobs e
+  tentativas persistentes independentes, scheduler paginado por usuario
+  explicito e worker one-shot com revalidacao sob lock.
+- A Etapa 9A introduz principal autenticado e uma porta de autenticacao
+  substituivel. O bearer local permanece restrito a desenvolvimento e nao e
+  autenticacao SaaS.
+- A Etapa 9B1 persiste vinculos OIDC exatos e sessoes opacas com expiracao,
+  revogacao e CSRF; somente hashes dos segredos entram no banco.
+- A Etapa 9B2 integra Authorization Code com PKCE, tentativa server-side de uso
+  unico, validacao local do ID token, cookies seguros e dashboard sem tokens.
+- A Etapa 9C1 entrega imagem OCI nao-root, segredos montados, migration
+  separada, liveness, readiness e template privado endurecido.
+- A Etapa 9C2 entrega backup PostgreSQL criptografado, manifesto auditavel,
+  restore isolado e drill completo no CI.
+- A Etapa 9C3a entrega importacao administrativa de Profile, vinculo OIDC
+  deliberado, preflight remoto limitado e runbook de evidencia.
+- A avaliacao da Etapa 9C3b1 produziu uma candidata GHCR por digest e um
+  template experimental do Render, mas a escolha antecipada de Render e Google
+  OIDC foi substituida pelo ADR-0020. Nao existe manifesto ativo nem recurso
+  externo provisionado.
+- A Etapa 10A (scoring v2, ADR-0022) esta concluida: politica revisao 2, algoritmo
+  `deterministic-scorer-2`, grupos de localidade e alvos de cargo por usuario e
+  data desconhecida com nota neutra. Toda mudanca no schema das regras exige
+  nova revisao da politica.
+- A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento. O aceite
+  local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
+  Observabilidade, retencao e expurgo passam da Etapa 9 para a Etapa 10.
+  Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
+  ordem aprovada no roadmap.
+- Comandos ficticios e testes permanecem sem rede. Coleta externa exige
+  `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte local habilitada e
+  aprovada. `preflight-private-deployment` acessa somente a origem HTTPS
+  informada pelo operador, limita respostas e nunca segue o redirect OIDC.
+- Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
+- Toda operacao HTTP privada deriva `user_id` do principal autenticado; valores
+  enviados pelo cliente nunca definem ownership.
+- Identidades externas usam `(issuer, subject)` exatos; nunca vincular contas
+  automaticamente por e-mail nem substituir o `user_id` pelo subject externo.
+- Tokens de sessao e CSRF so podem ser persistidos como hashes; credenciais OIDC
+  nao pertencem ao estado de sessao do produto.
+- Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
+- Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
+- Ao concluir mudancas validadas, criar commit e fazer push da branch atual por padrao, salvo instrucao contraria do usuario.
+- Nao abrir pull request sem solicitacao especifica.
+- Nao autenticar, provisionar ou criar recurso em provedor externo antes do
+  aceite local e de aprovacao humana explicita da alternativa e de seus custos.
+- Deploys usam imagem por digest; migrations rodam separadamente antes da API e
+  nunca durante o startup de replicas.
+- Segredos de deploy entram por arquivos montados ou secret manager. Valor
+  direto e `_FILE` sao mutuamente exclusivos e segredos nunca entram na imagem.
+- Preflight de deploy nao substitui login OIDC humano, teste de graceful
+  shutdown ou evidencia de backup do ambiente. Nunca declarar 9C3b concluida
+  apenas com doubles ou endpoints publicos.
+- `subject` OIDC e dado pessoal estavel: ler de arquivo privado, nunca aceitar
+  por argumento de shell nem registrar o valor original em logs.
+- Backup nao e considerado recuperavel sem restore drill recente. Dumps devem
+  ser criptografados antes de persistir e nunca restaurados sobre o banco ativo.
+- A identidade privada `age` nao pertence ao processo diario de backup; manter
+  recipients e chaves de recuperacao sob responsabilidades separadas.
+
+## Evolucao do produto
+
+- Construir um monolito modular por fluxos verticais verificaveis, sem criar um MVP paralelo.
+- Implementar somente o necessario para o proximo fluxo validavel, com invariantes e caminho de evolucao compativeis com producao.
+- Criar uma abstracao apenas quando ela proteger uma fronteira, variacao, risco ou necessidade identificada.
+- Manter dominio e casos de uso com qualidade de producao; mocks, mapas em memoria e adaptadores locais sao implementacoes permanentes de teste e desenvolvimento.
+- Nao promover codigo experimental a contrato persistente sem revisao explicita.
+- Adicionar eventos de dominio, filas ou processamento distribuido somente quando houver consumidores, limites transacionais ou requisitos de resiliencia concretos.
+- Usar PostgreSQL desde o primeiro fluxo operacional persistente; mapas em memoria continuam para testes unitarios.
+- Coordenar escritas relacionadas por Unit of Work e permitir query services tipados para leituras do dashboard.
+- Tratar modelos do scorer como projecoes reconstruiveis, sem identidade, persistencia ou ciclo de vida concorrente com os modelos canonicos.
+- Exigir `CatalogScope` em toda consulta de publicacao, observacao ou oportunidade; importacoes manuais sao privadas por padrao.
+- Nao persistir listas de observacoes dentro de `SourcePosting`; o historico e reconstruido pelos registros imutaveis.
+- Antes de cada incremento, responder:
+  1. Esta implementacao continuara valida em producao?
+  2. Existe acoplamento desnecessario?
+  3. Alguma simplificacao obrigara reescrita ou migracao insegura?
+  4. Existe uma abstracao sem necessidade atual ou previsivel demonstravel?
 
 ## Produto
 
@@ -39,6 +136,8 @@
 - Descobrir novas plataformas por estrategias permitidas e registrar propostas de conectores ainda nao integrados.
 - Nunca habilitar automaticamente uma fonte descoberta; exigir revisao de acesso, utilidade e termos.
 - Preferir conectores reutilizaveis de ATS ou API a um conector exclusivo por empresa quando o contrato for comum.
+- Tratar a importacao manual por URL ou conteudo como funcionalidade permanente e submetida ao mesmo pipeline canonico, politicas e auditoria das demais fontes.
+- Validar URLs manuais contra SSRF, redirecionamentos inesperados, credenciais incorporadas e destinos privados antes de qualquer leitura.
 - Monitorar cada fonte com agenda, cursor, limites, retry, backoff e cache configuraveis.
 - Registrar separadamente ultima tentativa, ultimo sucesso remoto, ultima mudanca e ultimo erro por fonte.
 - Uma leitura de cache nao pode ser registrada como nova consulta remota.
@@ -49,12 +148,25 @@
 - Permitir adaptacao automatica apenas para leitura e navegacao de baixo risco dentro de dominios, acoes e orcamentos aprovados.
 - Interromper diante de CAPTCHA, login nao aprovado, escrita, envio, download inseguro, mudanca de dominio inesperada ou baixa confianca.
 - Registrar observacao, decisao, alternativas, acao, resultado, confianca e politica aplicada em cada passo relevante de navegacao.
-- Aprender com sucessos e falhas por memorias versionadas e limitadas ao contexto; nao autoalterar regras persistentes sem validacao.
+- Manter memoria operacional versionada de tentativas, estrategias, sucessos, falhas, recuperacoes, custo e confianca.
+- Consultar memorias de contexto equivalente antes de decisoes futuras e registrar quais episodios influenciaram a escolha.
+- Aprendizado continuo nao autoriza retreinamento, generalizacao global ou alteracao de regras persistentes sem validacao.
+- Aplicar retencao configuravel e versionada por classe de dado e restricoes da fonte.
+- Expurgar um episodio somente quando a verificacao completa retornar zero dependencias; dependencia conhecida ou desconhecida bloqueia a remocao.
+- Executar expurgo por simulacao e lotes idempotentes, preservando tombstone auditavel sem o payload removido.
 - Validar adaptacoes persistentes por replay, fixtures sanitizadas, shadow mode ou ambiente de teste antes da promocao.
 - Quando a recuperacao segura falhar, registrar causa, impacto, evidencias e proposta de solucao viavel.
 - Nao contornar CAPTCHA, autenticacao, limites de acesso ou termos de uso.
 - Nao implementar envio de candidaturas sem uma fase especifica, revisao humana e autorizacao explicita.
 - Nao registrar credenciais, tokens ou dados confidenciais em logs.
+
+## Estado pessoal da oportunidade
+
+- Manter inicialmente apenas `NEW`, `SAVED`, `INTERESTED` e `IGNORED` no relacionamento usuario-oportunidade.
+- Criar uma `Application` minima somente quando uma candidatura manual for registrada.
+- Derivar `APPLIED` da existencia da candidatura; nao persistir duas fontes de verdade para o mesmo fato.
+- Nao implementar agora maquina de entrevistas, rejeicoes, propostas ou etapas seletivas.
+- Manter disponibilidade global da vaga, resultado do matching e decisao pessoal do usuario como dimensoes independentes.
 
 ## Arquitetura futura
 

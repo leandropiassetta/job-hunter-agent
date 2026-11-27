@@ -43,6 +43,7 @@ class WorkModeRules(ConfigModel):
     onsite_in_accepted_groups_enabled: bool
     other_locations_keep_eligible: bool
     other_locations_require_review: bool
+    disabled_work_mode_location_score: float = Field(default=30, ge=0, le=100)
 
 
 class LocationCityRule(ConfigModel):
@@ -81,6 +82,11 @@ class FreshnessBand(ConfigModel):
         return self
 
 
+class FreshnessUnknownRule(ConfigModel):
+    score: float = Field(default=50, ge=0, le=100)
+    requires_review: bool = True
+
+
 class DimensionWeights(ConfigModel):
     direct_fit: float = Field(ge=0)
     transferability: float = Field(ge=0)
@@ -115,12 +121,26 @@ class TechnologyScoring(ConfigModel):
     maximum_direct_technology_points: float = Field(ge=0, le=100)
     different_stack_transferability_base: float = Field(ge=0, le=100)
     aliases: dict[str, list[str]] = Field(min_length=1)
+    case_sensitive_aliases: dict[str, list[str]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def case_sensitive_aliases_reference_aliases(self) -> TechnologyScoring:
+        unknown = sorted(set(self.case_sensitive_aliases) - set(self.aliases))
+        if unknown:
+            raise ValueError(
+                "case_sensitive_aliases must reference configured technologies: "
+                + ", ".join(unknown)
+            )
+        return self
 
 
 class SignalRule(ConfigModel):
     id: str = Field(min_length=1)
     terms: list[str] = Field(min_length=1)
     points: float = Field(gt=0)
+    case_sensitive_terms: list[str] = Field(default_factory=list)
+    excluded_terms: list[str] = Field(default_factory=list)
+    title_only: bool = False
 
 
 class StackRules(ConfigModel):
@@ -135,12 +155,29 @@ class RiskRules(ConfigModel):
     mandatory_relocation_adjustment: float
     unknown_mandatory_english_adjustment: float
     unknown_mandatory_english_requires_review: bool
+    mandatory_english_terms: list[str] = Field(
+        default_factory=lambda: [
+            "advanced english",
+            "fluent english",
+            "ingles avancado",
+            "ingles fluente",
+        ],
+        min_length=1,
+    )
+
+
+class PreferenceScoring(ConfigModel):
+    role_target_bonus: float = Field(default=0, ge=0, le=20)
+    technology_target_bonus: float = Field(default=0, ge=0, le=20)
+    technology_target_max_bonus: float = Field(default=0, ge=0, le=40)
+    seniority_outside_accepted_adjustment: float = Field(default=0, ge=-40, le=0)
 
 
 class ScoringRules(ConfigModel):
     minimum_score: float = Field(ge=0, le=100)
     maximum_score: float = Field(ge=0, le=100)
     record_all_applied_rules: bool
+    case_sensitive_exclusions: list[str] = Field(default_factory=list)
     label_interview_indicator_as_heuristic: bool
     unknown_data_requires_negative_score: bool
     dimension_weights: DimensionWeights
@@ -150,6 +187,7 @@ class ScoringRules(ConfigModel):
     fundamental_signals: list[SignalRule] = Field(min_length=1)
     stack_rules: StackRules
     risk_rules: RiskRules
+    preferences: PreferenceScoring = Field(default_factory=PreferenceScoring)
 
     @model_validator(mode="after")
     def valid_bounds_and_unique_signals(self) -> ScoringRules:
@@ -191,6 +229,7 @@ class BusinessRules(ConfigModel):
     location_groups: list[LocationGroupRule] = Field(min_length=1)
     job_language: JobLanguageRules
     freshness_bands: list[FreshnessBand] = Field(min_length=1)
+    freshness_unknown: FreshnessUnknownRule = Field(default_factory=FreshnessUnknownRule)
     scoring: ScoringRules
     salary: SalaryRules
 

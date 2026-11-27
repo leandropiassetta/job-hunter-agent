@@ -2,9 +2,11 @@
 
 from datetime import datetime
 
+import pytest
+
 from job_hunter.application.mock_pipeline import MockPipelineResult
 from job_hunter.config.models import BusinessRules
-from job_hunter.domain.enums import Recommendation
+from job_hunter.domain.enums import Recommendation, RuleCategory, Seniority
 from job_hunter.domain.models import CandidateProfileVersion, JobPosting, Location
 from job_hunter.scoring.scorer import DeterministicScorer
 
@@ -179,3 +181,127 @@ def test_every_score_has_explainable_reasons(
         assert job.score is not None
         assert job.score.reasons
         assert all(reason.rule_id and reason.explanation for reason in job.score.reasons)
+
+
+def _precise_rules(rules: BusinessRules) -> BusinessRules:
+    payload = rules.model_dump(mode="python")
+    payload["scoring"]["technology"]["aliases"]["go"] = ["golang"]
+    payload["scoring"]["technology"]["case_sensitive_aliases"] = {"go": ["Go"]}
+    payload["scoring"]["case_sensitive_exclusions"] = ["go-to-market"]
+    return BusinessRules.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("description", "detected"),
+    [
+        ("Partner with the go-to-market team.", False),
+        ("Integrate with Google and MongoDB.", False),
+        ("Build payment services in Go.", True),
+    ],
+)
+def test_go_detection_is_precise(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+    description: str,
+    detected: bool,
+) -> None:
+    job = _job(pipeline_result, "mock-nimbus-dotnet-backend").model_copy(
+        update={
+            "description": description,
+            "requirements": [],
+            "technologies": [],
+            "primary_technology": None,
+        }
+    )
+
+    evaluation = DeterministicScorer().score(
+        job, candidate, _precise_rules(rules), evaluated_at=reference_time
+    )
+
+    assert ("technology:go" in evaluation.direct_matches) is detected
+
+
+def test_preference_adjustments_change_priority_and_are_explained(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+) -> None:
+    job = _job(pipeline_result, "mock-nimbus-dotnet-backend").model_copy(
+        update={"seniority": Seniority.SPECIALIST}
+    )
+    junior = candidate.model_copy(
+        update={
+            "preferences": candidate.preferences.model_copy(
+                update={"accepted_seniorities": [Seniority.JUNIOR]}
+            )
+        }
+    )
+    payload = rules.model_dump(mode="python")
+    payload["scoring"]["preferences"] = {
+        "role_target_bonus": 0,
+        "technology_target_bonus": 0,
+        "technology_target_max_bonus": 0,
+        "seniority_outside_accepted_adjustment": 0,
+    }
+    neutral_rules = BusinessRules.model_validate(payload)
+    payload["scoring"]["preferences"]["seniority_outside_accepted_adjustment"] = -10
+    penalized_rules = BusinessRules.model_validate(payload)
+
+    neutral = DeterministicScorer().score(job, junior, neutral_rules, evaluated_at=reference_time)
+    penalized = DeterministicScorer().score(
+        job, junior, penalized_rules, evaluated_at=reference_time
+    )
+
+    assert penalized.priority_score == pytest.approx(neutral.priority_score - 10, abs=0.02)
+    assert any(reason.category is RuleCategory.PREFERENCE for reason in penalized.reasons)
+    assert "Job seniority 'specialist' is outside the accepted seniorities." in penalized.risks
+
+
+def _rules_with(rules: BusinessRules, **sections: object) -> BusinessRules:
+    payload = rules.model_dump(mode="python")
+    payload.update(sections)
+    return BusinessRules.model_validate(payload)
+
+
+@pytest.mark.parametrize("requires_review", [False, True])
+def test_unknown_publication_date_review_is_configurable(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+    requires_review: bool,
+) -> None:
+    configured = _rules_with(
+        rules, freshness_unknown={"score": 50, "requires_review": requires_review}
+    )
+    job = _job(pipeline_result, "mock-aurora-go-backend").model_copy(update={"published_at": None})
+
+    evaluation = DeterministicScorer().score(
+        job, candidate, configured, evaluated_at=reference_time
+    )
+
+    assert evaluation.freshness_score == 50
+    assert any("Publication date" in reason for reason in evaluation.review_reasons) is (
+        requires_review
+    )
+
+
+def test_configured_english_terms_detect_fluent_in_english(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+) -> None:
+    payload = rules.model_dump(mode="python")
+    payload["scoring"]["risk_rules"]["mandatory_english_terms"] = ["fluent in english"]
+    source = _job(pipeline_result, "mock-nimbus-dotnet-backend")
+    job = source.model_copy(update={"requirements": [*source.requirements, "Fluent in English"]})
+
+    evaluation = DeterministicScorer().score(
+        job, candidate, BusinessRules.model_validate(payload), evaluated_at=reference_time
+    )
+
+    assert any(item.rule_id == "risk.mandatory-english-unknown" for item in evaluation.reasons)
