@@ -45,7 +45,11 @@
   template experimental do Render, mas a escolha antecipada de Render e Google
   OIDC foi substituida pelo ADR-0020. Nao existe manifesto ativo nem recurso
   externo provisionado.
-- A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
+- A Etapa 10A (scoring v2, ADR-0022) esta concluida: politica revisao 2, algoritmo
+  `deterministic-scorer-2`, grupos de localidade e alvos de cargo por usuario e
+  data desconhecida com nota neutra. Toda mudanca no schema das regras exige
+  nova revisao da politica.
+- A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento. O aceite
   local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
   Observabilidade, retencao e expurgo passam da Etapa 9 para a Etapa 10.
   Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da

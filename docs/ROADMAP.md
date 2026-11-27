@@ -631,7 +631,7 @@ aprovacao da 10G.
 
 #### Etapa 10A - Scoring v2
 
-**Status:** em andamento.
+**Status:** concluida (ADR-0022).
 
 Escopo: evoluir o matching deterministico para uma versao 2 mais util e
 auditavel, mantendo reproducibilidade e justificativas por evidencia.
@@ -641,6 +641,23 @@ Criterios de aceite:
 - o scoring v2 e versionado e reproduzivel;
 - cada match preserva justificativas e evidencias;
 - a invalidacao versionada reavalia matches antigos.
+
+Entregue:
+
+- politica de scoring revisao 2 e algoritmo `deterministic-scorer-2`;
+- grupos de localidade como catalogo versionado (14 regioes), escolhidos por
+  usuario, com UF e pais ausentes tratados como desconhecidos;
+- aliases de tecnologia sem ambiguidade, com termos sensiveis a caixa;
+- titulos de cargo em portugues, sinais `title_only` e `excluded_terms`;
+- preferencias de cargo, tecnologia e senioridade por usuario, nao eliminatorias;
+- data de publicacao desconhecida com nota neutra configuravel;
+- interpretacao conservadora da localidade do Greenhouse.
+
+Limitacoes conhecidas:
+
+- "go" em minuscula nao e detectado como tecnologia e "Go beyond" ainda e;
+- `default_country_code` por fonte esta adiado, por falta de proveniencia por campo;
+- a lista de cidades cobre regioes selecionadas, nao todo o Brasil.
 
 #### Etapa 10B - API JSON e SPA
 

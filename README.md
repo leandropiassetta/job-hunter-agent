@@ -107,7 +107,9 @@ candidatura.
 
 ## Proximo incremento
 
-A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
+A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento; a 10A (scoring v2, ADR-0022)
+esta concluida: politica revisao 2, algoritmo `deterministic-scorer-2`, grupos de
+localidade e alvos de cargo por usuario e data desconhecida com nota neutra. O aceite
 local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
 O aceite prova o MVP localmente com o curriculo e as preferencias reais mantidos
 fora do Git e cobre Profile, importacao de vagas,

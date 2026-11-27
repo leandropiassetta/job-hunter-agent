@@ -35,3 +35,4 @@ Estados utilizados:
 - [ADR-0019: Render e Google OIDC para a primeira liberacao privada (substituido)](0019-render-and-google-oidc-for-private-release.md)
 - [ADR-0020: Aceite local antes da escolha de infraestrutura e IA](0020-local-acceptance-before-infrastructure.md)
 - [ADR-0021: Escopo e sequencia do MVP SaaS](0021-saas-mvp-scope-and-sequence.md)
+- [ADR-0022: Scoring v2 e preferencias por usuario](0022-scoring-v2-user-preferences.md)

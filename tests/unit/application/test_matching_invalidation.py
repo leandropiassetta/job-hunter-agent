@@ -152,7 +152,7 @@ def test_dependency_diff_reports_each_auditable_cause(
         resume_version_id=uuid4(),
         preference_version_id=uuid4(),
         scoring_policy_version_id=uuid4(),
-        algorithm_version="deterministic-scorer-2",
+        algorithm_version="deterministic-scorer-next-test",
         freshness_rule_id="freshness.changed-for-test",
         evidence=(
             current.evidence[0].model_copy(

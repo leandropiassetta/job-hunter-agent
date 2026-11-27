@@ -198,7 +198,7 @@ function renderRows() {
       textElement("span", "", locationText(item)),
       textElement("span", "", display(item.work_mode)),
       textElement("span", "", display(item.seniority)),
-      textElement("span", "", dateText(item.source_published_at || item.first_discovered_at)),
+      textElement("span", "", item.source_published_at ? `Publicada em ${dateText(item.source_published_at)}` : `Encontrada em ${dateText(item.first_discovered_at)}`),
     );
     content.append(meta);
     const tags = document.createElement("div");

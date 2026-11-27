@@ -452,7 +452,9 @@ Variaveis de ambiente apontarao para os arquivos locais. Segredos futuros nao de
 
 ### Configuracao de localidade
 
-Localidades serao grupos nomeados, compostos por cidades canonicas e aliases. Regras de modalidade referenciam esses grupos, permitindo expansao sem alteracao de codigo.
+Localidades sao grupos nomeados, compostos por cidades canonicas e aliases. Os grupos formam um catalogo versionado na politica e cada usuario escolhe os seus. Regras de modalidade referenciam esses grupos, permitindo expansao sem alteracao de codigo.
+
+UF ou pais ausentes contam como desconhecidos, nunca como divergencia.
 
 Remoto no Brasil e uma regra independente dos grupos de cidades. Uma sede fora da regiao prioritaria nao reduz a compatibilidade quando a vaga aceita trabalho remoto no Brasil.
 
@@ -462,7 +464,7 @@ Idiomas podem receber prioridade relativa. Nenhum idioma sera configurado como e
 
 ### Configuracao de frescor
 
-Faixas de dias produzem prioridade ou ajuste gradual. Nao existe idade maxima de elegibilidade enquanto a vaga estiver aberta.
+Faixas de dias produzem prioridade ou ajuste gradual. Nao existe idade maxima de elegibilidade enquanto a vaga estiver aberta. A data de publicacao desconhecida recebe uma nota neutra configuravel (`freshness_unknown`), com revisao humana opcional.
 
 ### Configuracao de fontes
 
