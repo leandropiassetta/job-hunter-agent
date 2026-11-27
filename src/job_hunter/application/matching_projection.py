@@ -66,6 +66,8 @@ def project_candidate_profile(snapshot: ProfileSnapshot) -> CandidateProfileVers
         evidence_text=_resume_evidence_text(snapshot),
         preferences=CandidatePreferences(
             remote_brazil=preferences.remote_brazil,
+            hybrid_enabled=preferences.hybrid_enabled,
+            onsite_enabled=preferences.onsite_enabled,
             accepted_location_group_ids=list(preferences.accepted_location_group_ids),
             other_locations_require_review=preferences.other_locations_require_review,
             preferred_job_languages=list(preferences.preferred_job_languages),

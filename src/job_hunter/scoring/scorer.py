@@ -7,15 +7,12 @@ from datetime import datetime
 from job_hunter.config.models import (
     BusinessRules,
     FreshnessBand,
-    LocationGroupRule,
     SignalRule,
 )
 from job_hunter.domain.enums import (
     JobStatus,
-    PriorityLevel,
     Recommendation,
     RuleCategory,
-    WorkMode,
 )
 from job_hunter.domain.models import (
     CandidateProfileVersion,
@@ -24,6 +21,7 @@ from job_hunter.domain.models import (
     ScoreReason,
     utc_now,
 )
+from job_hunter.scoring.location import assess_location
 from job_hunter.scoring.normalization import (
     canonical_technology,
     contains_exact_term,
@@ -269,11 +267,11 @@ class DeterministicScorer:
                 )
             )
 
-        location_score, location_reasons, location_reviews = self._location_score(
-            job, candidate, rules
-        )
-        reasons.extend(location_reasons)
-        review_reasons.extend(location_reviews)
+        location = assess_location(job, candidate, rules)
+        location_score = location.score
+        reasons.extend(location.reasons)
+        review_reasons.extend(location.review_reasons)
+        risks.extend(location.risks)
 
         freshness_score, freshness_reason, freshness_review = self._freshness_score(
             job, rules, timestamp
@@ -422,68 +420,6 @@ class DeterministicScorer:
             ]
         )
 
-    def _location_score(
-        self,
-        job: JobPosting,
-        candidate: CandidateProfileVersion,
-        rules: BusinessRules,
-    ) -> tuple[float, list[ScoreReason], list[str]]:
-        reasons: list[ScoreReason] = []
-        reviews: list[str] = []
-        if (
-            job.work_mode is WorkMode.REMOTE
-            and job.location.country_code == "BR"
-            and candidate.preferences.remote_brazil
-            and rules.work_modes.remote_brazil_enabled
-        ):
-            score = 100.0
-            explanation = "The job explicitly supports remote work in Brazil."
-        else:
-            group = self._matching_location_group(job, rules)
-            if group is not None and job.work_mode in {WorkMode.HYBRID, WorkMode.ONSITE}:
-                score = self._priority_score(group.priority)
-                explanation = f"The city belongs to configured location group '{group.id}'."
-            elif job.work_mode is WorkMode.REMOTE:
-                score = 45.0
-                explanation = (
-                    "The job is remote, but remote availability for Brazil is not confirmed."
-                )
-                reviews.append(explanation)
-            elif rules.work_modes.other_locations_keep_eligible:
-                score = 30.0
-                explanation = "The location is outside configured groups but remains eligible."
-                if rules.work_modes.other_locations_require_review:
-                    reviews.append(explanation)
-            else:
-                score = 0.0
-                explanation = "The location is outside configured groups."
-
-        reasons.append(
-            ScoreReason(
-                rule_id="location.compatibility",
-                category=RuleCategory.LOCATION,
-                impact=score,
-                explanation=explanation,
-                evidence=[job.location.city or "unknown", job.work_mode.value],
-            )
-        )
-        return score, reasons, reviews
-
-    @staticmethod
-    def _matching_location_group(job: JobPosting, rules: BusinessRules) -> LocationGroupRule | None:
-        city = normalize_text(job.location.city or "")
-        for group in rules.location_groups:
-            if (
-                group.country_code.casefold() != (job.location.country_code or "").casefold()
-                or group.state_code.casefold() != (job.location.state_code or "").casefold()
-            ):
-                continue
-            for configured_city in group.cities:
-                candidates = [configured_city.canonical_name, *configured_city.aliases]
-                if any(city == normalize_text(candidate) for candidate in candidates):
-                    return group
-        return None
-
     def _freshness_score(
         self,
         job: JobPosting,
@@ -582,16 +518,6 @@ class DeterministicScorer:
     def _requires_advanced_english(job_text: str) -> bool:
         terms = ["advanced english", "fluent english", "ingles avancado", "ingles fluente"]
         return any(contains_term(job_text, term) for term in terms)
-
-    @staticmethod
-    def _priority_score(priority: PriorityLevel) -> float:
-        return {
-            PriorityLevel.VERY_HIGH: 100.0,
-            PriorityLevel.HIGH: 90.0,
-            PriorityLevel.MEDIUM: 70.0,
-            PriorityLevel.LOW: 50.0,
-            PriorityLevel.VERY_LOW: 30.0,
-        }[priority]
 
     @staticmethod
     def _clamp(value: float, rules: BusinessRules) -> float:

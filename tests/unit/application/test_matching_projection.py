@@ -10,7 +10,10 @@ from job_hunter.application.matching import (
     build_match_evaluation,
     build_scoring_policy_version,
 )
-from job_hunter.application.matching_projection import project_job_posting
+from job_hunter.application.matching_projection import (
+    project_candidate_profile,
+    project_job_posting,
+)
 from job_hunter.config.models import BusinessRules
 from job_hunter.domain.catalog import (
     CatalogScope,
@@ -32,9 +35,11 @@ from job_hunter.domain.models import ScoreEvaluation, ScoreReason
 from job_hunter.domain.profile import (
     PreferenceContent,
     PreferenceVersion,
+    ProfileSnapshot,
     ProfileSource,
     ResumeContent,
     ResumeVersion,
+    User,
 )
 
 
@@ -44,6 +49,40 @@ def _profile_source(label: str) -> ProfileSource:
         reference=label,
         content_sha256="a" * 64,
     )
+
+
+def _snapshot(
+    user_id: UUID,
+    reference_time: datetime,
+    resume_content: ResumeContent,
+    preference_content: PreferenceContent,
+) -> ProfileSnapshot:
+    resume = ResumeVersion(
+        user_id=user_id,
+        version_number=1,
+        created_at=reference_time,
+        created_by="fixture",
+        source=_profile_source("resume-fixture"),
+        content=resume_content,
+    )
+    preferences = PreferenceVersion(
+        user_id=user_id,
+        version_number=1,
+        created_at=reference_time,
+        created_by="fixture",
+        source=_profile_source("preference-fixture"),
+        content=preference_content,
+    )
+    user = User(
+        user_id=user_id,
+        display_name="Pessoa Ficticia",
+        created_at=reference_time,
+        updated_at=reference_time,
+        revision=1,
+        active_resume_version_id=resume.resume_version_id,
+        active_preference_version_id=preferences.preference_version_id,
+    )
+    return ProfileSnapshot(user=user, resume=resume, preferences=preferences)
 
 
 def _observation(
@@ -240,3 +279,21 @@ def test_job_projection_preserves_state_code(
 
     assert job.location.state_code == "SC"
     assert job.observations[0].location.state_code == "SC"
+
+
+def test_candidate_projection_carries_work_mode_preferences(
+    reference_time: datetime,
+    profile_user_id: UUID,
+    resume_content: ResumeContent,
+    preference_content: PreferenceContent,
+) -> None:
+    preferences = preference_content.model_copy(
+        update={"hybrid_enabled": False, "onsite_enabled": False}
+    )
+
+    candidate = project_candidate_profile(
+        _snapshot(profile_user_id, reference_time, resume_content, preferences)
+    )
+
+    assert not candidate.preferences.hybrid_enabled
+    assert not candidate.preferences.onsite_enabled

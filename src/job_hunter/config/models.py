@@ -43,6 +43,7 @@ class WorkModeRules(ConfigModel):
     onsite_in_accepted_groups_enabled: bool
     other_locations_keep_eligible: bool
     other_locations_require_review: bool
+    disabled_work_mode_location_score: float = Field(default=30, ge=0, le=100)
 
 
 class LocationCityRule(ConfigModel):

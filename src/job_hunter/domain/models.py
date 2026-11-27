@@ -60,6 +60,8 @@ class Location(DomainModel):
 
 class CandidatePreferences(DomainModel):
     remote_brazil: bool = True
+    hybrid_enabled: bool = True
+    onsite_enabled: bool = True
     accepted_location_group_ids: list[str] = Field(default_factory=list)
     other_locations_require_review: bool = True
     preferred_job_languages: list[str] = Field(default_factory=lambda: ["pt-BR"])
