@@ -18,6 +18,7 @@ from job_hunter.domain.catalog import (
     SourcePostingObservation,
     SourceSyncState,
 )
+from job_hunter.domain.enums import JobAvailability
 from job_hunter.domain.matching import (
     MatchEvaluation,
     ScoringPolicyVersion,
@@ -93,8 +94,14 @@ class InMemoryJobCatalogRepository:
             raise CatalogReferenceError(
                 "source posting references an observation owned by another posting"
             )
-        if observation.observed_at != posting.last_observed_at:
-            raise CatalogConflictError("source posting time must match its current observation")
+        if observation.observed_at != posting.last_observed_at and not (
+            posting.availability is JobAvailability.OPEN
+            and observation.observed_at < posting.last_observed_at
+            and posting.last_confirmed_open_at == posting.last_observed_at
+        ):
+            raise CatalogConflictError(
+                "a source posting time after its current observation requires open confirmation"
+            )
         if observation.content.availability != posting.availability:
             raise CatalogConflictError(
                 "source posting availability must match its current observation"
@@ -122,7 +129,7 @@ class InMemoryJobCatalogRepository:
             current = self._observations.get(existing.current_observation_id)
             if current is None:
                 raise CatalogReferenceError("stored current observation is missing")
-            if observation.observed_at <= current.observed_at:
+            if observation.observed_at <= existing.last_observed_at:
                 raise CatalogConflictError(
                     "a new current observation must be later than the previous one"
                 )

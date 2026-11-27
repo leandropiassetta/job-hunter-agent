@@ -117,7 +117,8 @@ _BASE_SELECT = """
         WHERE
             membership.opportunity_id = opportunity.opportunity_id
             AND membership.scope_key = opportunity.scope_key
-        ORDER BY posting.last_observed_at DESC, posting.source_posting_id DESC
+        -- Select the same current content as the scorer, independent of verification time.
+        ORDER BY observation.observed_at DESC, observation.observation_id DESC
         LIMIT 1
     ) AS primary_posting ON TRUE
     LEFT JOIN matching_user_job_matches AS match

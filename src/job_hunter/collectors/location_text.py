@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 _SEGMENT_SEPARATOR = re.compile(r"[,;/|()]|\s[-–—]\s")
+_REMOTE_SCOPE = re.compile(r"(?:remote(?: (?:from|in|within))?|remot[oa](?: (?:no|na|em))?) (.+)")
 
 COUNTRY_CODES = MappingProxyType(
     {
@@ -117,6 +118,8 @@ def parse_location_text(value: str) -> ParsedLocation:
             country_code = country_code or COUNTRY_CODES[folded]
         elif folded in IGNORED_SEGMENTS:
             continue
+        elif remote_scope := _REMOTE_SCOPE.fullmatch(folded):
+            country_code = country_code or COUNTRY_CODES.get(remote_scope[1])
         elif len(segment) == 2 and segment.isalpha():
             state_code = state_code or segment.upper()
         elif folded in STATE_CODES_BY_NAME:

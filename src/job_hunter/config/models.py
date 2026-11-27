@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -170,7 +171,12 @@ class PreferenceScoring(ConfigModel):
     role_target_bonus: float = Field(default=0, ge=0, le=20)
     technology_target_bonus: float = Field(default=0, ge=0, le=20)
     technology_target_max_bonus: float = Field(default=0, ge=0, le=40)
+    target_priority_factors: dict[PriorityLevel, Annotated[float, Field(ge=0, le=2)]] = Field(
+        default_factory=dict
+    )
     seniority_outside_accepted_adjustment: float = Field(default=0, ge=-40, le=0)
+    contract_outside_accepted_adjustment: float = Field(default=0, ge=-40, le=0)
+    salary_below_expectation_adjustment: float = Field(default=0, ge=-40, le=0)
 
 
 class ScoringRules(ConfigModel):

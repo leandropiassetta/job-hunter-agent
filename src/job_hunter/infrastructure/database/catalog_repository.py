@@ -239,8 +239,14 @@ class SqlAlchemyJobCatalogRepository:
             raise CatalogReferenceError(
                 "source posting references an observation owned by another posting"
             )
-        if observation.observed_at != posting.last_observed_at:
-            raise CatalogConflictError("source posting time must match its current observation")
+        if observation.observed_at != posting.last_observed_at and not (
+            posting.availability is JobAvailability.OPEN
+            and observation.observed_at < posting.last_observed_at
+            and posting.last_confirmed_open_at == posting.last_observed_at
+        ):
+            raise CatalogConflictError(
+                "a source posting time after its current observation requires open confirmation"
+            )
         if JobAvailability(observation.content["availability"]) != posting.availability:
             raise CatalogConflictError(
                 "source posting availability must match its current observation"
@@ -301,7 +307,7 @@ class SqlAlchemyJobCatalogRepository:
                 )
                 if current_observation is None:
                     raise CatalogReferenceError("stored current observation is missing")
-                if observation.observed_at <= current_observation.observed_at:
+                if observation.observed_at <= current.last_observed_at:
                     raise CatalogConflictError(
                         "a new current observation must be later than the previous one"
                     )

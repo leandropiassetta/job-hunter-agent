@@ -65,6 +65,7 @@ class ImportPublicJobCommand(ImmutableCatalogCommand):
     ingestion_method: SourceAccessMethod
     adapter_version: str = Field(min_length=1, max_length=100)
     schema_version: str = Field(min_length=1, max_length=50)
+    served_from_cache: bool = False
     content: SourcePostingContent
 
     @field_validator("ingestion_method")
@@ -271,13 +272,14 @@ class CatalogService:
         posting: SourcePosting,
         command: ImportPublicJobCommand,
     ) -> PublicJobImportResult:
-        if command.recorded_at < posting.last_observed_at:
+        older_than_latest = command.recorded_at < posting.last_observed_at
+        if older_than_latest and not command.served_from_cache:
             raise CatalogConflictError("public job import cannot precede the latest observation")
         current = repository.get_observation(scope, posting.current_observation_id)
         if current is None:
             raise CatalogReferenceError("current source posting observation is missing")
         opportunity = _require_opportunity(repository, scope, posting)
-        if (
+        if older_than_latest or (
             current.payload_sha256 == command.payload_sha256
             and current.artifact_sha256 == command.artifact_sha256
             and current.ingestion_method is command.ingestion_method
@@ -285,6 +287,19 @@ class CatalogService:
             and current.schema_version == command.schema_version
             and current.source_reference == command.source_reference
         ):
+            if (
+                not command.served_from_cache
+                and posting.availability is JobAvailability.OPEN
+                and command.recorded_at > posting.last_observed_at
+            ):
+                # The payload is identical; only its verification time changed.
+                posting = posting.model_copy(
+                    update={
+                        "last_observed_at": command.recorded_at,
+                        "last_confirmed_open_at": command.recorded_at,
+                    }
+                )
+                repository.save_posting(posting)
             return PublicJobImportResult(
                 posting=posting,
                 observation=current,

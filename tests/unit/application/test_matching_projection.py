@@ -316,4 +316,4 @@ def test_candidate_projection_carries_seniority_and_technology_targets(
     )
 
     assert candidate.preferences.accepted_seniorities == [Seniority.JUNIOR, Seniority.MID]
-    assert candidate.preferences.technology_targets == ["Go"]
+    assert [target.technology for target in candidate.preferences.technology_targets] == ["Go"]

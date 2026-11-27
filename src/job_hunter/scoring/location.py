@@ -44,10 +44,11 @@ def priority_score(priority: PriorityLevel) -> float:
 def matching_location_group(
     location: Location, groups: Sequence[LocationGroupRule]
 ) -> LocationGroupRule | None:
-    """Return the first group listing the city; country and state only count when informed."""
+    """Match a configured city or exact regional label, respecting known country and state."""
 
     city = normalize_text(location.city or "")
-    if not city:
+    region = normalize_text(location.region or "")
+    if not city and not region:
         return None
     for group in groups:
         if (
@@ -60,6 +61,10 @@ def matching_location_group(
             and group.state_code.casefold() != location.state_code.casefold()
         ):
             continue
+        # Some public sources put the region name in the same field as the city.
+        # Prefer a specific city over a conflicting free-text region.
+        if (city or region) == normalize_text(group.label):
+            return group
         for configured_city in group.cities:
             names = [configured_city.canonical_name, *configured_city.aliases]
             if any(city == normalize_text(name) for name in names):
@@ -80,6 +85,9 @@ def assess_location(
     work_mode = job.work_mode
     risks: list[str] = []
     reviews: list[str] = []
+    review_other_locations = (
+        modes.other_locations_require_review and preferences.other_locations_require_review
+    )
 
     if work_mode is WorkMode.REMOTE:
         brazilian_groups = [item for item in rules.location_groups if item.country_code == "BR"]
@@ -88,23 +96,23 @@ def assess_location(
             if location.country_code is None
             else None
         )
-        if (
-            location.country_code == "BR"
-            and preferences.remote_brazil
-            and modes.remote_brazil_enabled
-        ):
-            score = 100.0
-            explanation = _REMOTE_BRAZIL_EXPLANATION
-        elif regional_group is not None:
-            score = 100.0
-            explanation = (
-                f"The job is remote and the city belongs to '{regional_group.label}', "
-                "so remote availability in Brazil is assumed."
-            )
-        else:
+        if location.country_code != "BR" and regional_group is None:
             score = 45.0
             explanation = _REMOTE_UNCONFIRMED_EXPLANATION
-            reviews.append(explanation)
+            if review_other_locations:
+                reviews.append(explanation)
+        elif not preferences.remote_brazil or not modes.remote_brazil_enabled:
+            score = modes.disabled_work_mode_location_score
+            explanation = "Remote work in Brazil is deprioritized by the candidate or policy."
+            risks.append(explanation)
+        else:
+            score = priority_score(modes.remote_brazil_priority)
+            explanation = (
+                f"The job is remote and the location matches '{regional_group.label}', "
+                "so remote availability in Brazil is assumed."
+                if regional_group is not None
+                else _REMOTE_BRAZIL_EXPLANATION
+            )
     elif (work_mode is WorkMode.HYBRID and not preferences.hybrid_enabled) or (
         work_mode is WorkMode.ONSITE and not preferences.onsite_enabled
     ):
@@ -124,22 +132,22 @@ def assess_location(
         )
         if group is not None:
             score = priority_score(group.priority)
-            explanation = f"The city belongs to configured location group '{group.id}'."
+            explanation = f"The location matches configured group '{group.id}'."
             if location.state_code is None:
                 explanation += " The state was not informed by the source."
             if work_mode is WorkMode.UNKNOWN:
                 explanation += " The work mode was not informed."
-        elif not location.city and not location.country_code:
+        elif not any((location.city, location.region, location.state_code, location.country_code)):
             score = 30.0
             explanation = "The job location is not informed; the job remains eligible."
-            if modes.other_locations_require_review:
+            if review_other_locations:
                 reviews.append(explanation)
         else:
             score = 30.0 if modes.other_locations_keep_eligible else 0.0
-            explanation = "The location is outside the candidate's accepted groups."
+            explanation = "The reported location does not match the candidate's accepted groups."
             if modes.other_locations_keep_eligible:
                 explanation += " The job remains eligible."
-            if modes.other_locations_require_review:
+            if review_other_locations:
                 reviews.append(explanation)
 
     reason = ScoreReason(
@@ -148,8 +156,9 @@ def assess_location(
         impact=score,
         explanation=explanation,
         evidence=[
-            location.city or "unknown",
+            location.city or location.region or "unknown",
             location.state_code or "unknown",
+            location.country_code or "unknown",
             work_mode.value,
         ],
     )

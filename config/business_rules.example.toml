@@ -2,7 +2,7 @@
 
 schema_version = 1
 policy_id = "default-job-prioritization"
-revision = 2
+revision = 3
 effective_from = "2026-11-27"
 
 [eligibility]
@@ -278,13 +278,22 @@ maximum_score = 100
 record_all_applied_rules = true
 label_interview_indicator_as_heuristic = true
 unknown_data_requires_negative_score = false
-case_sensitive_exclusions = ["go-to-market", "go to market", "go-live", "go live", "go-to", "on the go"]
+case_sensitive_exclusions = ["go-to-market", "go to market", "go-live", "go live", "go-to", "on the go", "go above and beyond", "go beyond"]
 
 [scoring.preferences]
 role_target_bonus = 8
 technology_target_bonus = 4
 technology_target_max_bonus = 8
 seniority_outside_accepted_adjustment = -10
+contract_outside_accepted_adjustment = -8
+salary_below_expectation_adjustment = -8
+
+[scoring.preferences.target_priority_factors]
+very_low = 0.25
+low = 0.5
+medium = 1
+high = 1.25
+very_high = 1.5
 
 [scoring.dimension_weights]
 direct_fit = 40
@@ -307,7 +316,8 @@ different_stack_transferability_base = 40
 go = ["golang"]
 python = ["python", "fastapi", "django", "flask"]
 java = ["java", "spring boot", "spring framework"]
-nodejs = ["node.js", "nodejs", "typescript"]
+nodejs = ["node.js", "nodejs"]
+typescript = ["typescript"]
 javascript = ["javascript", "reactjs", "react.js", "react native", "vue", "vue.js", "angular"]
 csharp = ["c#", "csharp", ".net", "dotnet"]
 kotlin = ["kotlin"]

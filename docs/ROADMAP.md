@@ -644,18 +644,21 @@ Criterios de aceite:
 
 Entregue:
 
-- politica de scoring revisao 2 e algoritmo `deterministic-scorer-2`;
+- politica de scoring revisao 3 e algoritmo `deterministic-scorer-3`;
 - grupos de localidade como catalogo versionado (14 regioes), escolhidos por
   usuario, com UF e pais ausentes tratados como desconhecidos;
-- aliases de tecnologia sem ambiguidade, com termos sensiveis a caixa;
+- aliases de tecnologia sensiveis a caixa e tratamento de negacoes e opcionais
+  em formatos reconhecidos;
 - titulos de cargo em portugues, sinais `title_only` e `excluded_terms`;
-- preferencias de cargo, tecnologia e senioridade por usuario, nao eliminatorias;
+- preferencias de cargo, tecnologia, senioridade, contrato e salario comparavel,
+  nao eliminatorias; cargos desejados ficam separados da evidencia curricular;
 - data de publicacao desconhecida com nota neutra configuravel;
 - interpretacao conservadora da localidade do Greenhouse.
 
 Limitacoes conhecidas:
 
-- "go" em minuscula nao e detectado como tecnologia e "Go beyond" ainda e;
+- "go" em minuscula nao e detectado como tecnologia; requisitos em texto livre
+  fora dos formatos reconhecidos precisam de revisao;
 - `default_country_code` por fonte esta adiado, por falta de proveniencia por campo;
 - a lista de cidades cobre regioes selecionadas, nao todo o Brasil.
 
@@ -683,6 +686,8 @@ usuario, com matching inicial automatico para novas oportunidades.
 Criterios de aceite:
 
 - novas vagas aparecem no feed sem comando manual;
+- disponibilidade distingue confirmacao remota, cache e ausencia em listagem
+  completa e ordenada por fonte;
 - falha de uma fonte nao interrompe as demais;
 - o worker respeita cotas e limites por usuario.
 
@@ -711,7 +716,8 @@ reais fora do Git, conforme `docs/LOCAL_MVP_ACCEPTANCE.md`.
 
 Criterios de aceite:
 
-- aceite explicito do usuario sobre o MVP local;
+- aceite explicito do usuario sobre o MVP local, incluindo comparacao da
+  descoberta automatica com a busca habitual;
 - historico preservado apos reinicio;
 - sem aceite, nao ha escolha de hospedagem, IdP ou modelos de IA.
 

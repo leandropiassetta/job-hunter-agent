@@ -161,7 +161,11 @@ class SourcePostingObservation(ImmutableDomainModel):
 
 
 class SourcePosting(DomainModel):
-    """Identity and current state of one source-specific publication."""
+    """Identity and current state of one source-specific publication.
+
+    The last sighting can be newer than the current content observation when a
+    remote check confirms an unchanged open publication.
+    """
 
     source_posting_id: UUID = Field(default_factory=uuid4)
     scope: CatalogScope

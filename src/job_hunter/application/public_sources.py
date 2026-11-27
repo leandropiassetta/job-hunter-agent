@@ -187,6 +187,7 @@ class PublicSourceSyncService:
                         ingestion_method=batch.ingestion_method,
                         adapter_version=batch.adapter_version,
                         schema_version=batch.schema_version,
+                        served_from_cache=batch.served_from_cache,
                         content=record.content,
                     )
                 )

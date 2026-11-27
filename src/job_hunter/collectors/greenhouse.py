@@ -30,7 +30,7 @@ from job_hunter.domain.enums import (
 )
 
 GREENHOUSE_API_HOST = "boards-api.greenhouse.io"
-GREENHOUSE_ADAPTER_VERSION = "greenhouse-job-board-3"
+GREENHOUSE_ADAPTER_VERSION = "greenhouse-job-board-4"
 GREENHOUSE_SCHEMA_VERSION = "2"
 
 

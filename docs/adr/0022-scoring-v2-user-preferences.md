@@ -67,3 +67,18 @@ reais:
   campo.
 - Manter grupos e pesos de cargo globais: rejeitada, porque sao preferencias de
   um so usuario.
+
+## Revisao 3 da politica
+
+- `deterministic-scorer-3` usa objetivos de cargo somente como preferencias.
+- Requisitos explicitos de tecnologia sem evidencia profissional aparecem como
+  lacunas proprias. Negacoes e opcionais em formatos reconhecidos nao contam
+  como requisitos. A analise continua limitada a sinais deterministicos.
+- A prioridade do usuario ajusta o bonus de cargo e tecnologia. Desacordos em
+  tipos de contrato comparaveis ou salario anunciado comparavel ajustam a
+  prioridade sem excluir a vaga.
+- O Greenhouse passa para `greenhouse-job-board-4` e reconhece pais em rotulos
+  explicitos de remoto Brasil. O scorer reconhece rotulos regionais configurados
+  e aplica as preferencias de remoto e revisao de localidade por usuario.
+- A revisao 2 permanece no historico. A configuracao local deve adotar uma
+  revisao inedita ao incorporar as regras novas.

@@ -107,10 +107,12 @@ candidatura.
 
 ## Proximo incremento
 
-A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento; a 10A (scoring v2, ADR-0022)
-esta concluida: politica revisao 2, algoritmo `deterministic-scorer-2`, grupos de
-localidade e alvos de cargo por usuario e data desconhecida com nota neutra. O aceite
-local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
+A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento. A 10A (ADR-0022) esta concluida
+e o scoring foi atualizado para a politica revisao 3, algoritmo
+`deterministic-scorer-3`. Para uma politica local, incorpore as mudancas do exemplo
+mantendo os ajustes privados e use uma revisao ainda nao persistida para esse
+`policy_id`. Preserve as avaliacoes anteriores para auditoria. O aceite local
+(10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
 O aceite prova o MVP localmente com o curriculo e as preferencias reais mantidos
 fora do Git e cobre Profile, importacao de vagas,
 matching, justificativas, estados pessoais e persistencia apos reinicio. Consulte
@@ -219,9 +221,11 @@ Com o PostgreSQL migrado e `JOB_HUNTER_DATABASE_URL` definido:
 ```
 
 O comando executa somente a leitura publica oficial, importa cada vaga em uma
-transacao independente e imprime totais, erros e o hash da resposta. Repetir a
-mesma resposta nao cria observacoes. A configuracao real fica ignorada pelo Git.
-Uma vaga ausente da listagem nao e encerrada automaticamente nesta etapa.
+transacao independente e imprime totais, erros e o hash da resposta. Uma leitura
+remota confirma novamente uma vaga aberta de conteudo identico sem criar uma
+observacao. Uma leitura de cache nao renova essa confirmacao. A configuracao
+real fica ignorada pelo Git. Tratar vagas ausentes da listagem exige verificar
+um snapshot completo e ordenar confirmacoes por fonte; esse fluxo segue pendente.
 
 Para a execucao operacional, use comandos one-shot. O primeiro avalia a agenda
 e cria no maximo um job; o segundo recupera leases expirados, reivindica e

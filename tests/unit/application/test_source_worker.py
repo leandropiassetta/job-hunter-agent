@@ -121,6 +121,9 @@ def test_cache_hit_does_not_simulate_remote_success(
     assert first.remote_requested
     assert connector.calls == 1
     assert first_state is not None
+    scope = CatalogScope.shared()
+    (first_posting,) = catalog_factory.catalog_repository.list_postings(scope)
+    assert first_posting.last_confirmed_open_at == reference_time
 
     clock.current += timedelta(seconds=60)
     scheduler.schedule(runtime, scheduled_at=clock.current)
@@ -135,7 +138,20 @@ def test_cache_hit_does_not_simulate_remote_success(
     assert second_state is not None
     assert second_state.last_remote_success_at == first_state.last_remote_success_at
     assert second_state.last_cache_hit_at == clock.current
-    assert len(catalog_factory.catalog_repository.list_postings(CatalogScope.shared())) == 1
+    assert catalog_factory.catalog_repository.list_postings(scope) == [first_posting]
+
+    clock.current += timedelta(seconds=60)
+    scheduler.schedule(runtime, scheduled_at=clock.current)
+    third = asyncio.run(worker.run_once(worker_id="worker-a"))
+
+    assert third.status is SourceWorkerRunStatus.SUCCEEDED
+    assert third.remote_requested
+    assert third.unchanged_count == 1
+    assert connector.calls == 2
+    (refreshed_posting,) = catalog_factory.catalog_repository.list_postings(scope)
+    assert refreshed_posting.last_confirmed_open_at == clock.current
+    assert refreshed_posting.last_observed_at == clock.current
+    assert refreshed_posting.current_observation_id == first_posting.current_observation_id
 
 
 def test_one_source_failure_does_not_block_an_independent_source(

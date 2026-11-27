@@ -23,6 +23,7 @@ from job_hunter.domain.models import (
     RolePreference,
     SkillEvidence,
     SourceObservation,
+    TechnologyPreference,
 )
 from job_hunter.domain.profile import ProfileSnapshot
 from job_hunter.scoring.normalization import normalize_text
@@ -69,7 +70,11 @@ def project_candidate_profile(snapshot: ProfileSnapshot) -> CandidateProfileVers
             hybrid_enabled=preferences.hybrid_enabled,
             onsite_enabled=preferences.onsite_enabled,
             accepted_seniorities=list(preferences.accepted_seniorities),
-            technology_targets=[item.technology for item in preferences.technology_targets],
+            accepted_contract_types=list(preferences.accepted_contract_types),
+            technology_targets=[
+                TechnologyPreference(technology=item.technology, priority=item.priority)
+                for item in preferences.technology_targets
+            ],
             accepted_location_group_ids=list(preferences.accepted_location_group_ids),
             other_locations_require_review=preferences.other_locations_require_review,
             preferred_job_languages=list(preferences.preferred_job_languages),

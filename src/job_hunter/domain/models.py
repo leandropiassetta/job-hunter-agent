@@ -58,16 +58,29 @@ class Location(DomainModel):
         return value.upper() if value is not None else None
 
 
+class TechnologyPreference(DomainModel):
+    technology: NonEmptyString
+    priority: PriorityLevel = PriorityLevel.MEDIUM
+
+
 class CandidatePreferences(DomainModel):
     remote_brazil: bool = True
     hybrid_enabled: bool = True
     onsite_enabled: bool = True
     accepted_seniorities: list[Seniority] = Field(default_factory=list)
-    technology_targets: list[str] = Field(default_factory=list)
+    accepted_contract_types: list[ContractType] = Field(default_factory=list)
+    technology_targets: list[TechnologyPreference] = Field(default_factory=list)
     accepted_location_group_ids: list[str] = Field(default_factory=list)
     other_locations_require_review: bool = True
     preferred_job_languages: list[str] = Field(default_factory=lambda: ["pt-BR"])
     other_job_languages_auto_exclude: bool = False
+
+    @field_validator("technology_targets", mode="before")
+    @classmethod
+    def normalize_legacy_technology_targets(cls, value: object) -> object:
+        if isinstance(value, (list, tuple)):
+            return [{"technology": item} if isinstance(item, str) else item for item in value]
+        return value
 
 
 class SkillEvidence(DomainModel):
