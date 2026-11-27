@@ -82,6 +82,11 @@ class FreshnessBand(ConfigModel):
         return self
 
 
+class FreshnessUnknownRule(ConfigModel):
+    score: float = Field(default=50, ge=0, le=100)
+    requires_review: bool = True
+
+
 class DimensionWeights(ConfigModel):
     direct_fit: float = Field(ge=0)
     transferability: float = Field(ge=0)
@@ -150,6 +155,15 @@ class RiskRules(ConfigModel):
     mandatory_relocation_adjustment: float
     unknown_mandatory_english_adjustment: float
     unknown_mandatory_english_requires_review: bool
+    mandatory_english_terms: list[str] = Field(
+        default_factory=lambda: [
+            "advanced english",
+            "fluent english",
+            "ingles avancado",
+            "ingles fluente",
+        ],
+        min_length=1,
+    )
 
 
 class PreferenceScoring(ConfigModel):
@@ -215,6 +229,7 @@ class BusinessRules(ConfigModel):
     location_groups: list[LocationGroupRule] = Field(min_length=1)
     job_language: JobLanguageRules
     freshness_bands: list[FreshnessBand] = Field(min_length=1)
+    freshness_unknown: FreshnessUnknownRule = Field(default_factory=FreshnessUnknownRule)
     scoring: ScoringRules
     salary: SalaryRules
 

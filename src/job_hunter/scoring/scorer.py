@@ -291,7 +291,9 @@ class DeterministicScorer:
         reasons.extend(preferences.reasons)
         risks.extend(preferences.risks)
 
-        if self._requires_advanced_english(job_text):
+        if self._requires_advanced_english(
+            job_text, rules.scoring.risk_rules.mandatory_english_terms
+        ):
             english_level = normalize_text(candidate.language_proficiency.get("english", "unknown"))
             if english_level in {"", "unknown", "desconhecido"}:
                 adjustment = rules.scoring.risk_rules.unknown_mandatory_english_adjustment
@@ -447,17 +449,22 @@ class DeterministicScorer:
                 None,
             )
         if job.published_at is None:
-            message = "Publication date is unknown and requires review."
+            unknown = rules.freshness_unknown
+            message = (
+                "Publication date is unknown and requires review."
+                if unknown.requires_review
+                else "Publication date is unknown; urgency is neutral."
+            )
             return (
-                50.0,
+                unknown.score,
                 ScoreReason(
                     rule_id="freshness.unknown",
                     category=RuleCategory.FRESHNESS,
-                    impact=50,
+                    impact=unknown.score,
                     explanation=message,
                     evidence=[],
                 ),
-                message,
+                message if unknown.requires_review else None,
             )
 
         age_days = max(0, (evaluated_at.date() - job.published_at.date()).days)
@@ -523,8 +530,7 @@ class DeterministicScorer:
         return adjustment
 
     @staticmethod
-    def _requires_advanced_english(job_text: str) -> bool:
-        terms = ["advanced english", "fluent english", "ingles avancado", "ingles fluente"]
+    def _requires_advanced_english(job_text: str, terms: list[str]) -> bool:
         return any(contains_term(job_text, term) for term in terms)
 
     @staticmethod

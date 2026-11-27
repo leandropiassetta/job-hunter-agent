@@ -258,3 +258,50 @@ def test_preference_adjustments_change_priority_and_are_explained(
     assert penalized.priority_score == pytest.approx(neutral.priority_score - 10, abs=0.02)
     assert any(reason.category is RuleCategory.PREFERENCE for reason in penalized.reasons)
     assert "Job seniority 'specialist' is outside the accepted seniorities." in penalized.risks
+
+
+def _rules_with(rules: BusinessRules, **sections: object) -> BusinessRules:
+    payload = rules.model_dump(mode="python")
+    payload.update(sections)
+    return BusinessRules.model_validate(payload)
+
+
+@pytest.mark.parametrize("requires_review", [False, True])
+def test_unknown_publication_date_review_is_configurable(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+    requires_review: bool,
+) -> None:
+    configured = _rules_with(
+        rules, freshness_unknown={"score": 50, "requires_review": requires_review}
+    )
+    job = _job(pipeline_result, "mock-aurora-go-backend").model_copy(update={"published_at": None})
+
+    evaluation = DeterministicScorer().score(
+        job, candidate, configured, evaluated_at=reference_time
+    )
+
+    assert evaluation.freshness_score == 50
+    assert any("Publication date" in reason for reason in evaluation.review_reasons) is (
+        requires_review
+    )
+
+
+def test_configured_english_terms_detect_fluent_in_english(
+    pipeline_result: MockPipelineResult,
+    candidate: CandidateProfileVersion,
+    rules: BusinessRules,
+    reference_time: datetime,
+) -> None:
+    payload = rules.model_dump(mode="python")
+    payload["scoring"]["risk_rules"]["mandatory_english_terms"] = ["fluent in english"]
+    source = _job(pipeline_result, "mock-nimbus-dotnet-backend")
+    job = source.model_copy(update={"requirements": [*source.requirements, "Fluent in English"]})
+
+    evaluation = DeterministicScorer().score(
+        job, candidate, BusinessRules.model_validate(payload), evaluated_at=reference_time
+    )
+
+    assert any(item.rule_id == "risk.mandatory-english-unknown" for item in evaluation.reasons)
