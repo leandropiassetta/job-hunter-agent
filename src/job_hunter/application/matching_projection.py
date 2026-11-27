@@ -133,6 +133,7 @@ def project_job_posting(
         location=Location(
             country_code=content.country_code,
             city=content.city,
+            state_code=content.state_code,
             region=content.region,
         ),
         work_mode=content.work_mode,
@@ -178,6 +179,7 @@ def _project_source_observation(
         location=Location(
             country_code=content.country_code,
             city=content.city,
+            state_code=content.state_code,
             region=content.region,
         ),
         work_mode=content.work_mode,

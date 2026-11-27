@@ -133,3 +133,24 @@ def test_application_rejects_an_inconsistent_transition_chain(
             updated_at=reference_time,
             transitions=transitions,
         )
+
+
+def test_source_posting_content_normalizes_state_code() -> None:
+    content = SourcePostingContent(
+        title="Pessoa Desenvolvedora Ficticia",
+        company="Empresa Ficticia",
+        description="Descricao ficticia.",
+        state_code=" sc ",
+    )
+
+    assert content.state_code == "SC"
+
+
+def test_source_posting_content_rejects_long_state_code() -> None:
+    with pytest.raises(ValidationError):
+        SourcePostingContent(
+            title="Pessoa Desenvolvedora Ficticia",
+            company="Empresa Ficticia",
+            description="Descricao ficticia.",
+            state_code="ABCD",
+        )

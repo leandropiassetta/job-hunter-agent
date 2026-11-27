@@ -197,3 +197,16 @@ def test_manual_import_requires_owner_and_rolls_back_changed_same_time(
         )
         == 1
     )
+
+
+def test_manual_import_records_catalog_schema_two(
+    reference_time: datetime,
+    profile_user_id: UUID,
+) -> None:
+    service, _ = _services(profile_user_id, reference_time)
+    content = _content().model_copy(update={"state_code": "SC"})
+
+    created = service.import_manual_job(_command(profile_user_id, reference_time, content=content))
+
+    assert created.observation.schema_version == "2"
+    assert created.observation.content.state_code == "SC"

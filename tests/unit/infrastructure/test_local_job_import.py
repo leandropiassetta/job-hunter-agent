@@ -13,6 +13,7 @@ from job_hunter.infrastructure.local_job_import import (
     UnsafeLocalJobPathError,
     UnsupportedLocalJobFormatError,
     build_local_manual_job_import,
+    build_manual_job_import_from_toml,
 )
 
 
@@ -88,3 +89,13 @@ def test_local_manual_job_rejects_missing_outside_and_oversized_files(
             allowed_root=allowed_root,
             recorded_at=reference_time,
         )
+
+
+def test_manual_job_toml_accepts_state_code(reference_time: datetime) -> None:
+    command = build_manual_job_import_from_toml(
+        Path("config/manual_job_import.example.toml").read_bytes(),
+        source_reference="manual_job_import.example.toml",
+        recorded_at=reference_time,
+    )
+
+    assert command.content.state_code == "EX"

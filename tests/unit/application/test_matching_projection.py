@@ -10,10 +10,12 @@ from job_hunter.application.matching import (
     build_match_evaluation,
     build_scoring_policy_version,
 )
+from job_hunter.application.matching_projection import project_job_posting
 from job_hunter.config.models import BusinessRules
 from job_hunter.domain.catalog import (
     CatalogScope,
     Opportunity,
+    SourcePosting,
     SourcePostingContent,
     SourcePostingObservation,
 )
@@ -49,6 +51,7 @@ def _observation(
     reference_time: datetime,
     *,
     payload_character: str,
+    state_code: str | None = None,
 ) -> SourcePostingObservation:
     return SourcePostingObservation(
         source_posting_id=posting_id,
@@ -63,6 +66,7 @@ def _observation(
             title="Pessoa Desenvolvedora Ficticia",
             company="Empresa Ficticia",
             description="Descricao inteiramente ficticia.",
+            state_code=state_code,
         ),
     )
 
@@ -205,3 +209,34 @@ def test_build_match_evaluation_rejects_evidence_outside_opportunity(
                 created_at=reference_time,
             ),
         )
+
+
+def test_job_projection_preserves_state_code(
+    reference_time: datetime,
+    profile_user_id: UUID,
+) -> None:
+    scope = CatalogScope.private(profile_user_id)
+    posting_id = uuid4()
+    observation = _observation(posting_id, reference_time, payload_character="d", state_code="SC")
+    posting = SourcePosting(
+        source_posting_id=posting_id,
+        scope=scope,
+        source_id="manual-entry",
+        original_id="fixture-state",
+        first_discovered_at=reference_time,
+        last_observed_at=reference_time,
+        availability=JobAvailability.OPEN,
+        current_observation_id=observation.observation_id,
+    )
+    opportunity = Opportunity(
+        scope=scope,
+        source_posting_ids=(posting_id,),
+        created_at=reference_time,
+        updated_at=reference_time,
+        deduplication_reasons=("Oportunidade ficticia.",),
+    )
+
+    job = project_job_posting(opportunity, [posting], [observation])
+
+    assert job.location.state_code == "SC"
+    assert job.observations[0].location.state_code == "SC"

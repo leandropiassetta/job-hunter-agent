@@ -27,7 +27,7 @@ from job_hunter.domain.models import DomainModel
 
 MANUAL_SOURCE_ID = "manual-entry"
 MANUAL_ADAPTER_VERSION = "manual-content-1"
-CATALOG_SCHEMA_VERSION = "1"
+CATALOG_SCHEMA_VERSION = "2"
 
 
 class ImmutableCatalogCommand(DomainModel):

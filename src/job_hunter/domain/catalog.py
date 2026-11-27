@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Annotated
 from urllib.parse import parse_qsl, urlsplit
 from uuid import UUID, uuid4
 
-from pydantic import AnyHttpUrl, AwareDatetime, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AnyHttpUrl,
+    AwareDatetime,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from job_hunter.domain.enums import (
     CatalogVisibility,
@@ -107,6 +116,13 @@ class SourcePostingContent(ImmutableDomainModel):
     company: NonEmptyString
     country_code: CountryCode | None = None
     city: str | None = None
+    state_code: (
+        Annotated[
+            str,
+            StringConstraints(strip_whitespace=True, to_upper=True, min_length=1, max_length=3),
+        ]
+        | None
+    ) = None
     region: str | None = None
     work_mode: WorkMode = WorkMode.UNKNOWN
     contract_type: ContractType = ContractType.UNKNOWN
