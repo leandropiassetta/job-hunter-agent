@@ -1,5 +1,19 @@
 # Regras permanentes do projeto
 
+## Fontes de verdade e colaboracao
+
+- `AGENTS.md` e a fonte unica de instrucoes permanentes para todos os agentes.
+- `docs/ROADMAP.md` e a fonte oficial do estado, da sequencia e da execucao
+  atual do produto; outros documentos apontam para ele em vez de repetir status.
+- `docs/ENGINEERING_WORKFLOW.md` define papeis, ciclo de revisao, gates e
+  recuperacao de contexto entre Claude Code, Codex e Product Owner.
+- `docs/adr/` registra decisoes arquiteturais, `docs/superpowers/` registra
+  especificacoes e planos e `docs/work/` registra cada incremento de forma curta.
+- `.superpowers/sdd/`, memorias de agentes e arquivos fora do repositorio sao
+  apoio local de execucao e nunca fonte normativa.
+- Aprendizado duradouro vai para codigo, testes, ADRs ou regras permanentes,
+  conforme sua natureza.
+
 ## Invariantes implementadas
 
 O estado e a sequencia das etapas ficam somente em `docs/ROADMAP.md`. As regras
@@ -64,7 +78,9 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
   nao pertencem ao estado de sessao do produto.
 - Cache contem somente dados recriaveis; cursores, checkpoints, decisoes e historico pertencem ao estado operacional.
 - Repositorios protegem persistencia, unicidade, referencias e escopo, mas nao executam regras de negocio.
-- Ao concluir mudancas validadas, criar commit e fazer push da branch atual por padrao, salvo instrucao contraria do usuario.
+- Ao concluir mudancas validadas, criar commits locais; fazer push da branch
+  atual somente apos parecer `APPROVED` do Codex sobre o candidato. Publicacao
+  antecipada exige autorizacao especifica do Product Owner.
 - Nao abrir pull request sem solicitacao especifica.
 - Nao autenticar, provisionar ou criar recurso em provedor externo antes do
   aceite local e de aprovacao humana explicita da alternativa e de seus custos.

@@ -21,6 +21,31 @@ Antes de iniciar uma etapa, sua revisao deve responder:
 
 Isolamento por `user_id`, idempotencia, proveniencia, auditoria, privacidade, retencao e expurgo sao requisitos transversais. Nao serao adiados para uma fase final de robustez.
 
+## Execucao atual
+
+Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
+de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
+
+- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
+  concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
+- Registro ativo:
+  [work/2026-11-28-workflow-bootstrap.md](work/2026-11-28-workflow-bootstrap.md).
+- Proxima acao autorizada: concluir o bootstrap do workflow (parecer do Codex,
+  publicacao e verificacao do CI). Depois dele, a proxima acao depende de
+  autorizacao do Product Owner entre as acoes planejadas abaixo.
+
+Proximas acoes planejadas de engenharia. Elas nao alteram a sequencia do
+produto e cada uma inicia por autorizacao do Product Owner:
+
+1. revisao retrospectiva do scoring da 10A pelo Codex, com alvo principal
+   `6aeb6f6..7eae9f1`;
+2. correcao dos problemas confirmados, se houver;
+3. validacao funcional do matching;
+4. reconciliacao formal de
+   [JOB_HUNTER_ARCHITECTURE_V2_PLAN.md](JOB_HUNTER_ARCHITECTURE_V2_PLAN.md) com
+   ADRs e roadmap. Ate essa reconciliacao, o plano V2 e uma proposta e nao
+   altera a sequencia aprovada.
+
 ## Fundacao concluida
 
 ### Fase 1 - Definicao e estrutura
