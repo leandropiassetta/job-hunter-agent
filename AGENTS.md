@@ -1,10 +1,10 @@
 # Regras permanentes do projeto
 
-## Estado atual
+## Invariantes implementadas
 
-- A Fase 2, os Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a
-  Etapa 9B1, as Etapas 9C1, 9C2, 9C3a e 9C3b1 estao concluidos; a Etapa 9B2 esta
-  implementada e aguarda smoke test com IdP real fora do Git.
+O estado e a sequencia das etapas ficam somente em `docs/ROADMAP.md`. As regras
+abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
+
 - Profile implementa casos de uso granulares para `User`, `ResumeVersion` e `PreferenceVersion`, importacao local segura e repositorios transacionais em memoria e PostgreSQL.
 - Catalog implementa `SourcePostingObservation`, `SourcePosting` e `Opportunity` canonicos, escopos privados e compartilhados, importacao manual privada e persistencia transacional.
 - Repetir a versao ativa com a mesma proveniencia e idempotente; restaurar uma versao historica ou mudar fonte/ator cria nova versao auditavel.
@@ -16,44 +16,41 @@
   por usuario-oportunidade, avaliacoes append-only e CLI `local-match`.
 - Projecoes do scorer sao reconstruidas de Profile e Catalog; campos ausentes
   permanecem desconhecidos e nao recebem valores fabricados.
+- Objetivos profissionais do candidato sao preferencias de scoring e permanecem
+  separados da evidencia curricular.
+- Toda mudanca no schema das regras exige nova revisao da politica.
 - FastAPI e o dashboard usam identidade local configurada, query service
   paginado e imports privados; esse bearer de loopback nao e autenticacao SaaS.
 - `UserOpportunityState` e revisionado; candidaturas manuais sao recibos
   imutaveis por canal e `APPLIED` continua derivado.
-- A Etapa 7 integra a Job Board API publica oficial do Greenhouse por um
-  conector generico, somente leitura, acionado manualmente e testado sem rede.
-- A Etapa 8A implementa fila transacional no PostgreSQL, scheduler e worker
-  one-shot, leases recuperaveis, retries com backoff e jitter, cache recriavel
-  e estado operacional por fonte.
-- A Etapa 8B implementa invalidacao versionada de matches existentes, jobs e
-  tentativas persistentes independentes, scheduler paginado por usuario
-  explicito e worker one-shot com revalidacao sob lock.
-- A Etapa 9A introduz principal autenticado e uma porta de autenticacao
+- O conector Greenhouse usa a Job Board API publica oficial; e generico,
+  somente leitura, acionado manualmente e testado sem rede.
+- A sincronizacao de fontes usa fila transacional no PostgreSQL, scheduler e
+  worker one-shot, leases recuperaveis, retries com backoff e jitter, cache
+  recriavel e estado operacional por fonte.
+- A invalidacao de matches existentes e versionada, com jobs e tentativas
+  persistentes independentes, scheduler paginado por usuario explicito e worker
+  one-shot com revalidacao sob lock.
+- Operacoes privadas usam principal autenticado e uma porta de autenticacao
   substituivel. O bearer local permanece restrito a desenvolvimento e nao e
   autenticacao SaaS.
-- A Etapa 9B1 persiste vinculos OIDC exatos e sessoes opacas com expiracao,
-  revogacao e CSRF; somente hashes dos segredos entram no banco.
-- A Etapa 9B2 integra Authorization Code com PKCE, tentativa server-side de uso
-  unico, validacao local do ID token, cookies seguros e dashboard sem tokens.
-- A Etapa 9C1 entrega imagem OCI nao-root, segredos montados, migration
-  separada, liveness, readiness e template privado endurecido.
-- A Etapa 9C2 entrega backup PostgreSQL criptografado, manifesto auditavel,
-  restore isolado e drill completo no CI.
-- A Etapa 9C3a entrega importacao administrativa de Profile, vinculo OIDC
-  deliberado, preflight remoto limitado e runbook de evidencia.
-- A avaliacao da Etapa 9C3b1 produziu uma candidata GHCR por digest e um
-  template experimental do Render, mas a escolha antecipada de Render e Google
-  OIDC foi substituida pelo ADR-0020. Nao existe manifesto ativo nem recurso
-  externo provisionado.
-- A Etapa 10A (ADR-0022) esta concluida. A politica esta na revisao 3
-  (`deterministic-scorer-3`), com preferencias ponderadas e evidencia curricular
-  separada de objetivos profissionais. Toda mudanca no schema das regras exige
-  nova revisao da politica.
-- A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento. O aceite
-  local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
-  Observabilidade, retencao e expurgo passam da Etapa 9 para a Etapa 10.
-  Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
-  ordem aprovada no roadmap.
+- Vinculos OIDC sao exatos e sessoes sao opacas, com expiracao, revogacao e
+  CSRF; somente hashes dos segredos entram no banco.
+- O fluxo OIDC no navegador usa Authorization Code com PKCE, tentativa
+  server-side de uso unico, validacao local do ID token, cookies seguros e
+  dashboard sem tokens.
+- A imagem OCI roda sem root, com segredos montados, migration separada,
+  liveness, readiness e template privado endurecido.
+- O backup PostgreSQL e criptografado, com manifesto auditavel, restore isolado
+  e drill completo no CI.
+- A importacao administrativa de Profile e o vinculo OIDC sao deliberados; o
+  preflight remoto e limitado e acompanhado de runbook de evidencia.
+- Nenhum manifesto de cloud provisionavel fica ativo no repositorio e nenhum
+  recurso externo e provisionado antes da nova ADR de infraestrutura exigida
+  pelo ADR-0020.
+- O aceite local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou
+  modelos de IA. Nao antecipar Playwright, navegacao por IA ou envio de
+  candidatura fora da ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Coleta externa exige
   `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte local habilitada e
   aprovada. `preflight-private-deployment` acessa somente a origem HTTPS

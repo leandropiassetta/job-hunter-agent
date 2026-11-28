@@ -76,9 +76,9 @@ O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas
 - revalidacao concorrente das dependencias antes de criar uma avaliacao;
 - testes unitarios, de integracao e de contrato.
 
-A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
-local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA. Ainda nao
-fazem parte desta entrega:
+O estado e a sequencia de cada etapa ficam somente em [ROADMAP.md](ROADMAP.md).
+O aceite local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou
+modelos de IA. Ainda nao fazem parte desta entrega:
 
 - deduplicacao heuristica entre fontes;
 - fontes reais adicionais;

@@ -2,18 +2,18 @@
 
 ## 1. Status do documento
 
-Este documento descreve componentes implementados e planejados. A Fase 2, os
-Incrementos 3.1 e 3.2, as Etapas 1 a 8, a Etapa 9A, a Etapa 9B1 e a
-implementacao da Etapa 9B2 implementam dominio, configuracao,
-consolidacao, scoring, descoberta ficticia, Profile versionado, Catalog
-canonico, Matching reproduzivel, interacoes pessoais, API, dashboard local e
-uma primeira fonte publica permitida com sincronizacao operacional, alem da
-fronteira de identidade e do lifecycle persistente de sessoes.
+Este documento descreve componentes implementados e planejados. O estado e a
+sequencia de cada etapa ficam somente em [ROADMAP.md](ROADMAP.md). Os
+componentes implementados incluem dominio, configuracao, consolidacao, scoring,
+descoberta ficticia, Profile versionado, Catalog canonico, Matching
+reproduzivel, interacoes pessoais, API, dashboard local e uma primeira fonte
+publica permitida com sincronizacao operacional, alem da fronteira de
+identidade e do lifecycle persistente de sessoes.
 
 Runtime reproduzivel, segredos, backup e restauracao estao preparados, mas a
-escolha de infraestrutura externa permanece deliberadamente aberta. A Etapa 10
-(MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite local
-(10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA.
+escolha de infraestrutura externa permanece deliberadamente aberta. O aceite
+local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos
+de IA.
 
 ## 2. Diretrizes
 
