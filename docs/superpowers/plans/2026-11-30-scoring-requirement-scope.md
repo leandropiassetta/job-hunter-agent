@@ -31,8 +31,10 @@ sem limite de alcance.
    por `technology_evidence`, `has_job_fundamental` e
    `requests_advanced_english`. Nenhum consumidor reimplementa escopo.
 2. **Classes de ocorrencia.** `EXCLUDED` (proibicao explicita), `NOT_REQUIRED`
-   (ausencia de obrigatoriedade), `OPTIONAL`, `MENTIONED` e `REQUIRED`. A classe
-   `UNDETERMINED` deixa de existir com o alcance ilimitado (decisao 4).
+   (ausencia de obrigatoriedade), `AMBIGUOUS` (qualificador positivo separado
+   da lista, decisao 4), `OPTIONAL`, `MENTIONED` e `REQUIRED`. A classe
+   `UNDETERMINED` deixa de existir com o alcance ilimitado. `AMBIGUOUS` nao e
+   evidencia e nunca e promovida pelo padrao estruturado (decisao 5).
    Precedencia dentro da ocorrencia: proibicao, ausencia de obrigatoriedade,
    opcional, obrigatorio, mencao.
 3. **Ausencia de obrigatoriedade versus proibicao.** Ambas retiram a
@@ -84,10 +86,16 @@ sem limite de alcance.
      somente se for a ultima (ou seguida apenas do substantivo da forma
      partida); palavras coladas ao termo sem separador bloqueiam a heranca
      daquele lado, como antes.
-   - **Qualificador apos virgula.** `Kotlin, a plus` e `Python, not required`
-     aplicam o qualificador restritivo (opcional ou sem obrigatoriedade) a
-     lista que o precede; `..., required` apos virgula e ambiguo e e ignorado,
-     para que ambiguidade nunca se torne obrigatoriedade.
+   - **Qualificador separado da lista (PLAN-003, chamada 8).** Depois de
+     virgula, `Kotlin, a plus` e `Python, not required` aplicam o qualificador
+     restritivo (opcional ou sem obrigatoriedade) a lista que o precede. Um
+     qualificador positivo depois de qualquer separador (`, required`,
+     `, mandatory`, `, essential`, `, obrigatorio`, `, exigido`, `/ required`,
+     `, and required`) e ambiguo: a ocorrencia que ele alcanca, sem outro
+     qualificador aplicavel, e `AMBIGUOUS`, nunca evidencia nem obrigatoria,
+     em descricao e em requisitos estruturados. Um qualificador explicito de
+     abertura (`Requirements:`, `Nice to have:`, `No experience with`)
+     continua prevalecendo.
 5. **Cabecalhos em requisitos estruturados.** Em `job.requirements`, um item
    sem termo reconhecido que seja somente um cabecalho conhecido (com ou sem
    `:`) define o modo dos itens seguintes ate o proximo cabecalho:
@@ -106,7 +114,8 @@ sem limite de alcance.
    desconhecido sem `:` nao e distinguivel de um item comum e mantem o modo
    anterior; limitacao registrada no roadmap. O padrao dos itens
    estruturados continua obrigatorio. O modo so altera ocorrencias classificadas
-   como `MENTIONED`; qualificadores da propria oracao prevalecem.
+   como `MENTIONED`; qualificadores da propria oracao prevalecem, e
+   `AMBIGUOUS` nunca e promovida.
 6. **Descricao.** Na descricao, qualificadores valem somente na oracao, e
    `MENTIONED` nunca vira `REQUIRED`. Cabecalhos de descricao nao se propagam
    entre linhas: a conversao HTML do Greenhouse coloca cada elemento, inclusive
@@ -179,7 +188,9 @@ sem limite de alcance.
 | `No experience with <60 itens> or Python is required.` | Python sem obrigatoriedade |
 | `Nice to have: <60 itens>, Python is required` | Python obrigatorio (local prevalece) |
 | `Kotlin, a plus`; `Python, not required` | opcional; sem obrigatoriedade |
-| `Python, <12 itens>, required` | o `required` apos virgula e ignorado: mencao (padrao estruturado obrigatorio) |
+| `Python, <12 itens>, required` e `Python, required` (descricao e estruturado) | `AMBIGUOUS`: nem requisito, nem indicio, nem fundamento, nem ingles |
+| idem com `, mandatory`, `, essential`, `, obrigatorio`, `, exigido`, `/ required` e `, and required` | `AMBIGUOUS` |
+| `Requirements: tool0, Python, required`; `Nice to have: tool0, Python, required` | obrigatorio; opcional (abertura explicita prevalece) |
 | `Nice to have:` na descricao seguido de linha `Kotlin` | Kotlin somente mencao, nunca obrigatorio |
 | `Required: Java`; `Requisitos obrigatorios: Python, Django`; `Python is a must` | obrigatorios |
 | `Nice to have: Kotlin, advanced English.` | sem risco de ingles nem revisao |
@@ -195,8 +206,8 @@ sem limite de alcance.
 4. Desempenho: oracao com 8.000 ocorrencias (64 mil caracteres) abaixo de
    0,5 s e crescimento linear (dobrar a entrada no maximo triplica o tempo).
 7. Modelo de referencia independente versionado, derivado do texto deste
-   plano, verificado em teste combinatorio (contagens 0 a 13 e 60 em cada
-   lado) e em teste aleatorio com sementes fixas (separador sorteado por
+   plano, verificado em teste combinatorio (contagens 0, 1, 2, 12, 13 e 60 em
+   cada lado) e em teste aleatorio com sementes fixas (separador sorteado por
    intervalo, itens de 1 a 3 palavras, qualificador ligado por espaco,
    virgula ou verbo, listas de ate 60 itens).
 8. Simplicidade estrutural demonstrada no registro: um unico mecanismo de
