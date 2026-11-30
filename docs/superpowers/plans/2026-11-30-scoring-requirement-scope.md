@@ -1,0 +1,138 @@
+# Escopo de requisitos no scoring (SCORE-001 e SCORE-002) - Plano
+
+Corrige os findings da revisao retrospectiva da 10A
+([registro](../../work/2026-11-30-scoring-retrospective-review.md)). Altera a
+politica efetiva de scoring, logo passa pelo Codex antes da implementacao
+(secao 5 de `docs/ENGINEERING_WORKFLOW.md`).
+
+## Contexto
+
+`src/job_hunter/scoring/job_requirements.py` classifica cada ocorrencia de um
+termo (tecnologia, fundamento ou exigencia de ingles) olhando apenas o texto
+imediatamente antes e depois dela. Consequencias confirmadas:
+
+- SCORE-001: qualificadores nao alcancam os demais itens de uma lista
+  coordenada; todo item `MENTIONED` de `job.requirements` vira `REQUIRED`,
+  inclusive itens opcionais ou negados; `No Java or Python experience is
+  required.` produz requisitos; listas opcionais com ingles avancado exigem
+  revisao humana e reduzem a prioridade.
+- SCORE-002: `Required: Java`, `Requisitos obrigatorios: Python` e
+  `Python is a must` nao sao reconhecidos como obrigatorios.
+
+## Decisoes
+
+1. **Classificador unico.** Uma funcao publica do modulo classifica as
+   ocorrencias de um conjunto de termos em uma sequencia de textos e e usada
+   por `technology_evidence`, `has_job_fundamental` e
+   `requests_advanced_english`. Nenhum consumidor reimplementa escopo.
+2. **Classes de ocorrencia.** `EXCLUDED` (proibicao explicita), `NOT_REQUIRED`
+   (ausencia de obrigatoriedade), `OPTIONAL`, `MENTIONED` e `REQUIRED`.
+   Precedencia dentro da ocorrencia: proibicao, ausencia de obrigatoriedade,
+   opcional, obrigatorio, mencao.
+3. **Ausencia de obrigatoriedade versus proibicao.** Ambas retiram a
+   ocorrencia de requisitos, indicios de stack, aderencia direta, fundamentos e
+   ingles, como hoje. Nenhuma vira requisito nem penalidade: a ausencia de
+   obrigatoriedade (`not required`, `No X experience is required`,
+   `nao e necessario`, `dispensa experiencia`) nao e lida como proibicao, e a
+   proibicao (`not looking for`, `we do not use`, `nao utilizamos`,
+   `nao trabalhamos com`, `this is not a ... role`) passa a ser reconhecida em
+   vez de contar como mencao. Penalizar quem possui uma tecnologia proibida
+   exigiria regra de politica nova e fica fora do escopo.
+4. **Escopo de lista na oracao.** A oracao continua delimitada por `.`, `;`,
+   `!`, `?` e quebra de linha; nenhum qualificador atravessa esse limite.
+   Itens coordenados sao separados por `,`, `/`, `or`, `and`, `ou`, `e`,
+   `and/or` e `e/ou`, com no maximo 3 palavras por item precedente.
+   - Prefixo (por exemplo `Nice to have:`, `Required:`, `No experience with`,
+     `not looking for`) vale para todos os itens seguintes da lista.
+   - Sufixo (por exemplo `are required`, `is a plus`, `are not required`,
+     `sao obrigatorios`) vale para os itens anteriores somente quando o verbo e
+     plural ou ausente, ou quando todos os conectores sao disjuntivos (`or`,
+     `ou`, `/`); com verbo singular apos conjuncao aditiva, vale somente para o
+     termo adjacente (`We use Java, and Python is required` torna obrigatorio
+     somente Python). Em portugues, `e` normalizado e ambiguo entre "e" e "e"
+     acentuado; a regra conservadora acima se aplica.
+   - Forma partida `No <lista> experience|knowledge|proficiency` marca todos os
+     itens como ausencia de obrigatoriedade.
+5. **Cabecalhos em requisitos estruturados.** Em `job.requirements`, um item
+   sem termo reconhecido que seja somente um cabecalho conhecido (com ou sem
+   `:`) define o modo dos itens seguintes ate o proximo cabecalho:
+   opcional (`Nice to have`, `Diferenciais`, `Desejavel`, `Bonus`,
+   `Preferred qualifications`), obrigatorio (`Requirements`, `Requisitos`,
+   `Requisitos obrigatorios`, `Required`, `Required skills`, `Must have`,
+   `Minimum qualifications`, `Obrigatorio`) ou sem obrigatoriedade
+   (`Not required`, `Nao obrigatorio`). Qualquer outro item sem termo terminado
+   em `:` e um cabecalho neutro e restaura o padrao. O padrao dos itens
+   estruturados continua obrigatorio. O modo so altera ocorrencias classificadas
+   como `MENTIONED`; qualificadores da propria oracao prevalecem.
+6. **Descricao.** Na descricao, qualificadores valem somente na oracao, e
+   `MENTIONED` nunca vira `REQUIRED`. Cabecalhos de descricao nao se propagam
+   entre linhas: a conversao HTML do Greenhouse coloca cada elemento, inclusive
+   negrito inline, em linha propria, entao secoes por linha seriam inferencia
+   pouco confiavel. Limitacao registrada no roadmap.
+7. **SCORE-002.** Formas obrigatorias acrescentadas: prefixos `Required:`,
+   `Required skills|qualifications|experience|technologies:`, `Must-have(s):`,
+   `Requisitos obrigatorios:`, `Requisitos minimos:`, `Obrigatorios:`;
+   sufixos `is a must`, `(is|are) essential`, `(e|sao) essencia(l|is)`,
+   `(e|sao) indispensave(l|is)`, plurais `obrigatori(o|a)s` e `exigid(o|a)s`.
+8. **Agregacao inalterada.** Por termo, vale a maior classe positiva entre as
+   ocorrencias (`OPTIONAL < MENTIONED < REQUIRED`); ocorrencias negativas nao
+   contribuem. `mentioned`, `stack_hints` e `required` mantem o significado.
+9. **Versionamento.** O vocabulario de qualificadores e codigo do algoritmo,
+   nao regra configuravel; o schema e o conteudo das regras nao mudam, logo a
+   politica permanece na revisao 3 e o algoritmo passa a
+   `deterministic-scorer-4`. A invalidacao existente
+   (`ALGORITHM_CHANGED`, ADR-0012) reavalia os matches em novas avaliacoes
+   append-only, preservando o historico. Adendo na ADR-0022.
+10. **Seguranca de desempenho.** As expressoes de lista sao limitadas por
+    item e ancoradas; um teste com oracao longa sem pontuacao garante tempo
+    linear pratico.
+
+## Criterios de aceite
+
+1. Matriz adversarial, com dados ficticios, em descricao e em requisito
+   estruturado, cobrindo tecnologias, fundamentos e ingles:
+
+| Texto | Esperado |
+|---|---|
+| `Nice to have: Kotlin, Scala` (estruturado) | nenhum requisito; ambos opcionais |
+| `Nice to have: Python, Java and Go.` | nenhum requisito nem indicio de stack |
+| `Python, Java and Go are required.` | os tres obrigatorios |
+| `Kotlin or Ruby is a plus` (estruturado) | ambos opcionais |
+| `No Java or Python experience is required.` (ambos) | nenhum requisito, indicio ou aderencia |
+| `No experience with Java or Python is required.` | idem |
+| `Java is not required, Python is mandatory.` | somente Python obrigatorio |
+| `We use Java, and Python is required.` | Python obrigatorio; Java somente mencao |
+| `Not looking for Java developers; Python required` | Java excluido; Python obrigatorio |
+| `Nice to have:` seguido do item `Kotlin` (estruturado) | Kotlin opcional |
+| `Nice to have:`, `Kotlin`, `Requirements:`, `Python` (estruturado) | Kotlin opcional; Python obrigatorio |
+| `Nice to have:`, `Kotlin`, `Responsibilities:`, `Python` (estruturado) | Python volta ao padrao obrigatorio |
+| `Nice to have:` na descricao seguido de linha `Kotlin` | Kotlin somente mencao, nunca obrigatorio |
+| `Required: Java`; `Requisitos obrigatorios: Python, Django`; `Python is a must` | obrigatorios |
+| `Nice to have: Kotlin, advanced English.` | sem risco de ingles nem revisao |
+| `Nice to have: Kotlin, aws` | `cloud` nao e fundamento exigido |
+
+2. Regressao de impacto: o cenario ficticio da Missao 15 com ingles em lista
+   opcional mantem a prioridade e a recomendacao do baseline, sem revisao
+   humana; lacunas obrigatorias falsas e `recommended_despite_stack_difference`
+   falso nao ocorrem.
+3. Todos os testes existentes continuam validos, exceto a assercao da versao do
+   algoritmo, atualizada para `deterministic-scorer-4`.
+4. Teste de desempenho com oracao longa.
+5. Gates completos: `ruff check`, `ruff format --check`, `mypy`, `pytest` com
+   PostgreSQL obrigatorio. Sem migration.
+6. Documentacao: adendo na ADR-0022, limitacoes da 10A atualizadas no
+   roadmap.
+
+## Fora do escopo
+
+Penalidade para tecnologia proibida, secoes da descricao por linha, nova
+revisao da politica, mudanca na ferramenta `codex_review`, plano V2 e 10B.
+
+## Tarefas (TDD)
+
+1. Testes da matriz para o classificador e para os tres consumidores
+   (vermelho); implementar escopo de lista e as novas formas (verde).
+2. Testes de cabecalhos estruturados (vermelho); implementar modo de secao
+   (verde).
+3. Testes de impacto no scorer e de desempenho; ajustar a versao do algoritmo.
+4. ADR-0022, roadmap, gates e registro.
