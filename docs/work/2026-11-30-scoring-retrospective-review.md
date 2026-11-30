@@ -1,10 +1,12 @@
 # Revisao retrospectiva do scoring da 10A
 
-- Status: `READY_FOR_REVIEW` (Missao 15)
+- Status: `CHANGES_REQUESTED` (Missao 15, chamada 1): o scoring de `7eae9f1`
+  tem um finding `IMPORTANT` confirmado; a correcao depende de autorizacao do
+  Product Owner
 - Branch: `agent/saas-mvp`
 - Base do runner: `791397e687c9f801f601bbb9ee4059cd7a236bae` (ultimo SHA
   publicado, CI verde)
-- Candidato do runner: informado no handoff (commit que introduz este registro)
+- Candidato do runner: `ae29cc117781eecaf3ec252506699b10fa76b113`
 - Ultimo SHA aprovado: nenhum neste incremento
 
 ## Objetivo e autorizacao
@@ -103,14 +105,58 @@ Nao executados:
 
 | Chamada | Intervalo do runner | Parecer |
 |---|---|---|
-| 1 | `791397e687c9f801f601bbb9ee4059cd7a236bae..<candidato do runner>` | pendente |
+| 1 | `791397e687c9f801f601bbb9ee4059cd7a236bae..ae29cc117781eecaf3ec252506699b10fa76b113` | status `ACCEPTED`, veredito `CHANGES_REQUESTED` sobre o scoring de `7eae9f1`; SCORE-001 `IMPORTANT`; 343 s; 140.190 tokens; `codex-cli 0.172.0`, `gpt-5.6-sol`, esforco `high`; preflight do sandbox aprovado; resposta revalidada pelo validador da ferramenta e recusada contra os SHAs historicos |
+
+`ACCEPTED` confirma somente o contrato; o merito foi verificado pelo executor
+(secao "Findings"). O revisor nao executou a suite (o clone nao contem `.venv`,
+arquivo ignorado) e reproduziu a logica isoladamente; os gates acima cobrem a
+suite. A chamada 2 nao foi usada: a correcao nao esta autorizada nesta missao.
 
 ## Findings
 
-Nenhum ate a chamada 1.
+| Id | Severidade | Evidencia | Disposicao |
+|---|---|---|---|
+| SCORE-001 | `IMPORTANT` | `src/job_hunter/scoring/job_requirements.py:85` (`_positive_mentions`) avalia so o texto imediatamente antes e depois de cada termo; qualificadores de opcional, obrigatorio e negacao nao se propagam a lista coordenada, e as linhas 128-130 promovem a `REQUIRED` todo item `MENTIONED` de `job.requirements`. Reproduzido pelo executor com dados ficticios: requisito `Nice to have: Kotlin, Scala` gera lacuna obrigatoria de Scala; `No Kotlin or Scala experience is required.` gera lacunas obrigatorias das duas; ambos ligam `recommended_despite_stack_difference`; `Nice to have: Kotlin, advanced English.` na descricao reduz a prioridade de 80 para 74, muda a recomendacao de `high_priority` para `review` e exige revisao humana; o mesmo vale para fundamentos (`Nice to have: Kotlin, aws`). Viola a revisao 3 da ADR-0022 | confirmado; `PENDING`: correcao no proximo incremento autorizado |
+| SCORE-002 | `MINOR` | Identificado pelo executor, nao avaliado pelo Codex: cabecalhos comuns de obrigatoriedade nao sao reconhecidos (`Required: Java`, `Requisitos obrigatorios: Python`, `Python is a must`), entao requisitos explicitos deixam de gerar lacuna. Parcialmente coberto pela limitacao conhecida da 10A ("formatos reconhecidos") | `PENDING`: avaliar junto com SCORE-001, no mesmo modulo |
+
+Verificados pelo executor sem finding: invalidacao pela troca de algoritmo e
+politica; hash de entrada sem o instante de reverificacao; guardas de catalogo
+identicas nos adaptadores em memoria e PostgreSQL; projecao do scorer e consulta
+do dashboard escolhem a mesma observacao corrente; objetivos de cargo fora do
+texto de evidencia; contrato e salario comparaveis sem exclusao e sem misturar
+pretensao e salario anunciado; remoto Brasil sempre analisado.
+
+## Plano de correcao proposto
+
+Sujeito a autorizacao; muda a politica de scoring, logo o plano passa pelo
+Codex antes da implementacao (secao 5 do workflow).
+
+1. Interpretar o escopo do qualificador sobre a lista coordenada inteira
+   (prefixos como `Nice to have:`, `Required:`, `No ... experience`; sufixos
+   como `are required`, `is a plus`, `not required`) em funcao unica usada por
+   tecnologias, fundamentos e ingles.
+2. Em `job.requirements`, herdar o contexto de um item que seja apenas
+   cabecalho e promover a `REQUIRED` somente itens nao opcionais e nao negados.
+3. Reconhecer os cabecalhos de SCORE-002 em portugues e ingles.
+4. Testes adversariais parametrizados (descricao e requisitos estruturados,
+   portugues e ingles) para tecnologias, fundamentos e ingles.
+5. Novo algoritmo `deterministic-scorer-4`, nova revisao da politica se as
+   regras mudarem e adendo na ADR-0022; a invalidacao existente reavalia os
+   matches preservando o historico.
+
+## Aprendizados
+
+- Revisao retrospectiva com a ferramenta exige separar o alvo historico do
+  intervalo do runner (`base` publicado e candidato com o handoff); o parecer
+  fica vinculado ao runner e o registro define a semantica do veredito.
+  Destino: este registro; vira regra em `docs/CODEX_REVIEW.md` no proximo
+  incremento que alterar a ferramenta, junto com DOC-001.
+- O clone isolado nao contem `.venv`, entao o revisor nao executa a suite e
+  depende dos gates do executor. Destino: mesmo destino do item anterior.
 
 ## Proxima acao
 
-Chamada 1: revisao retrospectiva pela ferramenta. Validar o parecer, confirmar
-cada finding e registrar as evidencias sem alterar o scoring; aguardar
-autorizacao do Product Owner para o incremento de correcao.
+Aguardar autorizacao do Product Owner para o incremento de correcao de
+SCORE-001 e SCORE-002. Sem push nesta missao. Orcamento: 1 de 2 chamadas
+usadas; o ledger da missao recusa nova revisao do mesmo candidato apos
+`CHANGES_REQUESTED`.
