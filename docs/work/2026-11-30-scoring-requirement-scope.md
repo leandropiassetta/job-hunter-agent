@@ -26,7 +26,7 @@ Corrigir SCORE-001 e SCORE-002, confirmados na Missao 15
 
 [Plano e criterios de aceite](../superpowers/plans/2026-11-30-scoring-requirement-scope.md).
 
-## Foco da revisao do plano
+## Foco da revisao do plano (chamada 1)
 
 Correcao e completude das decisoes 2 a 9 frente a SCORE-001, SCORE-002,
 ADR-0022 (revisao 3) e ADR-0012; riscos de propagacao indevida entre itens,
@@ -46,7 +46,8 @@ candidato.
 
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
-| 1 (plano) | `afe7da4a13b780544ba7e0cea79c8fbf45014fb0..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 1 (plano) | `afe7da4a13b780544ba7e0cea79c8fbf45014fb0..46f776aee3de517572203886b98f2c991acd773f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 `IMPORTANT`; versionamento (algoritmo 4, politica na revisao 3) aceito; 242 s; 76.226 tokens; 9 comandos |
+| 2 (plano, delta) | `46f776aee3de517572203886b98f2c991acd773f..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
@@ -54,12 +55,20 @@ candidato.
 |---|---|---|---|
 | SCORE-001 | `IMPORTANT` | ver registro da Missao 15 | `PENDING` |
 | SCORE-002 | `MINOR` | ver registro da Missao 15 | `PENDING` |
+| PLAN-001 | `IMPORTANT` | Prefixo herdado pela lista dominava qualificador local posterior (`Nice to have: Java, Python is required` deixava Python opcional); reproduzido pelo executor no rascunho | corrigido no plano (decisao 4, qualificador local prevalece) e na matriz; revisao do delta na chamada 2 |
+| PLAN-002 | `IMPORTANT` | Modo de cabecalho atravessava secao sem `:` (`Responsibilities`); reproduzido pelo executor no rascunho | corrigido no plano (decisao 5, cabecalhos neutros com e sem `:` em ingles e portugues) e na matriz; revisao do delta na chamada 2 |
 
 ## Consumo
 
 Baseline (Missao 15, revisao retrospectiva sem plano previo): 140.190 tokens,
 343 s, 33 comandos. Comparacoes somente entre chamadas de natureza equivalente.
 
+| Chamada | Escopo | Tokens | Duracao | Comandos | Economia observada |
+|---|---|---|---|---|---|
+| 1 | plano (documento) com foco nos arquivos afetados | 76.226 | 242 s | 9 | foco dirigido evitou exploracao ampla; nao equivalente ao baseline (plano versus codigo historico) |
+
 ## Proxima acao
 
-Chamada 1: revisao do plano.
+Chamada 2: revisao do delta do plano (PLAN-001 e PLAN-002). Esforco `medium`:
+delta pequeno e localizado, com a chamada 3 reservada para o candidato em
+esforco `high`. Sem `APPROVED` do plano, a implementacao nao e submetida.

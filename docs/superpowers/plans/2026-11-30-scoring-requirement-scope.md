@@ -53,6 +53,20 @@ imediatamente antes e depois dela. Consequencias confirmadas:
      acentuado; a regra conservadora acima se aplica.
    - Forma partida `No <lista> experience|knowledge|proficiency` marca todos os
      itens como ausencia de obrigatoriedade.
+   - **Qualificador local prevalece sobre o herdado (PLAN-001).** Um
+     qualificador e local quando nao ha itens entre ele e o termo (prefixo
+     imediatamente antes, sufixo imediatamente depois ou a forma partida) e
+     herdado quando chega ao termo atraves da lista. Havendo qualificador
+     local, somente os locais contam; a precedencia da decisao 2 desempata
+     apenas qualificadores do mesmo alcance. Itens de lista nao contem verbo
+     (`is`, `are`, `sao`, `e`), negacao (`not`, `nao`) nem conectores, entao um
+     item com predicado proprio encerra a lista e os itens seguintes nao herdam
+     o prefixo anterior. Exemplos: `Nice to have: Java, Python is required`
+     torna Java opcional e Python obrigatorio; `We do not use Java, Python
+     required` exclui Java e torna Python obrigatorio.
+   - Cada ocorrencia inspeciona no maximo 600 caracteres antes e depois e
+     listas de ate 12 itens, o que basta para um qualificador com lista e
+     mantem o custo linear.
 5. **Cabecalhos em requisitos estruturados.** Em `job.requirements`, um item
    sem termo reconhecido que seja somente um cabecalho conhecido (com ou sem
    `:`) define o modo dos itens seguintes ate o proximo cabecalho:
@@ -60,8 +74,16 @@ imediatamente antes e depois dela. Consequencias confirmadas:
    `Preferred qualifications`), obrigatorio (`Requirements`, `Requisitos`,
    `Requisitos obrigatorios`, `Required`, `Required skills`, `Must have`,
    `Minimum qualifications`, `Obrigatorio`) ou sem obrigatoriedade
-   (`Not required`, `Nao obrigatorio`). Qualquer outro item sem termo terminado
-   em `:` e um cabecalho neutro e restaura o padrao. O padrao dos itens
+   (`Not required`, `Nao obrigatorio`). Restauram o padrao (PLAN-002): todo
+   item terminado em `:` que nao seja cabecalho conhecido e os cabecalhos
+   neutros de secao conhecidos, com ou sem `:`, em ingles (`Responsibilities`,
+   `What you will do`, `What you'll do`, `About the role`, `About you`,
+   `About us`, `Benefits`, `Perks`, `What we offer`, `Our stack`,
+   `Tech stack`) e em portugues (`Responsabilidades`, `Atividades`,
+   `Atribuicoes`, `O que voce vai fazer`, `Sobre a vaga`, `Sobre voce`,
+   `Sobre nos`, `Beneficios`, `O que oferecemos`, `Nossa stack`). Um cabecalho
+   desconhecido sem `:` nao e distinguivel de um item comum e mantem o modo
+   anterior; limitacao registrada no roadmap. O padrao dos itens
    estruturados continua obrigatorio. O modo so altera ocorrencias classificadas
    como `MENTIONED`; qualificadores da propria oracao prevalecem.
 6. **Descricao.** Na descricao, qualificadores valem somente na oracao, e
@@ -106,6 +128,14 @@ imediatamente antes e depois dela. Consequencias confirmadas:
 | `Nice to have:` seguido do item `Kotlin` (estruturado) | Kotlin opcional |
 | `Nice to have:`, `Kotlin`, `Requirements:`, `Python` (estruturado) | Kotlin opcional; Python obrigatorio |
 | `Nice to have:`, `Kotlin`, `Responsibilities:`, `Python` (estruturado) | Python volta ao padrao obrigatorio |
+| `Nice to have:`, `Kotlin`, `Responsibilities`, `Python` (estruturado) | idem, sem `:` |
+| `Diferenciais`, `Kotlin`, `Responsabilidades`, `Python` (estruturado) | idem, em portugues |
+| `Nice to have: Java, Python is required` | Java opcional; Python obrigatorio |
+| `Diferencial: Java, Python e obrigatorio` (acentuado no texto real) | Java opcional; Python obrigatorio |
+| `No Java experience required, Python required` | Java sem obrigatoriedade; Python obrigatorio |
+| `We do not use Java, Python required` | Java excluido; Python obrigatorio |
+| `Nao utilizamos Java, Python obrigatorio` (acentuado no texto real) | Java excluido; Python obrigatorio |
+| `Nice to have: Java, Python is required, Go` | Go nao herda o opcional (somente mencao) |
 | `Nice to have:` na descricao seguido de linha `Kotlin` | Kotlin somente mencao, nunca obrigatorio |
 | `Required: Java`; `Requisitos obrigatorios: Python, Django`; `Python is a must` | obrigatorios |
 | `Nice to have: Kotlin, advanced English.` | sem risco de ingles nem revisao |
