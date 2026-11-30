@@ -1,6 +1,6 @@
 # Validacao funcional do matching (19A)
 
-- Status: `READY_FOR_REVIEW` (Missao 19, lote 19A e 19B)
+- Status: `READY_FOR_REVIEW` (Missao 19, lote 19A e 19B; delta da chamada 1)
 - Branch: `agent/saas-mvp`
 - Base: `accf654b934246a7b7926368ee158957f2c17377` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -13,11 +13,20 @@ ficticios, e registrar falsos positivos, falsos negativos e limitacoes, sem
 declarar aceite comercial nem piloto. Incremento somente documental: nenhuma
 alteracao de codigo, testes ou configuracao.
 
-- 2026-11-30 (Missao 19): o Product Owner autorizou o lote 19A e 19B (secao 14
-  do workflow), ate 2 chamadas ao Codex para 19A, push e CI de cada incremento
-  aprovado. Dados reais somente se ja disponiveis localmente e autorizados;
-  nenhum dado pessoal ao Codex; interromper o lote diante de defeito
-  importante.
+- 2026-11-30 (Missao 19): o Product Owner autorizou um lote (secao 14 do
+  workflow), em ordem:
+  1. 19A, este incremento: validacao funcional do `deterministic-scorer-4` pelo
+     fluxo disponivel, com dados ficticios, ate 2 chamadas ao Codex;
+  2. 19B, somente apos 19A concluido com CI verde: proposta de reconciliacao de
+     `docs/JOB_HUNTER_ARCHITECTURE_V2_PLAN.md` com a arquitetura vigente,
+     roadmap consolidado proposto e decisoes estrategicas pendentes, sem
+     substituir ADRs nem alterar a sequencia normativa, ate 3 chamadas.
+  Orcamento total do lote: 5 chamadas, respeitando os limites individuais.
+  Push e verificacao do CI autorizados para cada incremento aprovado do lote.
+  Dados reais somente se ja disponiveis localmente e autorizados; nenhum dado
+  pessoal ao Codex; interromper o lote diante de defeito importante. O lote
+  nao autoriza merge, deploy, servicos, despesas, candidaturas reais nem
+  funcionalidades da V2 nao aprovadas.
 
 ## Especificacao e criterios de aceite
 
@@ -90,6 +99,8 @@ Persistencia e historico:
 | F19A-001 | `MINOR` | Em s04, Kotlin, apenas estudado no perfil e opcional na vaga, aparece em "Pontos fortes" (`technology:kotlin`) e soma 8 pontos de aderencia direta: a aderencia direta usa todas as competencias com evidencia (`validated_skill_names()`), inclusive estudo, enquanto as lacunas usam somente a evidencia profissional. Comportamento anterior ao algoritmo 4; nao inventa experiencia, mas a explicacao nao distingue estudo de experiencia profissional | `DEFERRED`: backlog de calibracao (ponderar a aderencia direta pelo tipo de evidencia e rotular a origem na explicacao), com revisao da politica |
 | F19A-002 | `MINOR` | Em s09, vaga presencial fora das localidades aceitas e com presencial desabilitado recebe `recommended` (60,0): o peso da localidade reduz pouco a prioridade. Preferencias sao nao eliminatorias por regra, mas a recomendacao pode surpreender o usuario | `DEFERRED`: backlog de calibracao de pesos e limiares por usuario, a validar no aceite com dados reais |
 
+| F19A-003 | `IMPORTANT` | O registro nao inscrevia integralmente o lote (ordem, escopo de 19B, limites de 2 e 3 chamadas e total de 5), exigido pela secao 14 em cada registro | corrigido na secao "Objetivo e autorizacao"; revisao na chamada 2 |
+
 Falsos negativos: nenhum observado nos cenarios. Falsos positivos: F19A-001 e
 F19A-002, ambos de calibracao, sem violacao das regras permanentes.
 
@@ -118,9 +129,11 @@ e arquivos alterados somente em `docs/`: todos conferidos, sem ocorrencias.
 
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
-| 1 | `accf654b934246a7b7926368ee158957f2c17377..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+| 1 | `accf654b934246a7b7926368ee158957f2c17377..c715781488efd4c5587288be039d8d820f08ca7b` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: cenarios e conclusoes coerentes com ADR-0022, plano e scorer; F19A-001 e F19A-002 confirmados como `MINOR`; F19A-003 `IMPORTANT`; 138 s; 68.107 tokens; 10 comandos; runner PID 34046; resposta revalidada |
+| 2 | `c715781488efd4c5587288be039d8d820f08ca7b..<candidato do handoff>` | `gpt-5.6-sol`, `low` | pendente |
 
 ## Proxima acao
 
-Chamada 1: revisao do candidato (esforco `medium`: documentacao sem mudanca de
-regra, secao 13). Com `APPROVED`, publicar, verificar o CI e seguir para 19B.
+Chamada 2, ultima de 19A: revisao do delta (esforco `low`: texto do registro
+alinhado ao lote ja inscrito e revisado no roadmap). Com `APPROVED`, publicar,
+verificar o CI e seguir para 19B.
