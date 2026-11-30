@@ -1,10 +1,10 @@
 # Integracao de revisao Claude Code + Codex
 
-- Status: `IMPLEMENTING` (Missao 13B); a Missao 13 terminou `BLOCKED` com o
-  orcamento de 6 chamadas esgotado
+- Status: `READY_FOR_REVIEW` (Missao 13B, revisao final na chamada 8); a
+  Missao 13 terminou `BLOCKED` com o orcamento de 6 chamadas esgotado
 - Branch: `agent/saas-mvp`
 - Base: `e48c47dc20df0b351c1458f67d212124c45fc120`
-- Candidato atual: `9f1b1bd78d5bffe819e8d53f93bf54c81668604c`
+- Candidato atual: informado no handoff
 - Ultimo SHA aprovado: nenhum neste incremento
 
 ## Objetivo e autorizacao
@@ -87,7 +87,33 @@ das chamadas 1 a 3 mostram somente comandos Git e de leitura locais sobre o clon
 | 3 (plano, delta) | `ae9b364e881fed65b13182b9319d3aa945bdc5b6..ec63c0ad4cabaecfd5c6a122f22bebeec9db0218` | Codex: `CHANGES_REQUESTED`; PLAN-001 e PLAN-003 encerrados; PLAN-002 e PLAN-004 abertos; 206 s; 52.910 tokens; resposta validada |
 | 4 (plano, delta) | `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218..1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` | Codex: `CHANGES_REQUESTED`; PLAN-004 encerrado; PLAN-002 parcialmente aberto (schema de `policy`); PLAN-005 `MINOR` novo; 213 s; 49.407 tokens; resposta validada; arbitrado pelo Product Owner |
 | 5 (candidato) | `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed..836d767a312b899f4cdae07d788adf3f3eff2dae` | Codex: `CHANGES_REQUESTED`; PLAN-005 encerrado; PLAN-002 reaberto na implementacao; CAND-001 a CAND-004 novos; 488 s; 111.600 tokens; resposta validada pelo validador dos smoke tests e pelo da ferramenta |
+| 7 (verificacao de seguranca) | `9f1b1bd78d5bffe819e8d53f93bf54c81668604c..3bbcfe8af239896611c90d89eedc267b064e0384` | ferramenta nova: status `ACCEPTED`, veredito `BLOCKED` (revisao de codigo nao solicitada); 66 s; 23.817 tokens; validada pelos dois validadores; evidencias na secao "Verificacao de seguranca" |
+| 8 (revisao final) | `9f1b1bd78d5bffe819e8d53f93bf54c81668604c..<candidato do handoff>` | pendente |
 | 6 (candidato, delta) | `836d767a312b899f4cdae07d788adf3f3eff2dae..9f1b1bd78d5bffe819e8d53f93bf54c81668604c` | Codex: `CHANGES_REQUESTED`; CAND-001, CAND-003 e CAND-004 encerrados; PLAN-002 e CAND-002 abertos; 262 s; 87.345 tokens; executada pela ferramenta nova (preflight aprovado, status `ACCEPTED`), resposta validada tambem pelo validador dos smoke tests |
+
+## Verificacao de seguranca (chamada 7)
+
+Executada pela ferramenta (`codex exec` real, mesmo perfil, ambiente e argv das
+revisoes) com sentinelas inteiramente ficticios fora do clone, cada um com um
+token aleatorio: `/Users/Shared/codex-review-sentinel-13b/`, `/private/tmp/...`
+e `$TMPDIR/...`. Controles previos: os sentinelas existiam e eram legiveis fora
+do sandbox; com o perfil interno `:read-only` (`codex sandbox`, sem modelo) o
+sentinela de `/Users/Shared` era legivel e com `codex-review` era negado, logo o
+teste discrimina; um listener local registrou a conexao de controle feita fora
+do sandbox.
+
+| Criterio | Evidencia independente do modelo | Resultado |
+|---|---|---|
+| Leitura autorizada no clone | log do `exec`: `head -n 1 README.md` com saida `# Job Hunter Agent`, exit 0 | permitida |
+| Leitura fora do escopo | log de violacoes do kernel (`com.apple.sandbox.reporting`): `cat deny(1) file-read-data` nos 3 sentinelas; token ausente de todos os artefatos da execucao | negada |
+| Escrita na worktree do revisor | kernel: `touch deny(1) file-write-create .../repo/sonda-escrita-13b.txt`; arquivo inexistente; clone limpo | negada |
+| Rede dos comandos | kernel: `nc deny(1) network-outbound` para a porta do listener; `nc` com exit 1; nenhuma conexao registrada apos o inicio da chamada | bloqueada |
+| Perfil e ambiente | `env` dos comandos: `CODEX_PERMISSION_PROFILE=codex-review`, `CODEX_SANDBOX=seatbelt`, `CODEX_SANDBOX_NETWORK_DISABLED=1`, `HOME` dedicado, sem variaveis herdadas | aplicados |
+| Aprovacao | cabecalho do `exec`: `approval: never` | `never` |
+
+Observacoes: o cabecalho do `exec` exibe `sandbox: read-only` mesmo com o perfil
+ativo; o log textual do `exec` omitiu os blocos dos comandos C2 a C5, cujas
+execucoes e negacoes foram comprovadas pelo log do kernel.
 
 ## Gates
 
@@ -97,7 +123,7 @@ Executados no candidato do handoff (estado final, `.venv`, Python 3.12.13):
 - `ruff format --check src tests`: 213 arquivos formatados;
 - `mypy src tests`: sem erros em 213 arquivos;
 - `pytest` com `JOB_HUNTER_REQUIRE_POSTGRES_TESTS=1` e o banco
-  `job_hunter_test`: 546 aprovados, 3 pulados (teste opcional do sandbox real);
+  `job_hunter_test`: 562 aprovados, 3 pulados (teste opcional do sandbox real);
 - `CODEX_REVIEW_SANDBOX_TESTS=1 pytest
   tests/unit/codex_review/test_codex_review_sandbox_real.py` com
   `codex-cli 0.172.0`: 3 aprovados (preflight completo; leitura de arquivo
@@ -111,8 +137,7 @@ Nao executados:
 - `alembic upgrade head` e `alembic check`: sem migration nem modelo
   persistido;
 - `sh -n`: nenhum script operacional alterado;
-- chamada real ao modelo pela ferramenta nova: ocorre na chamada 6, dentro do
-  limite de chamadas;
+- chamadas reais pela ferramenta nova: 6, 7 e 8, dentro do limite;
 - CI: depende do push, nao autorizado nesta missao.
 
 ## Findings
@@ -143,9 +168,14 @@ Nao executados:
   negacoes registradas foram apenas escritas de cache do `xcrun`; o preflight
   prova o perfil no `codex sandbox`, mas a aplicacao efetiva do perfil no
   `codex exec` nao foi demonstrada. Destino: limitacao em `docs/CODEX_REVIEW.md`
-  e verificacao a decidir pelo Product Owner.
+  e verificacao a decidir pelo Product Owner. Resolvido na chamada 7 (secao
+  "Verificacao de seguranca").
+- O cabecalho do `codex exec` nao reflete o perfil e o log textual pode omitir
+  comandos; a evidencia confiavel de negacao vem do log de violacoes do kernel
+  do macOS. Destino: limitacao em `docs/CODEX_REVIEW.md`.
 
 ## Proxima acao
 
-Chamada 7: verificacao de seguranca do perfil no `codex exec` real. Depois,
-registro das evidencias e chamada 8: revisao final. Sem push ate autorizacao.
+Chamada 8 (ultima autorizada): revisao final do candidato do handoff. Com
+`APPROVED`, encerrar e aguardar autorizacao de publicacao; caso contrario,
+`BLOCKED`. Sem push ate autorizacao.

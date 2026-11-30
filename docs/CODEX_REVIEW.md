@@ -107,7 +107,12 @@ CODEX_REVIEW_SANDBOX_TESTS=1 .venv/bin/pytest tests/unit/codex_review/test_codex
 - Somente macOS: o perfil depende de caminhos e do sandbox do macOS.
 - Nao ha limite rigido de tokens ou custo; o CLI nao oferece esse mecanismo.
   Tokens e duracao sao registrados quando o CLI os informa.
-- O preflight prova o perfil com `codex sandbox`; a mesma configuracao e
-  passada ao `codex exec`, cuja aplicacao efetiva depende do CLI.
+- O preflight prova o perfil com `codex sandbox` antes de cada chamada. A
+  aplicacao no `codex exec` real foi comprovada em 2026-11-30 com
+  `codex-cli 0.172.0` (sentinelas ficticios e log de violacoes do kernel); uma
+  nova versao do CLI exige repetir essa verificacao.
+- O cabecalho do `codex exec` exibe `sandbox: read-only` mesmo com o perfil
+  ativo, e o log textual pode omitir comandos; a evidencia confiavel de negacao
+  e o log de violacoes do sandbox do macOS (`log show`, remetente `Sandbox`).
 - A confianca `/` em `~/.codex/config.toml` continua afetando o uso interativo
   do Codex fora desta ferramenta.
