@@ -135,11 +135,13 @@ sem limite de alcance.
    `deterministic-scorer-4`. A invalidacao existente
    (`ALGORITHM_CHANGED`, ADR-0012) reavalia os matches em novas avaliacoes
    append-only, preservando o historico. Adendo na ADR-0022.
-10. **Desempenho linear.** Cada oracao e lida uma vez por padrao de termos;
-    as passagens sobre a estrutura sao lineares no numero de elementos e o
-    filtro de sobreposicao usa busca binaria. Os limites operacionais de
-    entrada existentes (por exemplo, `max_response_bytes` do Greenhouse)
-    permanecem; o analisador nao precisa de limite proprio.
+10. **Desempenho linear.** Cada oracao e lida uma vez por padrao de termos.
+    As ocorrencias do termo e os qualificadores ja saem ordenados das buscas;
+    sao combinados por uma fusao linear e percorridos com cursores que so
+    avancam, sem ordenar a oracao nem fazer busca por token, e as duas
+    passagens sobre a estrutura sao lineares no numero de elementos. Os limites
+    operacionais de entrada existentes (por exemplo, `max_response_bytes` do
+    Greenhouse) permanecem; o analisador nao precisa de limite proprio.
 11. **Analisador estrutural unico.** `_structure` le a oracao uma unica vez:
     localiza as ocorrencias do termo e os qualificadores (um vocabulario de
     abertura e um de fechamento, unica definicao do que abre ou fecha uma
@@ -147,13 +149,14 @@ sem limite de alcance.
     conector registrado; `e` seguido de qualificador e verbo, ja absorvido no
     qualificador), palavras e quebras (verbos e negacoes soltos, pontuacao).
     Palavras consecutivas formam segmentos. `_classify` percorre essa estrutura
-    duas vezes: da esquerda para a direita, o qualificador de abertura que
-    alcanca o inicio de cada segmento (local se adjacente, herdado se chega
-    atraves de segmentos de ate 3 palavras ligados por separadores); da direita
-    para a esquerda, o qualificador de fechamento que alcanca o fim de cada
-    segmento, os conectores atravessados e se um substantivo encerra a lista
-    (forma partida `No <lista> experience`). Nao existe outro mecanismo que
-    interprete a lista.
+    duas vezes: primeiro da direita para a esquerda, registrando o
+    qualificador de fechamento que alcanca o fim de cada segmento, os
+    conectores atravessados e se um substantivo encerra a lista (forma partida
+    `No <lista> experience`); depois da esquerda para a direita, determinando o
+    qualificador de abertura que alcanca o inicio de cada segmento (local se
+    adjacente, herdado se chega atraves de segmentos de ate 3 palavras ligados
+    por separadores) e classificando cada ocorrencia nessa mesma passagem. Nao
+    existe outro mecanismo que interprete a lista.
 
 ## Criterios de aceite
 
