@@ -18,10 +18,12 @@ O sistema sera construido como monolito modular por fluxos verticais. Cada incre
 
 Mocks, repositorios em memoria e adaptadores locais continuarao validos para teste e desenvolvimento, mas nao serao tratados como estado operacional de producao. A sequencia aprovada e seus criterios estao em `docs/ROADMAP.md`; as decisoes permanentes estao em `docs/adr/`.
 
-## 2. Estado desta entrega
+## 2. Capacidades implementadas
 
-O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas
-1 a 8. A revisao arquitetural esta formalizada em ADRs:
+Esta secao descreve capacidades do produto, sem acompanhar etapas. O estado, a
+sequencia e as entregas de cada etapa ficam somente em [ROADMAP.md](ROADMAP.md);
+as decisoes arquiteturais estao em `docs/adr/`. O codigo executavel oferece,
+entre outras:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -76,18 +78,13 @@ O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas
 - revalidacao concorrente das dependencias antes de criar uma avaliacao;
 - testes unitarios, de integracao e de contrato.
 
-O estado e a sequencia de cada etapa ficam somente em [ROADMAP.md](ROADMAP.md).
 O aceite local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou
-modelos de IA. Ainda nao fazem parte desta entrega:
-
-- deduplicacao heuristica entre fontes;
-- fontes reais adicionais;
-- heartbeat de jobs, revalidacao HTTP do cache, metricas e alertas;
-- matching inicial automatico para novas oportunidades;
-- Playwright e navegacao por IA;
-- preenchimento ou envio de candidaturas.
-
-Esses componentes continuam dependentes de autorizacao explicita para um novo incremento.
+modelos de IA. Capacidades futuras, como deduplicacao heuristica entre fontes,
+fontes reais adicionais, heartbeat de jobs, revalidacao HTTP do cache, metricas
+e alertas, matching inicial automatico para novas oportunidades, Playwright,
+navegacao por IA e preenchimento ou envio de candidaturas, seguem a sequencia,
+os criterios e os gates do ROADMAP e dependem de autorizacao explicita para um
+novo incremento.
 
 ## 3. Objetivos funcionais futuros
 

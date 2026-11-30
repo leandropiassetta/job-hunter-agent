@@ -59,12 +59,16 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
   e drill completo no CI.
 - A importacao administrativa de Profile e o vinculo OIDC sao deliberados; o
   preflight remoto e limitado e acompanhado de runbook de evidencia.
-- Nenhum manifesto de cloud provisionavel fica ativo no repositorio e nenhum
-  recurso externo e provisionado antes da nova ADR de infraestrutura exigida
-  pelo ADR-0020.
-- O aceite local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou
-  modelos de IA. Nao antecipar Playwright, navegacao por IA ou envio de
-  candidatura fora da ordem aprovada no roadmap.
+- Ate a conclusao do aceite local (10E), nenhum provedor de hospedagem, banco
+  gerenciado, IdP ou modelo de IA e escolhido e nenhum manifesto de cloud
+  provisionavel fica ativo no repositorio (ADR-0020).
+- Depois do aceite, infraestrutura e IA sao decisoes separadas. Cada uma exige
+  nova ADR com a alternativa aprovada e aprovacao humana explicita da
+  alternativa e de seus custos: a de infraestrutura antes de provisionar
+  hospedagem, banco ou identidade; a de IA antes de integrar um modelo ou
+  provedor de IA.
+- Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
+  ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Coleta externa exige
   `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte local habilitada e
   aprovada. `preflight-private-deployment` acessa somente a origem HTTPS
