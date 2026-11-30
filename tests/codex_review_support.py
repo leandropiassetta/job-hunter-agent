@@ -99,7 +99,8 @@ def main():
         print("\n".join(lines))
         sys.exit(behavior.get("preflight_exit", 0))
     output = argv[argv.index("--output-last-message") + 1]
-    open(output, "w").close()
+    if not behavior.get("no_create"):
+        open(output, "w").close()
     for target in (behavior.get("touch"), behavior.get("touch_cwd")):
         if target:
             with open(target, "a") as handle:
@@ -108,6 +109,9 @@ def main():
     if response is not None:
         with open(output, "w") as handle:
             handle.write(response if isinstance(response, str) else json.dumps(response))
+    if behavior.get("response_hex"):
+        with open(output, "wb") as handle:
+            handle.write(bytes.fromhex(behavior["response_hex"]))
     if behavior.get("stale"):
         os.utime(output, (1, 1))
     sys.stderr.write(behavior.get("stderr", "tokens used\n1.234\n"))

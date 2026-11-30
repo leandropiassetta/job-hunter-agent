@@ -185,12 +185,29 @@ def _dump(document: dict[str, Any]) -> bytes:
     return (json.dumps(document, ensure_ascii=True, separators=(",", ":")) + "\n").encode()
 
 
+def _write_all(descriptor: int, data: bytes) -> None:
+    view = memoryview(data)
+    while view:
+        written = os.write(descriptor, view)
+        if written <= 0:
+            raise LedgerRefused("ledger write made no progress")
+        view = view[written:]
+
+
 def _fsync_directory(path: Path) -> None:
     directory = os.open(path.parent, os.O_RDONLY)
     try:
         os.fsync(directory)
     finally:
         os.close(directory)
+
+
+def ensure_ledger_location(path: Path, repository: Path) -> None:
+    """Refuse a ledger whose path or symlink target lies inside the repository."""
+    roots = {Path(os.path.abspath(repository)), Path(os.path.realpath(repository))}
+    candidates = {Path(os.path.abspath(path)), Path(os.path.realpath(path))}
+    if any(candidate.is_relative_to(root) for candidate in candidates for root in roots):
+        raise LedgerRefused(f"ledger must be outside the repository: {path}")
 
 
 def init_ledger(path: Path, header: MissionHeader) -> None:
@@ -204,7 +221,7 @@ def init_ledger(path: Path, header: MissionHeader) -> None:
     except FileExistsError as exc:
         raise LedgerRefused(f"ledger already exists: {path}") from exc
     try:
-        os.write(descriptor, _dump(header.to_json()))
+        _write_all(descriptor, _dump(header.to_json()))
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
@@ -258,11 +275,13 @@ def _parse_result(document: dict[str, Any], expected_call: int) -> ResultRecord:
     if set(document) != _RESULT_KEYS:
         raise LedgerRefused("result keys are not canonical")
     duration = document["duration_s"]
+    status, verdict = document["status"], document["verdict"]
     valid = (
         _is_int(document["call"])
         and document["call"] == expected_call
-        and document["status"] in RESULT_STATUSES
-        and (document["verdict"] is None or document["verdict"] in VERDICTS)
+        and isinstance(status, str)
+        and status in RESULT_STATUSES
+        and (verdict is None or (isinstance(verdict, str) and verdict in VERDICTS))
         and (document["exit_code"] is None or _is_int(document["exit_code"]))
         and isinstance(duration, int | float)
         and not isinstance(duration, bool)
@@ -299,6 +318,14 @@ class Ledger:
             documents = [parse_strict_json(line) for line in content.decode().splitlines()]
         except (UnicodeDecodeError, StrictJSONError) as exc:
             raise LedgerRefused(f"ledger is malformed: {exc}") from exc
+        try:
+            self._load(documents)
+        except LedgerRefused:
+            raise
+        except (TypeError, ValueError, KeyError, AttributeError) as exc:
+            raise LedgerRefused(f"ledger is malformed: {exc}") from exc
+
+    def _load(self, documents: list[Any]) -> None:
         self.header = _parse_header(documents[0])
         for document in documents[1:]:
             if not isinstance(document, dict):
@@ -367,7 +394,7 @@ class Ledger:
 
     def _append(self, document: dict[str, Any]) -> None:
         os.lseek(self._descriptor, 0, os.SEEK_END)
-        os.write(self._descriptor, _dump(document))
+        _write_all(self._descriptor, _dump(document))
         os.fsync(self._descriptor)
 
     def reserve(self, *, base_sha: str, candidate_sha: str, started_at: str) -> int:

@@ -163,3 +163,15 @@ def test_every_status_has_a_distinct_failure_code() -> None:
         "INITIALIZED",
     }
     assert 2 not in EXIT_CODES.values()
+
+
+def test_init_refuses_a_ledger_inside_the_repository(
+    review_repo: ReviewRepo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ledger = review_repo.path / "config" / "local" / "ledger.jsonl"
+
+    code = _init(review_repo, ledger)
+
+    assert code == EXIT_CODES["LEDGER_REFUSED"]
+    assert "outside the repository" in _output(capsys)["errors"][0]
+    assert not ledger.exists()

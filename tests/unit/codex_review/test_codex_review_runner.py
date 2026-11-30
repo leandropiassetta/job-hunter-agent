@@ -466,3 +466,68 @@ def test_run_process_cleans_up_children_left_after_exit(tmp_path: Path) -> None:
 
     assert result.exit_code == 0 and not result.timed_out
     assert _wait_dead(int(pid_file.read_text()))
+
+
+def test_response_file_never_created_is_rejected(
+    review_repo: ReviewRepo,
+    fake_codex: FakeCodex,
+    review: Callable[..., runner_module.ReviewOutcome],
+) -> None:
+    fake_codex.configure(no_create=True)
+
+    outcome = review()
+
+    assert outcome.status == "RESPONSE_REJECTED"
+    assert "was not created" in outcome.errors[0]
+
+
+def test_non_utf8_response_is_rejected_without_traceback(
+    review_repo: ReviewRepo,
+    fake_codex: FakeCodex,
+    review: Callable[..., runner_module.ReviewOutcome],
+    tmp_path: Path,
+) -> None:
+    fake_codex.configure(response_hex="7b22ff22fe7d")
+
+    outcome = review()
+
+    assert outcome.status == "RESPONSE_REJECTED"
+    assert "UTF-8" in outcome.errors[0]
+    assert _ledger_lines(tmp_path)[-1]["status"] == "RESPONSE_REJECTED"
+
+
+def test_preexisting_response_is_refused_before_any_reservation(
+    review_repo: ReviewRepo,
+    fake_codex: FakeCodex,
+    review: Callable[..., runner_module.ReviewOutcome],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real_prepare = runner_module._prepare_run
+
+    def prepare_with_stale_response(*args: Any, **kwargs: Any) -> Path:
+        run_dir = real_prepare(*args, **kwargs)
+        (run_dir / "response.json").write_text(json.dumps(_response(review_repo)))
+        return run_dir
+
+    monkeypatch.setattr(runner_module, "_prepare_run", prepare_with_stale_response)
+
+    outcome = review()
+
+    assert outcome.status == "SANDBOX_REFUSED"
+    assert "stale response" in outcome.errors[0]
+    assert [r["mode"] for r in fake_codex.records()] == ["sandbox"]
+    assert len(_ledger_lines(tmp_path)) == 1
+
+
+def test_ledger_inside_the_repository_is_refused_before_opening(
+    review_repo: ReviewRepo, fake_codex: FakeCodex
+) -> None:
+    ledger = review_repo.path / "config" / "local" / "ledger.jsonl"
+
+    outcome = run_review(_request(review_repo, ledger, fake_codex), environ=ENVIRON)
+
+    assert outcome.status == "LEDGER_REFUSED"
+    assert "outside the repository" in outcome.errors[0]
+    assert not ledger.exists()
+    assert fake_codex.records() == []

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from pathlib import Path, PurePosixPath
@@ -75,14 +76,42 @@ def verify_review_context(repo: Path, *, base_sha: str, candidate_sha: str, hand
         raise ContextRefused("candidate contains a project .codex/ configuration")
 
 
+def _ignored_fingerprint(repo: Path) -> str:
+    """Hash path, size, mtime and mode of every ignored file, never their contents."""
+    listing = subprocess.run(
+        [*_SAFE_GIT, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"],
+        cwd=repo,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+    )
+    if listing.returncode != 0:
+        raise ContextRefused("git ls-files for ignored files failed")
+    digest = hashlib.sha256()
+    for relative in sorted(item for item in listing.stdout.split(b"\0") if item):
+        try:
+            status = os.lstat(repo / os.fsdecode(relative))
+            facts = f"{status.st_size}:{status.st_mtime_ns}:{status.st_mode}"
+        except FileNotFoundError:
+            facts = "missing"
+        digest.update(relative + b"\0" + facts.encode() + b"\n")
+    return digest.hexdigest()
+
+
+def _local_config_fingerprint(repo: Path) -> str:
+    completed = _run(repo, "config", "--local", "--list", "-z", check=False)
+    return hashlib.sha256(completed.stdout.encode()).hexdigest()
+
+
 def worktree_snapshot(repo: Path) -> str:
-    """Capture HEAD, the full status including ignored files, refs and stash."""
+    """Capture HEAD, status, ignored-file metadata, refs, stash and local config."""
     return "\n--\n".join(
         [
             git(repo, "rev-parse", "HEAD"),
             git(repo, "status", "--porcelain=v1", "--ignored", "--untracked-files=all"),
+            _ignored_fingerprint(repo),
             git(repo, "for-each-ref", "--format=%(refname) %(objectname)"),
             git(repo, "stash", "list"),
+            _local_config_fingerprint(repo),
         ]
     )
 
@@ -104,5 +133,8 @@ def clone_state(clone: Path) -> str:
         [
             git(clone, "rev-parse", "HEAD"),
             git(clone, "status", "--porcelain=v1", "--ignored", "--untracked-files=all"),
+            git(clone, "for-each-ref", "--format=%(refname) %(objectname)"),
+            git(clone, "remote", "-v"),
+            _local_config_fingerprint(clone),
         ]
     )

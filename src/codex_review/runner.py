@@ -32,7 +32,14 @@ from codex_review.git_context import (
     verify_review_context,
     worktree_snapshot,
 )
-from codex_review.policy import ExecutionPolicy, Ledger, LedgerRefused, ResultRecord, open_ledger
+from codex_review.policy import (
+    ExecutionPolicy,
+    Ledger,
+    LedgerRefused,
+    ResultRecord,
+    ensure_ledger_location,
+    open_ledger,
+)
 from codex_review.sandbox import (
     codex_process_env,
     permission_overrides,
@@ -228,11 +235,13 @@ def _check_response(
         return ["response file is empty"], None
     if status.st_mtime_ns < started_ns - STALE_TOLERANCE_NS:
         return ["response file is older than the run"], None
-    result = validate_response(
-        output_path.read_text(encoding="utf-8"),
-        base_sha=request.base_sha,
-        candidate_sha=request.candidate_sha,
-    )
+    try:
+        raw = output_path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return [f"response is not valid UTF-8: {exc}"], None
+    except OSError as exc:
+        return [f"response file could not be read: {exc}"], None
+    result = validate_response(raw, base_sha=request.base_sha, candidate_sha=request.candidate_sha)
     return list(result.errors), result.document if result.accepted else None
 
 
@@ -386,6 +395,7 @@ def run_review(
     """Run a single gated review; refusals and failures are never approvals."""
     try:
         repo = repository_root(request.repo)
+        ensure_ledger_location(request.ledger_path, repo)
         with open_ledger(request.ledger_path) as ledger:
             source = os.environ if environ is None else environ
             return _execute(request, ledger, repo, source, run_root)

@@ -11,7 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from codex_review.git_context import ContextRefused, repository_root, require_commit
-from codex_review.policy import ExecutionPolicy, LedgerRefused, MissionHeader, init_ledger
+from codex_review.policy import (
+    ExecutionPolicy,
+    LedgerRefused,
+    MissionHeader,
+    ensure_ledger_location,
+    init_ledger,
+)
 from codex_review.runner import ReviewRequest, run_review
 
 EXIT_CODES = {
@@ -77,6 +83,7 @@ def _policy(arguments: argparse.Namespace) -> ExecutionPolicy:
 
 def _init(arguments: argparse.Namespace) -> dict[str, Any]:
     repo = repository_root(arguments.repo)
+    ensure_ledger_location(arguments.ledger, repo)
     require_commit(repo, "base_sha", arguments.base)
     header = MissionHeader(
         mission_id=arguments.mission,

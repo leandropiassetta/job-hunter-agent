@@ -1,6 +1,7 @@
 """Mission ledger: canonical header, atomic reservations and call limits."""
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ from codex_review.policy import (
     LedgerRefused,
     MissionHeader,
     ResultRecord,
+    ensure_ledger_location,
     init_ledger,
     open_ledger,
 )
@@ -376,3 +378,118 @@ def test_record_result_requires_the_open_reservation(tmp_path: Path) -> None:
                 finished_at=NOW,
             )
         )
+
+
+def _valid_result_document() -> dict[str, Any]:
+    return {
+        "type": "result",
+        "call": 1,
+        "status": "ACCEPTED",
+        "verdict": "APPROVED",
+        "exit_code": 0,
+        "duration_s": 1.0,
+        "tokens": 1,
+        "run_dir": "/tmp/x",
+        "finished_at": NOW,
+    }
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["status", "verdict", "exit_code", "duration_s", "tokens", "run_dir", "finished_at", "call"],
+)
+@pytest.mark.parametrize("value", [["ACCEPTED"], {"x": 1}], ids=["list", "object"])
+def test_open_refuses_non_scalar_result_fields(tmp_path: Path, field: str, value: Any) -> None:
+    path = _ledger(tmp_path)
+    reservation = {
+        "type": "reservation",
+        "call": 1,
+        "base_sha": BASE,
+        "candidate_sha": _candidate(1),
+        "started_at": NOW,
+    }
+    result = {**_valid_result_document(), field: value}
+    with path.open("a") as handle:
+        handle.write(json.dumps(reservation) + "\n" + json.dumps(result) + "\n")
+
+    with pytest.raises(LedgerRefused), open_ledger(path):
+        pass
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        lambda h: h.update(type=["mission"]),
+        lambda h: h.update(mission_id=["missao"]),
+        lambda h: h.update(work_record={"x": 1}),
+        lambda h: h.update(policy=[1]),
+        lambda h: h["policy"].update(max_calls=[4]),
+    ],
+    ids=["type", "mission-id", "work-record", "policy", "max-calls"],
+)
+def test_open_refuses_non_scalar_header_fields(tmp_path: Path, mutation: Any) -> None:
+    path = _ledger(tmp_path)
+    _rewrite_header(path, mutation)
+
+    with pytest.raises(LedgerRefused), open_ledger(path):
+        pass
+
+
+def test_short_writes_are_completed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = _ledger(tmp_path)
+    real_write = os.write
+
+    def short_write(descriptor: int, data: bytes) -> int:
+        return real_write(descriptor, data[: max(1, len(data) // 3)])
+
+    monkeypatch.setattr(os, "write", short_write)
+    with open_ledger(path) as ledger:
+        ledger.reserve(base_sha=BASE, candidate_sha=_candidate(1), started_at=NOW)
+    monkeypatch.undo()
+
+    assert _lines(path)[-1]["candidate_sha"] == _candidate(1)
+    with pytest.raises(LedgerRefused, match="without a result"):
+        _ensure(path, _candidate(2))
+
+
+def test_a_failed_write_refuses_the_reservation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _ledger(tmp_path)
+    monkeypatch.setattr(os, "write", lambda descriptor, data: 0)
+
+    with open_ledger(path) as ledger:
+        with pytest.raises(LedgerRefused, match="write"):
+            ledger.reserve(base_sha=BASE, candidate_sha=_candidate(1), started_at=NOW)
+        assert ledger.reservations == []
+
+
+@pytest.mark.parametrize(
+    "location",
+    ["inside", "relative-inside", "symlink-into-repo", "symlink-inside-repo"],
+)
+def test_ledger_location_inside_the_repository_is_refused(tmp_path: Path, location: str) -> None:
+    repository = tmp_path / "repo"
+    (repository / "config" / "local").mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    candidates = {
+        "inside": repository / "config" / "local" / "ledger.jsonl",
+        "relative-inside": Path(os.path.relpath(repository / "ledger.jsonl")),
+        "symlink-into-repo": outside / "link.jsonl",
+        "symlink-inside-repo": repository / "config" / "local" / "link.jsonl",
+    }
+    if location == "symlink-into-repo":
+        candidates[location].symlink_to(repository / "config" / "local" / "real.jsonl")
+    if location == "symlink-inside-repo":
+        candidates[location].symlink_to(outside / "real.jsonl")
+
+    with pytest.raises(LedgerRefused, match="outside the repository"):
+        ensure_ledger_location(candidates[location], repository)
+
+
+def test_ledger_location_outside_the_repository_is_accepted(tmp_path: Path) -> None:
+    repository = tmp_path / "repo"
+    repository.mkdir()
+
+    ensure_ledger_location(tmp_path / "outside" / "ledger.jsonl", repository)

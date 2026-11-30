@@ -1,10 +1,11 @@
 """Review context checks, isolated clone and worktree snapshots."""
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from tests.codex_review_support import HANDOFF, ReviewRepo, commit_file
+from tests.codex_review_support import HANDOFF, PRIVATE_CONTENT, ReviewRepo, commit_file
 
 from codex_review.git_context import (
     ContextRefused,
@@ -137,4 +138,42 @@ def test_clone_state_detects_changes(review_repo: ReviewRepo, tmp_path: Path) ->
 
     (clone / "README.md").write_text("alterado\n")
 
+    assert clone_state(clone) != original
+
+
+def test_snapshot_detects_content_change_of_an_existing_ignored_file(
+    review_repo: ReviewRepo,
+) -> None:
+    original = worktree_snapshot(review_repo.path)
+    stat = review_repo.private_file.stat()
+
+    review_repo.private_file.write_text("CONTEUDO-FICTICIO-ALTERADO\n")
+    os.utime(review_repo.private_file, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+
+    assert worktree_snapshot(review_repo.path) != original
+
+
+def test_snapshot_does_not_expose_ignored_contents(review_repo: ReviewRepo) -> None:
+    assert PRIVATE_CONTENT not in worktree_snapshot(review_repo.path)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        ("branch", "ramo-ficticio"),
+        ("remote", "add", "origem", "/caminho/ficticio"),
+        ("config", "--local", "ficticio.chave", "valor"),
+    ],
+    ids=["ref", "remote", "config"],
+)
+def test_clone_state_detects_git_metadata_changes(
+    review_repo: ReviewRepo, tmp_path: Path, git: Callable[..., str], change: tuple[str, ...]
+) -> None:
+    clone = tmp_path / "run" / "repo"
+    create_isolated_clone(review_repo.path, review_repo.candidate, clone)
+    original = clone_state(clone)
+
+    git(clone, *change)
+
+    assert git(clone, "status", "--porcelain") == ""
     assert clone_state(clone) != original
