@@ -235,13 +235,18 @@ ou conclusao.
 
 ### 11.2 Commits somente de evidencias
 
-Inspecionar `git log --stat C..P` e o conteudo de `git diff C..P`, nao apenas
-os nomes dos arquivos. Um commit preserva o parecer somente se alterar
+Inspecionar o patch individual de cada commit de `C..P`, por exemplo com
+`git log -p C..P` quando o historico for linear (`git rev-list --merges C..P`
+vazio). O diff acumulado e a lista de arquivos nao bastam: um commit que altera
+um criterio de aceite e outro que o restaura deixam o diff acumulado neutro e
+ainda exigem revisao. Cada commit preserva o parecer somente se alterar
 exclusivamente o registro do incremento, e apenas para registrar parecer,
 status, resultados de gates e CI, disposicao de findings ou destino de
 aprendizados. Mudanca em objetivo, escopo, criterios de aceite, especificacao,
 regra, configuracao, codigo, teste ou gate, inclusive dentro do registro, exige
-revisao do delta.
+revisao do delta. Se o intervalo nao for linear ou nao for possivel comprovar
+que cada commit contem exclusivamente evidencias, a excecao nao se aplica e o
+delta exige revisao.
 
 ### 11.3 CI relevante
 

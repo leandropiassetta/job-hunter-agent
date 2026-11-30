@@ -1,6 +1,6 @@
 # Bootstrap do workflow multiagente
 
-- Status: `READY_FOR_REVIEW` (rodada 3)
+- Status: `READY_FOR_REVIEW` (rodada 4)
 - Branch: `agent/saas-mvp`
 - Base: `f1c74ea561b756cdbfbf10547d774c3423d288d1`
 - Candidato atual: informado no handoff (o commit que introduz esta versao do
@@ -24,6 +24,10 @@ alterar comportamento do produto.
   I-03 e M-01 no mesmo escopo.
 - 2026-11-30: o Product Owner autorizou a segunda rodada de correcao de I-01 e
   I-02, limitada aos pontos N-01 a N-04.
+- 2026-11-30: arbitragem do Product Owner apos a segunda rodada: aceitou o
+  N-02 apontado pelo Codex no candidato
+  `088a54c4daa02d399e8bb9f8d96f32f60f63e72b` e autorizou, em carater
+  excepcional, correcao pontual da secao 11.2 e deste registro.
 
 ## Criterios de aceite
 
@@ -43,26 +47,29 @@ alterar comportamento do produto.
 |---|---|---|
 | 1 | `f1c74ea561b756cdbfbf10547d774c3423d288d1..53e65772df0903d83274e6738f86950373c30753` | Codex: `CHANGES_REQUESTED` (emitido como `CHANGES_REQUIRED`) |
 | 2 | `53e65772df0903d83274e6738f86950373c30753..2d57b600793ef8bd284eace73cf9e4d7dc5fca0c` | Codex: `CHANGES_REQUESTED`; I-03 e M-01 encerrados |
-| 3 | `2d57b600793ef8bd284eace73cf9e4d7dc5fca0c..<candidato do handoff>` | pendente |
+| 3 | `2d57b600793ef8bd284eace73cf9e4d7dc5fca0c..088a54c4daa02d399e8bb9f8d96f32f60f63e72b` | Codex: `CHANGES_REQUESTED` (N-02); arbitrado pelo Product Owner |
+| 4 | `088a54c4daa02d399e8bb9f8d96f32f60f63e72b..<candidato do handoff>` | pendente |
 
 Commits da rodada 1: `docs: keep project status only in the roadmap` e
 `docs: add multi-agent engineering workflow`. Commits da rodada 2:
 `docs: define CI-based completion in the engineering workflow` e
 `docs: address bootstrap review findings`. Commits da rodada 3:
 `docs: verify remote publication and CI run before completion` e
-`docs: record second round of bootstrap fixes`.
+`docs: record second round of bootstrap fixes`. Commit da rodada 4:
+`docs: require per-commit patch inspection for evidence commits`.
 
 ## Findings
 
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
-| I-01 | `IMPORTANT` | Conclusao dependia do incremento seguinte; na rodada 2, N-01 (estado remoto lido de `origin/<branch>`) e N-02 (integridade do publicado verificada so por nomes de arquivos) | `FIXED` pelo executor na rodada 3, aguardando validacao: secoes 11.1 e 11.2 |
+| I-01 | `IMPORTANT` | Conclusao dependia do incremento seguinte; na rodada 2, N-01 (estado remoto lido de `origin/<branch>`) e N-02 (integridade do publicado verificada so por nomes de arquivos) | `FIXED` pelo executor na rodada 3; N-02 corrigido na rodada 4 apos arbitragem do PO (patch individual de cada commit), aguardando validacao: secoes 11.1 e 11.2 |
 | I-02 | `IMPORTANT` | Sem regra para CI pendente ou vermelho; na rodada 2, N-03 (execucao do CI nao definida) e N-04 (autorizacao do PO podia iniciar incremento com CI vermelho) | `FIXED` pelo executor na rodada 3, aguardando validacao: secoes 11.3 e 11.4 e passo 14 da secao 4 |
 | I-03 | `IMPORTANT` | `PRODUCT_SPEC.md` secao 2 repetia status de etapas | `FIXED` na rodada 2; encerrado pelo Codex |
 | M-01 | `MINOR` | Regra de infraestrutura em `AGENTS.md` sem o limite temporal do ADR-0020 | `FIXED` na rodada 2; encerrado pelo Codex |
 
-Esta e a segunda rodada de correcao de I-01 e I-02. Divergencia remanescente
-apos a proxima revisao vai ao Product Owner (secao 7 do workflow).
+A rodada 4 e a correcao excepcional autorizada pela arbitragem do Product
+Owner, restrita ao N-02. Nova divergencia volta ao Product Owner (secao 7 do
+workflow).
 
 ## Validacao documental dos cenarios
 
@@ -74,6 +81,8 @@ apos a proxima revisao vai ao Product Owner (secao 7 do workflow).
 | Candidato aprovado ainda nao publicado | 11.1: `P` ancestral estrito de `C`; 11.4: registrar parecer e publicar |
 | Publicacao com commit somente de evidencias | 11.1 e 11.2: conteudo de `C..P` restrito ao registro; publicado; CI avaliado para `P` |
 | Publicacao com alteracao material nao revisada | 11.2: nao verificado; 11.4: parar e revisar o delta |
+| Um commit altera materialmente um criterio de aceite e outro restaura o conteudo | 11.2: o patch individual do primeiro commit nao e somente de evidencias; diff acumulado neutro nao preserva o parecer; revisar o delta |
+| Intervalo `C..P` com merge ou commit nao comprovavel | 11.2: a excecao nao se aplica; revisar o delta |
 | CI verde seguido de execucao relevante com falha | 11.3: vale a mais recente sem filtro de resultado; vermelho |
 | CI pendente, ausente ou nao verificavel | 11.3: pendente ou nao verificado; 11.4: aberto ou nao verificado |
 | Reexecucao do CI no mesmo SHA | 11.3 e 11.4: a nova tentativa e a atual da mesma execucao, com evidencia |
@@ -82,7 +91,7 @@ apos a proxima revisao vai ao Product Owner (secao 7 do workflow).
 
 ## Gates
 
-Executados na rodada 3:
+Executados na rodada 4:
 
 - `git diff --check f1c74ea..HEAD`: sem ocorrencias;
 - `git diff --name-only f1c74ea..HEAD`: somente os seis arquivos autorizados;
