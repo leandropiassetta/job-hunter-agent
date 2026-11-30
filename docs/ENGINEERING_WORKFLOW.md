@@ -119,6 +119,10 @@ O handoff para o Codex informa:
 O parecer do Codex declara o intervalo `base..candidato` revisado e um veredito:
 `APPROVED` ou `CHANGES_REQUESTED`.
 
+A submissao automatizada e a validacao deterministica do parecer usam a
+ferramenta descrita em [CODEX_REVIEW.md](CODEX_REVIEW.md). Nela, o veredito
+`BLOCKED` indica revisao nao concluida e nunca equivale a aprovacao.
+
 Validade do parecer:
 
 - um commit posterior somente de registro de evidencias em `docs/work/` nao

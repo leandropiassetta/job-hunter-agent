@@ -1,6 +1,6 @@
 # Integracao de revisao Claude Code + Codex
 
-- Status: `IMPLEMENTING`
+- Status: `READY_FOR_REVIEW`
 - Branch: `agent/saas-mvp`
 - Base: `e48c47dc20df0b351c1458f67d212124c45fc120`
 - Candidato atual: informado no handoff
@@ -69,20 +69,43 @@ das chamadas 1 a 3 mostram somente comandos Git e de leitura locais sobre o clon
 | 2 (plano) | `e48c47dc20df0b351c1458f67d212124c45fc120..ae9b364e881fed65b13182b9319d3aa945bdc5b6` | Codex: `CHANGES_REQUESTED` (PLAN-001 a PLAN-004); 240 s; 42.981 tokens; resposta validada |
 | 3 (plano, delta) | `ae9b364e881fed65b13182b9319d3aa945bdc5b6..ec63c0ad4cabaecfd5c6a122f22bebeec9db0218` | Codex: `CHANGES_REQUESTED`; PLAN-001 e PLAN-003 encerrados; PLAN-002 e PLAN-004 abertos; 206 s; 52.910 tokens; resposta validada |
 | 4 (plano, delta) | `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218..1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` | Codex: `CHANGES_REQUESTED`; PLAN-004 encerrado; PLAN-002 parcialmente aberto (schema de `policy`); PLAN-005 `MINOR` novo; 213 s; 49.407 tokens; resposta validada; arbitrado pelo Product Owner |
+| 5 (candidato) | `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed..<candidato do handoff>` | pendente |
 
 ## Gates
 
-Pendentes.
+Executados no candidato do handoff (estado final, `.venv`, Python 3.12.13):
+
+- `ruff check src tests`: sem ocorrencias;
+- `ruff format --check src tests`: 213 arquivos formatados;
+- `mypy src tests`: sem erros em 213 arquivos;
+- `pytest` com `JOB_HUNTER_REQUIRE_POSTGRES_TESTS=1` e o banco
+  `job_hunter_test`: 508 aprovados, 3 pulados (teste opcional do sandbox real);
+- `CODEX_REVIEW_SANDBOX_TESTS=1 pytest
+  tests/unit/codex_review/test_codex_review_sandbox_real.py` com
+  `codex-cli 0.172.0`: 3 aprovados (preflight completo; leitura de arquivo
+  privado ficticio do executor e de `~/.codex/config.toml` negada; `git` no
+  clone com `HOME` isolado);
+- documentos: `git diff --check`, ASCII, links relativos e ausencia de caminhos
+  locais conferidos.
+
+Nao executados:
+
+- `alembic upgrade head` e `alembic check`: sem migration nem modelo
+  persistido;
+- `sh -n`: nenhum script operacional alterado;
+- chamada real ao modelo pela ferramenta nova: ocorre somente na revisao, dentro
+  do limite de chamadas;
+- CI: depende do push, nao autorizado nesta missao.
 
 ## Findings
 
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
-| PLAN-001 | `IMPORTANT` | Clone e `--sandbox read-only` nao impedem leitura fora do clone | `FIXED ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`: decisoes 2 a 4; encerrado pelo Codex na chamada 3. Preflight de rede e teste opcional do sandbox real acrescentados no candidato do handoff (condicoes do Product Owner) |
-| PLAN-002 | `IMPORTANT` | Ledger sem identidade, lock nem reserva duravel; na chamada 3, cabecalho sem schema canonico e orcamento acumulado nao contabilizado; na chamada 4, tipos e limites de `policy` indefinidos | rodada 1 em `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`; rodada 2 em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (contagem acumulada aceita); arbitrado pelo Product Owner: tabela normativa no candidato do handoff, a verificar pelo Codex |
+| PLAN-001 | `IMPORTANT` | Clone e `--sandbox read-only` nao impedem leitura fora do clone | `FIXED ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`: decisoes 2 a 4; encerrado pelo Codex na chamada 3. Preflight de rede e teste opcional do sandbox real acrescentados em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (condicoes do Product Owner) |
+| PLAN-002 | `IMPORTANT` | Ledger sem identidade, lock nem reserva duravel; na chamada 3, cabecalho sem schema canonico e orcamento acumulado nao contabilizado; na chamada 4, tipos e limites de `policy` indefinidos | rodada 1 em `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`; rodada 2 em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (contagem acumulada aceita); arbitrado pelo Product Owner: tabela normativa em `63a78c1a0461e9d29858e32e29166c4181261a88` e implementada no candidato do handoff, a verificar pelo Codex |
 | PLAN-003 | `IMPORTANT` | Contrato 1.0 nao versionado | `FIXED ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`: apendices A e B; encerrado pelo Codex na chamada 3 |
 | PLAN-004 | `IMPORTANT` | Coerencia de `CHANGES_REQUESTED` ambigua; na chamada 3, bicondicionais incompativeis com `BLOCKED` | `FIXED 1006d2f1e5d97b51f0f060d47a519fb91c2e66ed`: regras disjuntas por veredito; encerrado pelo Codex na chamada 4 |
-| PLAN-005 | `MINOR` | Criterio 9 recusava o 4o parecer, desconhecido antes da chamada | `FIXED` no candidato do handoff: recusa da proxima invocacao apos 3 pareceres `CHANGES_REQUESTED` |
+| PLAN-005 | `MINOR` | Criterio 9 recusava o 4o parecer, desconhecido antes da chamada | `FIXED 63a78c1a0461e9d29858e32e29166c4181261a88`: recusa da proxima invocacao apos 3 pareceres `CHANGES_REQUESTED`; a verificar pelo Codex |
 
 ## Aprendizados
 
@@ -97,5 +120,6 @@ Pendentes.
 
 ## Proxima acao
 
-Implementacao com TDD; depois, revisao do candidato pelo Codex (chamada 5) com o
-mecanismo dos smoke tests. Resta 1 chamada para revisao de delta.
+Revisao do candidato pelo Codex (chamada 5) com o mecanismo dos smoke tests e
+validacao cruzada pelo validador da ferramenta. Resta 1 chamada para revisao de
+delta. Sem push ate autorizacao do Product Owner.
