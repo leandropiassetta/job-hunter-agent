@@ -1,10 +1,10 @@
 # Validacao funcional do matching (19A)
 
-- Status: `READY_FOR_REVIEW` (Missao 19, lote 19A e 19B; delta da chamada 1)
+- Status: `APPROVED` (Missao 19, lote 19A e 19B; chamada 2)
 - Branch: `agent/saas-mvp`
 - Base: `accf654b934246a7b7926368ee158957f2c17377` (publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Ultimo SHA aprovado: `4a07ee8bc385643eebd448edd472b38463d35638` (Codex, chamada 2)
 
 ## Objetivo e autorizacao
 
@@ -99,7 +99,7 @@ Persistencia e historico:
 | F19A-001 | `MINOR` | Em s04, Kotlin, apenas estudado no perfil e opcional na vaga, aparece em "Pontos fortes" (`technology:kotlin`) e soma 8 pontos de aderencia direta: a aderencia direta usa todas as competencias com evidencia (`validated_skill_names()`), inclusive estudo, enquanto as lacunas usam somente a evidencia profissional. Comportamento anterior ao algoritmo 4; nao inventa experiencia, mas a explicacao nao distingue estudo de experiencia profissional | `DEFERRED`: backlog de calibracao (ponderar a aderencia direta pelo tipo de evidencia e rotular a origem na explicacao), com revisao da politica |
 | F19A-002 | `MINOR` | Em s09, vaga presencial fora das localidades aceitas e com presencial desabilitado recebe `recommended` (60,0): o peso da localidade reduz pouco a prioridade. Preferencias sao nao eliminatorias por regra, mas a recomendacao pode surpreender o usuario | `DEFERRED`: backlog de calibracao de pesos e limiares por usuario, a validar no aceite com dados reais |
 
-| F19A-003 | `IMPORTANT` | O registro nao inscrevia integralmente o lote (ordem, escopo de 19B, limites de 2 e 3 chamadas e total de 5), exigido pela secao 14 em cada registro | corrigido na secao "Objetivo e autorizacao"; revisao na chamada 2 |
+| F19A-003 | `IMPORTANT` | O registro nao inscrevia integralmente o lote (ordem, escopo de 19B, limites de 2 e 3 chamadas e total de 5), exigido pela secao 14 em cada registro | `FIXED 4a07ee8bc385643eebd448edd472b38463d35638`; encerrado pelo Codex na chamada 2 |
 
 Falsos negativos: nenhum observado nos cenarios. Falsos positivos: F19A-001 e
 F19A-002, ambos de calibracao, sem violacao das regras permanentes.
@@ -130,10 +130,32 @@ e arquivos alterados somente em `docs/`: todos conferidos, sem ocorrencias.
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
 | 1 | `accf654b934246a7b7926368ee158957f2c17377..c715781488efd4c5587288be039d8d820f08ca7b` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: cenarios e conclusoes coerentes com ADR-0022, plano e scorer; F19A-001 e F19A-002 confirmados como `MINOR`; F19A-003 `IMPORTANT`; 138 s; 68.107 tokens; 10 comandos; runner PID 34046; resposta revalidada |
-| 2 | `c715781488efd4c5587288be039d8d820f08ca7b..<candidato do handoff>` | `gpt-5.6-sol`, `low` | pendente |
+| 2 | `c715781488efd4c5587288be039d8d820f08ca7b..4a07ee8bc385643eebd448edd472b38463d35638` | `gpt-5.6-sol`, `low` | status `ACCEPTED`, `APPROVED`: F19A-003 resolvido; 49 s; 38.472 tokens; 4 comandos; runner PID 35201; resposta revalidada |
+
+## Consumo
+
+| Chamada | Escopo | Esforco | Tokens | Duracao | Comandos | Findings validos |
+|---|---|---|---|---|---|---|
+| 1 | candidato | `medium` | 68.107 | 138 s | 10 | 1 (F19A-003) |
+| 2 | delta | `low` | 38.472 | 49 s | 4 | 0 |
+| Total | 2 chamadas | | 106.579 | 187 s | 14 | 1 |
+
+Intervencoes do Product Owner: nenhuma alem da autorizacao do lote. Metricas
+do Claude: indisponiveis no ambiente.
+
+## Retrospectiva
+
+- O unico finding foi o registro do lote exigido pela secao 14 tambem no
+  registro do incremento; conferir os campos obrigatorios do registro contra a
+  secao 14 antes da revisao teria evitado a rodada. Destino: este registro
+  (aplicacao direta da secao 12 a documentos).
+- A validacao funcional usou o fluxo real com banco descartavel e dados
+  ficticios; os resultados nao sao reproduziveis pelo revisor sem banco, que os
+  avaliou pelo codigo. Um roteiro de validacao versionado fica como candidato
+  quando a 10E exigir repeticao com dados reais. Destino: backlog da
+  reconciliacao (19B).
 
 ## Proxima acao
 
-Chamada 2, ultima de 19A: revisao do delta (esforco `low`: texto do registro
-alinhado ao lote ja inscrito e revisado no roadmap). Com `APPROVED`, publicar,
-verificar o CI e seguir para 19B.
+Publicar (push autorizado pelo lote) e verificar o CI `Quality`; com CI verde,
+seguir para 19B. O `DONE` entra no primeiro commit de 19B.
