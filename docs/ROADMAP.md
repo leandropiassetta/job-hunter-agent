@@ -27,18 +27,21 @@ Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
-  concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
+  concluida; a 10B esta implementada e em revisao (20B).
 - Registro ativo:
   [work/2026-11-30-api-json-and-spa.md](work/2026-11-30-api-json-and-spa.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
-  aprovado, ate 4 chamadas por incremento e 24 no total, em ordem: 20A
+  aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
+  Owner em 2026-11-30 para 5 chamadas na 20B e 25 no total), em ordem: 20A
   reconciliacao normativa; 20B API JSON e SPA (10B); 20C upload de curriculo;
   20D calibracao do matching; 20E feed automatico (10C); 20F Lever, Ashby e
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao autorizada: 20B (20A concluido com CI verde).
+- Proxima acao autorizada: concluir a 20B (chamada 5, delta de F20B-008);
+  apos `APPROVED`, push e CI verde, seguir para 20C, 20D, 20E e 20F sem nova
+  autorizacao entre incrementos concluidos.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
@@ -736,7 +739,7 @@ Limitacoes conhecidas:
 
 #### Etapa 10B - API JSON e SPA
 
-**Status:** planejada.
+**Status:** implementada, em revisao (20B).
 
 Escopo: API JSON autenticada e SPA React + TypeScript + Vite servida pelo
 FastAPI na mesma origem, com formulario de perfil por texto de curriculo colado
@@ -747,6 +750,15 @@ Criterios de aceite:
 - o usuario cadastra o perfil e cola vagas pela SPA;
 - toda operacao privada deriva `user_id` do principal autenticado;
 - nao ha servidor Node em producao.
+
+Backlog do dashboard (limitacoes conhecidas da 10B, fora do escopo atual e
+sem etapa propria ate priorizacao do Product Owner):
+
+- edicao de formacao, de criterios obrigatorios, preferidos e de exclusao e da
+  pretensao salarial pelo formulario (hoje preservados como carregados);
+- visualizacao do historico de avaliacoes de uma oportunidade (hoje somente a
+  avaliacao vigente);
+- validacao do fluxo OIDC no navegador com IdP real (depende da 9C3b).
 
 #### Etapa 10B2 - Upload de curriculo
 

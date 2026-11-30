@@ -15,6 +15,7 @@ import type {
 
 const CSRF_COOKIE = "__Host-job_hunter_csrf";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+export const REQUEST_TIMEOUT_MS = 30_000;
 
 export class ApiError extends Error {
   constructor(
@@ -26,6 +27,21 @@ export class ApiError extends Error {
 }
 
 export class UnauthorizedError extends ApiError {}
+
+/**
+ * No HTTP response was received (network failure, interruption or timeout).
+ * For a mutation the server outcome is unknown; every mutation of this client
+ * is idempotent or revision-checked, so repeating it is safe.
+ */
+export class TransportError extends Error {
+  constructor(readonly outcomeUnknown: boolean) {
+    super(
+      outcomeUnknown
+        ? "Sem resposta do servidor; o resultado da operacao e desconhecido. Repetir e seguro: a operacao nao sera duplicada."
+        : "Falha de comunicacao com o servidor. Tente novamente.",
+    );
+  }
+}
 
 function csrfToken(): string | null {
   const entry = document.cookie.split("; ").find((value) => value.startsWith(`${CSRF_COOKIE}=`));
@@ -54,9 +70,15 @@ function errorMessage(payload: unknown, status: number): string {
  * mode the session cookie is HttpOnly and mutations carry the CSRF token.
  */
 export class ApiClient {
+  // Evaluation request ids kept until the server answers, so a retry after an
+  // unknown outcome reuses the same id and never records a second evaluation.
+  private readonly pendingEvaluations = new Map<string, string>();
+
   constructor(
     readonly mode: AuthMode,
     private readonly token: string | null,
+    private readonly newRequestId: () => string = () => crypto.randomUUID(),
+    private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
   ) {}
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -71,7 +93,18 @@ export class ApiClient {
     if (init.body !== undefined && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
-    const response = await fetch(path, { ...init, method, headers, credentials: "same-origin" });
+    let response: Response;
+    try {
+      response = await fetch(path, {
+        ...init,
+        method,
+        headers,
+        credentials: "same-origin",
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new TransportError(!SAFE_METHODS.has(method));
+    }
     const payload: unknown =
       response.status === 204 ? null : await response.json().catch(() => null);
     if (response.status === 401) {
@@ -117,18 +150,28 @@ export class ApiClient {
     return this.request(`/api/v1/opportunities/${encodeURIComponent(id)}`);
   }
 
-  evaluate(id: string): Promise<unknown> {
-    return this.request(`/api/v1/opportunities/${encodeURIComponent(id)}/evaluate`, {
-      method: "POST",
-      body: JSON.stringify({ request_id: crypto.randomUUID() }),
-    });
+  async evaluate(id: string): Promise<unknown> {
+    const requestId = this.pendingEvaluations.get(id) ?? this.newRequestId();
+    this.pendingEvaluations.set(id, requestId);
+    try {
+      const result = await this.request(
+        `/api/v1/opportunities/${encodeURIComponent(id)}/evaluate`,
+        { method: "POST", body: JSON.stringify({ request_id: requestId }) },
+      );
+      this.pendingEvaluations.delete(id);
+      return result;
+    } catch (error) {
+      // Any HTTP answer settles the request; only an unknown outcome keeps the id.
+      if (!(error instanceof TransportError)) this.pendingEvaluations.delete(id);
+      throw error;
+    }
   }
 
   setDecision(id: string, decision: Decision, expectedRevision: number): Promise<unknown> {
     return this.request(`/api/v1/opportunities/${encodeURIComponent(id)}/decision`, {
       method: "PUT",
       body: JSON.stringify({
-        request_id: crypto.randomUUID(),
+        request_id: this.newRequestId(),
         decision,
         expected_revision: expectedRevision,
       }),
@@ -146,7 +189,7 @@ export class ApiClient {
       {
         method: "POST",
         body: JSON.stringify({
-          request_id: crypto.randomUUID(),
+          request_id: this.newRequestId(),
           source_posting_id: sourcePostingId,
           applied_at: appliedAt,
           note,

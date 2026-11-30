@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, UnauthorizedError } from "./api";
+import { ApiError, TransportError, UnauthorizedError } from "./api";
 import { consumeAuthError, importAndEvaluate, importMessage, revokeSession } from "./flows";
 import type { JobContent } from "./types";
 
@@ -111,6 +111,24 @@ describe("importAndEvaluate", () => {
       message: "falha de comunicacao com o servidor",
     });
     expect(importMessage(outcome).text).toContain("Avaliar agora");
+  });
+
+  it("reports an unknown evaluation outcome with safe retry guidance", async () => {
+    const outcome = await importAndEvaluate(
+      {
+        importJob: async () => imported,
+        evaluate: async () => {
+          throw new TransportError(true);
+        },
+      },
+      { original_url: null, job },
+      true,
+    );
+    expect(outcome.evaluation.kind).toBe("failed");
+    const text = importMessage(outcome).text;
+    expect(text).toContain("o resultado da operacao e desconhecido");
+    expect(text).toContain("Avaliar agora");
+    expect(text).not.toContain("..");
   });
 
   it("propagates an import failure because nothing was imported", async () => {

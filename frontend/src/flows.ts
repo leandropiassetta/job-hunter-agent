@@ -1,5 +1,5 @@
 // Decisions of the dashboard flows, kept free of React so they can be tested.
-import { type ApiClient, ApiError, UnauthorizedError } from "./api";
+import { type ApiClient, ApiError, TransportError, UnauthorizedError } from "./api";
 import type { JobContent, JobImportResponse } from "./types";
 
 export type SignOutOutcome = "signed_out" | "failed";
@@ -47,7 +47,9 @@ export async function importAndEvaluate(
   } catch (error) {
     if (error instanceof UnauthorizedError) throw error;
     const message =
-      error instanceof ApiError ? error.message : "falha de comunicacao com o servidor";
+      error instanceof ApiError || error instanceof TransportError
+        ? error.message
+        : "falha de comunicacao com o servidor";
     return { job, evaluation: { kind: "failed", message } };
   }
 }
@@ -61,7 +63,7 @@ export function importMessage(outcome: ImportOutcome): { text: string; tone: "in
       return { text: `${imported}. Crie o perfil para avalia-la.`, tone: "info" };
     case "failed":
       return {
-        text: `${imported}, mas a avaliacao falhou: ${outcome.evaluation.message}. Use "Avaliar agora" no detalhe para tentar novamente.`,
+        text: `${imported}, mas a avaliacao falhou: ${outcome.evaluation.message.replace(/\.$/, "")}. Use "Avaliar agora" no detalhe para tentar novamente.`,
         tone: "error",
       };
   }
