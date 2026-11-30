@@ -57,7 +57,9 @@ Em uma sessao nova, sem memoria de conversas anteriores:
    atual" do `docs/ROADMAP.md`.
 4. No registro ativo em `docs/work/`: especificacao ativa, ultimo SHA aprovado,
    candidato em revisao, findings pendentes e status.
-5. Ler da especificacao, dos ADRs e do codigo somente o necessario para a
+5. Se o registro estiver `APPROVED` ou `PUBLISHED` sem `DONE`, derivar o estado
+   efetivo pela secao 11, sem depender de um incremento futuro.
+6. Ler da especificacao, dos ADRs e do codigo somente o necessario para a
    proxima acao.
 
 Se o registro divergir do Git, prevalece o Git; corrigir o registro antes de
@@ -78,7 +80,7 @@ continuar.
 9. Corrigir findings confirmados.
 10. Submeter o delta a revisao.
 11. Publicar (push) apos parecer `APPROVED`.
-12. Verificar o CI no GitHub Actions para o SHA publicado.
+12. Verificar o CI no GitHub Actions para o SHA publicado (secao 11).
 13. Consolidar o aprendizado nos destinos da secao 2.
 14. Avancar para a proxima acao autorizada.
 
@@ -196,6 +198,47 @@ houver. Deve ser curto e conter:
 - proxima acao.
 
 O parecer `APPROVED` entra no registro em commit somente de evidencias, antes
-do push. A conclusao (`DONE`), depois de verificado o CI, e registrada no
-primeiro commit do incremento seguinte, junto com a atualizacao da "Execucao
-atual" do roadmap.
+do push. A conclusao efetiva e derivada pela secao 11; o `DONE` formal entra no
+proximo commit previsto que altere o registro ou o roadmap, normalmente o
+primeiro do incremento seguinte, junto com a atualizacao da "Execucao atual".
+
+## 11. Publicacao, CI e conclusao
+
+O CI obrigatorio e o workflow `Quality` (`.github/workflows/quality.yml`). Ele
+deve estar verde no SHA publicado para concluir qualquer incremento, inclusive
+documental.
+
+Para derivar o estado efetivo, inclusive em sessao nova:
+
+1. Identificar o SHA publicado com `git fetch origin` e
+   `git rev-parse origin/<branch>`.
+2. Confirmar que ele e o candidato aprovado ou que
+   `git diff --name-only <candidato>..<publicado>` lista somente o registro em
+   `docs/work/`.
+3. Consultar o CI desse SHA com `gh run list --commit <sha> --workflow Quality`.
+
+| Situacao | Estado efetivo | Proxima acao |
+|---|---|---|
+| `APPROVED`, ainda nao publicado | aprovado | registrar o parecer, se faltar, e publicar |
+| Publicado, CI pendente | aberto | aguardar o CI |
+| Publicado, CI verde | concluido | aguardar autorizacao do Product Owner para o proximo incremento |
+| Publicado, CI vermelho | aberto e bloqueado | investigar a falha |
+| CI impossivel de consultar | nao verificado | nao presumir sucesso; informar o Product Owner |
+| Publicado difere do aprovado alem do registro | nao verificado | parar e informar o Product Owner |
+
+Regras:
+
+- CI verde conclui o incremento sem exigir commit; o `DONE` formal segue a
+  secao 10.
+- CI vermelho impede a conclusao e exige investigacao da causa antes de
+  qualquer correcao.
+- Falha transitoria de infraestrutura, sem relacao com o diff, pode justificar
+  nova execucao no mesmo SHA (`gh run rerun <run-id>`), com evidencia: run
+  original, passo que falhou, motivo da classificacao e run da nova execucao.
+- Correcao material exige novo commit, gates locais aplicaveis e revisao do
+  delta pelo Codex antes de novo push.
+- Evidencias de falha ou nova execucao entram no registro no proximo commit que
+  o altere, sem commit criado somente para isso.
+- Enquanto o CI de um incremento publicado estiver pendente, vermelho ou nao
+  verificado, nenhum incremento posterior inicia sem autorizacao especifica do
+  Product Owner.
