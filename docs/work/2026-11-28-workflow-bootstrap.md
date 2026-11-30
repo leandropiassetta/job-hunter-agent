@@ -1,10 +1,11 @@
 # Bootstrap do workflow multiagente
 
-- Status: `APPROVED`
+- Status: `DONE`
 - Branch: `agent/saas-mvp`
 - Base: `f1c74ea561b756cdbfbf10547d774c3423d288d1`
 - Candidato aprovado: `5e77e09922793abe68c47e54619b661b0aeb613e`
 - Ultimo SHA aprovado: `5e77e09922793abe68c47e54619b661b0aeb613e` (Codex, rodada 4)
+- Publicado: `e48c47dc20df0b351c1458f67d212124c45fc120`
 
 ## Objetivo e autorizacao
 
@@ -88,6 +89,23 @@ workflow).
 | CI verde sem autorizacao do proximo incremento | 11.4: concluido; aguardar o PO |
 | Autorizacao do proximo incremento com CI vermelho | 11.4: nao inicia; a autorizacao isolada nao substitui os gates |
 
+## Publicacao e CI
+
+Verificado em 2026-11-30 pela secao 11 do workflow:
+
+- `git ls-remote --exit-code origin refs/heads/agent/saas-mvp`: codigo 0,
+  `P = e48c47dc20df0b351c1458f67d212124c45fc120`; `git fetch` com `FETCH_HEAD`
+  igual a `P`;
+- `C..P` linear (`git rev-list --merges` vazio) com um commit,
+  `e48c47dc20df0b351c1458f67d212124c45fc120`, cujo patch altera somente este
+  registro para status, SHA aprovado, parecer e disposicao de findings:
+  somente evidencias (secao 11.2); estado remoto publicado;
+- CI relevante: workflow `Quality`, execucao `46385327717`, tentativa 1,
+  `completed`/`success`, `headSha` igual a `P`: verde.
+
+Estado efetivo: concluido. O `DONE` formal entra no primeiro commit do
+incremento seguinte (secao 10).
+
 ## Gates
 
 Executados na rodada 4:
@@ -125,12 +143,12 @@ Nao executados:
   nova).
 - O commit `7eae9f1` (politica revisao 3) nao tem revisao independente
   registrada. Destino: proxima acao planejada no roadmap.
-- O Codex CLI desta maquina nao executa (binario nativo ausente); a automacao
-  futura da revisao depende de reinstala-lo. O uso manual pelo Codex.app nao e
-  afetado. Fato do ambiente, sem regra no repositorio.
+- Em 2026-11-28 o Codex CLI desta maquina nao executava (binario nativo
+  ausente). Em 2026-11-30 ele foi reparado e validado por smoke tests de
+  comunicacao direta e estruturada (`codex-cli 0.172.0`). Fato do ambiente;
+  a automacao da revisao segue no incremento
+  [2026-11-30-codex-review-integration](2026-11-30-codex-review-integration.md).
 
 ## Proxima acao
 
-Aguardar o parecer do Codex sobre o delta da rodada 3. Com `APPROVED`: registrar
-o parecer neste arquivo em commit somente de evidencias, fazer push e derivar a
-conclusao pela secao 11 do workflow.
+Nenhuma. Incremento concluido (publicado com CI verde) e encerrado como `DONE`.

@@ -29,10 +29,11 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
   concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
 - Registro ativo:
-  [work/2026-11-28-workflow-bootstrap.md](work/2026-11-28-workflow-bootstrap.md).
-- Proxima acao autorizada: concluir o bootstrap do workflow (parecer do Codex,
-  publicacao e verificacao do CI). Depois dele, a proxima acao depende de
-  autorizacao do Product Owner entre as acoes planejadas abaixo.
+  [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md).
+- Proxima acao autorizada: integracao de revisao Claude Code + Codex
+  (ferramenta de engenharia autorizada em 2026-11-30, sem efeito no produto).
+  Depois dela, a proxima acao depende de autorizacao do Product Owner entre as
+  acoes planejadas abaixo.
 
 Proximas acoes planejadas de engenharia. Elas nao alteram a sequencia do
 produto e cada uma inicia por autorizacao do Product Owner:
