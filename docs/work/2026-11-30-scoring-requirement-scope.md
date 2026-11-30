@@ -1,6 +1,7 @@
 # Escopo de requisitos no scoring
 
-- Status: `APPROVED` (Missao 16G, chamada 12): candidato integrado final
+- Status: `DONE` (publicado com CI verde na Missao 17); `APPROVED` na Missao
+  16G, chamada 12: candidato integrado final
   `1bff28ee743301a04d406cf8aaf6a5f448b30628`; codigo e testes identicos a
   `412367fa6270c87fe5b110ca97102778e9a76c87`, aprovado estruturalmente na
   chamada 11; a Missao 16 terminou `BLOCKED` com
@@ -539,10 +540,20 @@ Foco da revisao (chamada 12): somente o delta documental
 das decisoes 10 e 11 a implementacao revisada na chamada 11 e o commit de
 evidencias `c0285d1`; as revisoes anteriores permanecem validas.
 
+## Publicacao e CI
+
+Derivado pela secao 11 do workflow (Missao 17, conferido na Missao 18):
+
+- `git ls-remote --exit-code origin refs/heads/agent/saas-mvp`: codigo 0,
+  `P = 4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5`; `FETCH_HEAD` igual a `P`;
+- `C = 1bff28ee743301a04d406cf8aaf6a5f448b30628` e ancestral estrito de `P`;
+  `C..P` linear com 1 commit (`4500f71`), que altera somente este registro com
+  parecer, status, disposicao de findings e consumo;
+- CI relevante: workflow `Quality`, execucao `46462833070`, tentativa 1,
+  `completed`/`success`.
+
 ## Proxima acao
 
-Aguardar autorizacao do Product Owner para publicar (push) o candidato aprovado
-`1bff28ee743301a04d406cf8aaf6a5f448b30628` com este commit somente de
-evidencias; depois, derivar a conclusao pela secao 11 do workflow (CI
-`Quality`). A "Execucao atual" do `ROADMAP.md` e o `DONE` entram no primeiro
-commit do proximo incremento (secao 10). Sem merge ou deploy.
+Nenhuma. Incremento concluido (publicado com CI verde) e encerrado como `DONE`.
+Os aprendizados foram consolidados nas secoes 12 a 16 de
+`docs/ENGINEERING_WORKFLOW.md` (Missao 18).

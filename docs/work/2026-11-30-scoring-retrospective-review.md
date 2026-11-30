@@ -1,8 +1,9 @@
 # Revisao retrospectiva do scoring da 10A
 
-- Status: `CHANGES_REQUESTED` (Missao 15, chamada 1): o scoring de `7eae9f1`
-  tem um finding `IMPORTANT` confirmado; a correcao depende de autorizacao do
-  Product Owner
+- Status: `DONE` (Missao 15, chamada 1 com `CHANGES_REQUESTED` sobre o scoring
+  de `7eae9f1`); SCORE-001 e SCORE-002 corrigidos e aprovados no incremento
+  [2026-11-30-scoring-requirement-scope](2026-11-30-scoring-requirement-scope.md),
+  publicado com CI verde em `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5`
 - Branch: `agent/saas-mvp`
 - Base do runner: `791397e687c9f801f601bbb9ee4059cd7a236bae` (ultimo SHA
   publicado, CI verde)

@@ -29,15 +29,11 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
   concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
 - Registro ativo:
-  [work/2026-11-30-scoring-requirement-scope.md](work/2026-11-30-scoring-requirement-scope.md).
-- Proxima acao autorizada: nenhuma; a correcao de SCORE-001 e SCORE-002 com
-  analisador estrutural unico (Missao 16E) esta `BLOCKED` por orcamento de
-  chamadas esgotado, com a ultima correcao implementada e sem revisao; aguarda
-  decisao do Product Owner.
-  Findings apontados pela revisao retrospectiva
-  [work/2026-11-30-scoring-retrospective-review.md](work/2026-11-30-scoring-retrospective-review.md).
-  Depois dela, a proxima acao depende de autorizacao do Product Owner entre as
-  acoes planejadas abaixo.
+  [work/2026-11-30-engineering-efficiency-policy.md](work/2026-11-30-engineering-efficiency-policy.md).
+- Proxima acao autorizada: politica de eficiencia e autonomia da engenharia
+  multiagente (Missao 18, autorizada em 2026-11-30, somente documental). Depois
+  dela, a proxima acao depende de autorizacao do Product Owner entre as acoes
+  planejadas abaixo; nenhum lote (secao 14 do workflow) esta vigente.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
@@ -47,8 +43,9 @@ Proximas acoes planejadas de engenharia. Elas nao alteram a sequencia do
 produto e cada uma inicia por autorizacao do Product Owner:
 
 1. revisao retrospectiva do scoring da 10A pelo Codex, com alvo principal
-   `6aeb6f6..7eae9f1` (executada: SCORE-001 e SCORE-002);
-2. correcao dos problemas confirmados (em execucao);
+   `6aeb6f6..7eae9f1` (concluida: SCORE-001 e SCORE-002);
+2. correcao dos problemas confirmados (concluida: analisador estrutural unico,
+   `deterministic-scorer-4`, publicado com CI verde);
 3. validacao funcional do matching;
 4. reconciliacao formal de
    [JOB_HUNTER_ARCHITECTURE_V2_PLAN.md](JOB_HUNTER_ARCHITECTURE_V2_PLAN.md) com
@@ -61,7 +58,9 @@ produto e cada uma inicia por autorizacao do Product Owner:
    interrupcoes e retomada sem duplicar chamadas; avaliar infraestrutura remota
    persistente para operar com o Mac suspenso, fechado ou desligado, sem
    provisionar recurso externo antes de ADR e aprovacao humana (ADR-0020).
-   Ate la, a regra operacional de `AGENTS.md` vale para cada missao.
+   Ate la, a regra operacional de `AGENTS.md` e a secao 15 do workflow valem
+   para cada missao; as evolucoes da ferramenta ficam para o incremento que a
+   alterar, junto com DOC-001.
 
 ## Fundacao concluida
 
