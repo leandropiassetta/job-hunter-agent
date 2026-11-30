@@ -1,6 +1,6 @@
 # Proposta de reconciliacao da arquitetura V2 (19B)
 
-- Status: `READY_FOR_REVIEW` (Missao 19, lote 19A e 19B)
+- Status: `READY_FOR_REVIEW` (Missao 19, lote 19A e 19B; delta da chamada 1)
 - Branch: `agent/saas-mvp`
 - Base: `4cfe97943ac0d1c964863bc9670cb8102dd0a14b` (19A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -60,14 +60,26 @@ descoberta real e da interpretacao de formularios no backlog).
 
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
-| 1 | `4cfe97943ac0d1c964863bc9670cb8102dd0a14b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 1 | `4cfe97943ac0d1c964863bc9670cb8102dd0a14b..feaad736a1e5940656fb6d63c68b141c974d416f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: escopo, gates, sequencia normativa e Live View preservados; F19B-001 a F19B-006 `IMPORTANT` e F19B-007 `MINOR`; 356 s; 112.049 tokens; 16 comandos; runner PID 36856; resposta revalidada |
+| 2 | `feaad736a1e5940656fb6d63c68b141c974d416f..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
-Nenhum ate a chamada 1.
+| Id | Severidade | Evidencia | Disposicao |
+|---|---|---|---|
+| F19B-001 | `IMPORTANT` | Pendencias de V2-01 incompletas (campos da projecao e consolidacao entre publicacoes) | corrigido: linha de V2-01 e criterio do item 2 |
+| F19B-002 | `IMPORTANT` | Recipes e Knowledge Registry classificados como parciais sem codigo | corrigido: memoria operacional `R`, recipes e Knowledge Registry `V2` |
+| F19B-003 | `IMPORTANT` | Acompanhamento de processos como somente V2 e atribuido a V2-12 | corrigido: registro manual `R` (evolucao posterior), maquina detalhada `V2`; D5 reformulada |
+| F19B-004 | `IMPORTANT` | D10 sem fonte para o adiamento da pesquisa comercial; criterios comerciais ausentes | corrigido: coluna vigente, criterios no item 6 e item 18 de monetizacao |
+| F19B-005 | `IMPORTANT` | Estimativa de mercado salarial ausente da reconciliacao | corrigido: capacidade `P`, decisao D12 e item 17; a inteligencia economica de custo ganhou mapeamento explicito (secao 5) |
+| F19B-006 | `IMPORTANT` | Decisao do navegador remoto em 10G antes das medicoes da Etapa 12 | corrigido: 10G registra a nao escolha; ADR do navegador no item 12, apos as medicoes |
+| F19B-007 | `MINOR` | Evidencia da candidatura manual apontava a maquina exploratoria | corrigido: `ManualApplication` em `domain/user_opportunities.py` |
+
+Alem dos findings, a coluna de dependencias do backlog passou a usar somente os
+numeros da coluna de ordem.
 
 ## Proxima acao
 
-Chamada 1: revisao do candidato (esforco `high`: proposta de arquitetura e
-sequencia, secao 13). Com `APPROVED`, publicar, verificar o CI e encerrar o
-lote aguardando a aprovacao estrategica do Product Owner.
+Chamada 2: revisao do delta (esforco `medium`: correcao de findings
+confirmados apos revisao `high`, secao 13). Com `APPROVED`, publicar, verificar
+o CI e encerrar o lote aguardando a aprovacao estrategica do Product Owner.
