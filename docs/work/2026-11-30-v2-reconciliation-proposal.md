@@ -1,8 +1,9 @@
 # Proposta de reconciliacao da arquitetura V2 (19B)
 
-- Status: `BLOCKED` (Missao 19): orcamento do lote esgotado (5 de 5 chamadas);
-  a chamada 3 manteve F19B-008 aberto; a correcao foi feita e validada
-  localmente, sem revisao independente e sem publicacao
+- Status: `BLOCKED` (Missao 19C): orcamento esgotado (6 chamadas no lote, 4 em
+  19B); a chamada 4 resolveu F19B-009 e manteve F19B-008 aberto por uma
+  ocorrencia no item 8; a correcao foi feita e validada em todas as colunas,
+  sem revisao independente e sem publicacao
 - Branch: `agent/saas-mvp`
 - Base: `4cfe97943ac0d1c964863bc9670cb8102dd0a14b` (19A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -64,6 +65,7 @@ descoberta real e da interpretacao de formularios no backlog).
 |---|---|---|---|
 | 1 | `4cfe97943ac0d1c964863bc9670cb8102dd0a14b..feaad736a1e5940656fb6d63c68b141c974d416f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: escopo, gates, sequencia normativa e Live View preservados; F19B-001 a F19B-006 `IMPORTANT` e F19B-007 `MINOR`; 356 s; 112.049 tokens; 16 comandos; runner PID 36856; resposta revalidada |
 | 2 | `feaad736a1e5940656fb6d63c68b141c974d416f..603c1538a0b71135781fe732bdde9ae0d9c273fc` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F19B-001 a F19B-007 resolvidos; F19B-008 `IMPORTANT` novo; 90 s; 48.236 tokens; 6 comandos; runner PID 38779; resposta revalidada |
+| 4 (Missao 19C) | `f51079e2119ad7fe4435d1ae890b5d5edd87d485..e3a4d44718394a99595ec8854e7fbd392737c04c` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F19B-009 resolvido; itens 6, 12 e 14 corrigidos; F19B-008 aberto (item 8 citava D3 no criterio sem a pre-condicao, e o registro afirmava validacao que cobria somente a coluna do titulo); 68 s; 46.158 tokens; 3 comandos; runner PID 52385; resposta revalidada |
 | 3 | `603c1538a0b71135781fe732bdde9ae0d9c273fc..f51079e2119ad7fe4435d1ae890b5d5edd87d485` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: dependencias numericas corretas; F19B-008 aberto (item 6 sem a pre-condicao D10; item 12 exigia a propria ADR); F19B-009 `MINOR` novo; 113 s; 41.649 tokens; 5 comandos; runner PID 39754; resposta revalidada |
 
 ## Findings
@@ -77,8 +79,8 @@ descoberta real e da interpretacao de formularios no backlog).
 | F19B-005 | `IMPORTANT` | Estimativa de mercado salarial ausente da reconciliacao | `FIXED 603c1538a0b71135781fe732bdde9ae0d9c273fc` (capacidade `P`, decisao D12 e item 17; a inteligencia economica de custo ganhou mapeamento explicito (secao 5)); encerrado pelo Codex na chamada 2 |
 | F19B-006 | `IMPORTANT` | Decisao do navegador remoto em 10G antes das medicoes da Etapa 12 | `FIXED 603c1538a0b71135781fe732bdde9ae0d9c273fc` (10G registra a nao escolha; ADR do navegador no item 12, apos as medicoes); encerrado pelo Codex na chamada 2 |
 | F19B-007 | `MINOR` | Evidencia da candidatura manual apontava a maquina exploratoria | `FIXED 603c1538a0b71135781fe732bdde9ae0d9c273fc` (`ManualApplication` em `domain/user_opportunities.py`); encerrado pelo Codex na chamada 2 |
-| F19B-008 | `IMPORTANT` | A coluna "Depende de" ainda misturava gates (ADR, revisao de seguranca, fontes permitidas, pesquisa comercial) com numeros de ordem | corrigido: coluna "Depende de" somente com numeros ou `-` e nova coluna "Pre-condicao" em `f51079e2119ad7fe4435d1ae890b5d5edd87d485`. Chamada 3: item 6 sem a pre-condicao D10 e item 12 circular; confirmado; corrigido no commit que registra este bloqueio (D10 restrita a pesquisa em paralelo, D3 como decisao para elaborar a proposta, D9 explicitada no item 14), validado por script: 18 itens, dependencias numericas e anteriores, toda decisao citada aparece na pre-condicao, nenhuma pre-condicao circular; `PENDING` de revisao |
-| F19B-009 | `MINOR` | Linha em branco tirava F19B-008 da tabela de findings | corrigido no mesmo commit; `PENDING` de revisao |
+| F19B-008 | `IMPORTANT` | A coluna "Depende de" ainda misturava gates (ADR, revisao de seguranca, fontes permitidas, pesquisa comercial) com numeros de ordem | corrigido: coluna "Depende de" somente com numeros ou `-` e nova coluna "Pre-condicao" em `f51079e2119ad7fe4435d1ae890b5d5edd87d485`. Chamada 3: item 6 sem a pre-condicao D10 e item 12 circular; confirmado; corrigido no commit que registra este bloqueio (D10 restrita a pesquisa em paralelo, D3 como decisao para elaborar a proposta, D9 explicitada no item 14), validado por script sobre a coluna do titulo; aceito para os itens 6, 12 e 14 na chamada 4. Chamada 4: o item 8 citava D3 no criterio de aceite sem a pre-condicao, nao coberto porque a validacao examinava somente o titulo; confirmado; corrigido no commit que registra este bloqueio (citacao removida do criterio do item 8, requisito textual preservado) e revalidado por script em todas as colunas: 18 itens, 7 colunas, dependencias numericas e anteriores, toda decisao citada em qualquer coluna aparece na pre-condicao, nenhuma pre-condicao circular; `PENDING` de revisao |
+| F19B-009 | `MINOR` | Linha em branco tirava F19B-008 da tabela de findings | `FIXED e3a4d44718394a99595ec8854e7fbd392737c04c`; encerrado pelo Codex na chamada 4 |
 
 ## Consumo
 
@@ -87,10 +89,11 @@ descoberta real e da interpretacao de formularios no backlog).
 | 1 | candidato | `high` | 112.049 | 356 s | 16 | 7 |
 | 2 | delta | `medium` | 48.236 | 90 s | 6 | 1 |
 | 3 | delta | `medium` | 41.649 | 113 s | 5 | 2 |
-| Total 19B | 3 chamadas | | 201.934 | 559 s | 27 | 10 |
+| 4 | delta (Missao 19C) | `medium` | 46.158 | 68 s | 3 | 1 (ocorrencia restante de F19B-008) |
+| Total 19B | 4 chamadas | | 248.092 | 627 s | 30 | 11 |
 
-Lote da Missao 19: 5 chamadas, 308.513 tokens (19A 106.579; 19B 201.934),
-746 s medidos. Intervencoes do Product Owner: a autorizacao do lote. Metricas do
+Lote da Missao 19 com a Missao 19C: 6 chamadas, 354.671 tokens (19A 106.579;
+19B 248.092), 814 s medidos. Intervencoes do Product Owner: a autorizacao do lote. Metricas do
 Claude: indisponiveis no ambiente.
 
 ## Retrospectiva
@@ -105,14 +108,15 @@ Claude: indisponiveis no ambiente.
   deterministica antes de IA), aplicada a documentos estruturados, como
   recomendacao.
 - Afirmacoes do proprio executor sobre o resultado de uma correcao ("a coluna
-  usa somente numeros") precisam ser verificadas por script antes de entrar no
-  registro; F19B-008 nasceu de uma afirmacao nao verificada. Destino: mesma
-  recomendacao.
+  usa somente numeros", "toda decisao citada aparece na pre-condicao") precisam
+  ser verificadas por script que cubra exatamente o que a afirmacao diz; na
+  chamada 4 a validacao cobria somente o titulo e a afirmacao valia para a
+  linha inteira. Destino: mesma recomendacao.
 
 ## Proxima acao
 
-Decisao do Product Owner. A correcao de F19B-008 e F19B-009 esta no commit que
-registra este bloqueio, validada por script e sem revisao; precisa de 1 chamada
-(esforco `low` ou `medium`) para o parecer e, com `APPROVED`, de push e CI. As
-decisoes estrategicas D1 a D12 da proposta aguardam o Product Owner
+Decisao do Product Owner. A correcao da ultima ocorrencia de F19B-008 esta no
+commit que registra este bloqueio, validada por script em todas as colunas e
+sem revisao; precisa de 1 chamada (esforco `low`: alteracao de uma citacao) e,
+com `APPROVED`, de push e CI. As decisoes D1 a D12 aguardam o Product Owner
 independentemente desse parecer. Sem push, merge ou deploy.
