@@ -1,6 +1,6 @@
 # Bootstrap do workflow multiagente
 
-- Status: `READY_FOR_REVIEW` (rodada 2)
+- Status: `READY_FOR_REVIEW` (rodada 3)
 - Branch: `agent/saas-mvp`
 - Base: `f1c74ea561b756cdbfbf10547d774c3423d288d1`
 - Candidato atual: informado no handoff (o commit que introduz esta versao do
@@ -22,6 +22,8 @@ alterar comportamento do produto.
   parecer do Codex.
 - 2026-11-30: o Product Owner autorizou a correcao dos findings I-01, I-02,
   I-03 e M-01 no mesmo escopo.
+- 2026-11-30: o Product Owner autorizou a segunda rodada de correcao de I-01 e
+  I-02, limitada aos pontos N-01 a N-04.
 
 ## Criterios de aceite
 
@@ -40,54 +42,64 @@ alterar comportamento do produto.
 | Rodada | Intervalo | Parecer |
 |---|---|---|
 | 1 | `f1c74ea561b756cdbfbf10547d774c3423d288d1..53e65772df0903d83274e6738f86950373c30753` | Codex: `CHANGES_REQUESTED` (emitido como `CHANGES_REQUIRED`) |
-| 2 | `53e65772df0903d83274e6738f86950373c30753..<candidato do handoff>` | pendente |
+| 2 | `53e65772df0903d83274e6738f86950373c30753..2d57b600793ef8bd284eace73cf9e4d7dc5fca0c` | Codex: `CHANGES_REQUESTED`; I-03 e M-01 encerrados |
+| 3 | `2d57b600793ef8bd284eace73cf9e4d7dc5fca0c..<candidato do handoff>` | pendente |
 
 Commits da rodada 1: `docs: keep project status only in the roadmap` e
 `docs: add multi-agent engineering workflow`. Commits da rodada 2:
 `docs: define CI-based completion in the engineering workflow` e
-`docs: address bootstrap review findings`.
+`docs: address bootstrap review findings`. Commits da rodada 3:
+`docs: verify remote publication and CI run before completion` e
+`docs: record second round of bootstrap fixes`.
 
 ## Findings
 
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
-| I-01 | `IMPORTANT` | `ENGINEERING_WORKFLOW.md` secao 10 condicionava o `DONE` ao incremento seguinte e a secao 3 nao derivava a conclusao com CI verde | `FIXED` na rodada 2: secao 3 passo 5 e secao 11 |
-| I-02 | `IMPORTANT` | Nenhuma regra para CI pendente, vermelho, transitorio ou impossivel de consultar | `FIXED` na rodada 2: secao 11 |
-| I-03 | `IMPORTANT` | `PRODUCT_SPEC.md` secao 2 citava "Fase 2, Incrementos 3.1 e 3.2 e Etapas 1 a 8" e listava o que faltava entregar | `FIXED` na rodada 2: secao 2 virou "Capacidades implementadas" e aponta para o ROADMAP |
-| M-01 | `MINOR` | `AGENTS.md` amarrava o manifesto a ADR de infraestrutura e misturava infraestrutura e IA, enquanto o ADR-0020 amarra as restricoes ao aceite local | `FIXED` na rodada 2: um bullet ate o aceite e outro com as decisoes separadas depois dele |
+| I-01 | `IMPORTANT` | Conclusao dependia do incremento seguinte; na rodada 2, N-01 (estado remoto lido de `origin/<branch>`) e N-02 (integridade do publicado verificada so por nomes de arquivos) | `FIXED` pelo executor na rodada 3, aguardando validacao: secoes 11.1 e 11.2 |
+| I-02 | `IMPORTANT` | Sem regra para CI pendente ou vermelho; na rodada 2, N-03 (execucao do CI nao definida) e N-04 (autorizacao do PO podia iniciar incremento com CI vermelho) | `FIXED` pelo executor na rodada 3, aguardando validacao: secoes 11.3 e 11.4 e passo 14 da secao 4 |
+| I-03 | `IMPORTANT` | `PRODUCT_SPEC.md` secao 2 repetia status de etapas | `FIXED` na rodada 2; encerrado pelo Codex |
+| M-01 | `MINOR` | Regra de infraestrutura em `AGENTS.md` sem o limite temporal do ADR-0020 | `FIXED` na rodada 2; encerrado pelo Codex |
 
-Os itens retirados da lista do PRODUCT_SPEC seguem citados no texto e
-cobertos pelo ROADMAP: deduplicacao (Etapas 7 e 10D), heartbeat, metricas,
-alertas e revalidacao HTTP (8A e 8B), matching automatico (10C), novas fontes
-(10D), Playwright (12) e envio (14).
+Esta e a segunda rodada de correcao de I-01 e I-02. Divergencia remanescente
+apos a proxima revisao vai ao Product Owner (secao 7 do workflow).
 
-## Validacao documental dos cenarios de CI
+## Validacao documental dos cenarios
 
-| Cenario | Regra aplicada (`ENGINEERING_WORKFLOW.md` secao 11) |
+| Cenario | Regra aplicada (`ENGINEERING_WORKFLOW.md`) |
 |---|---|
-| Aprovado, ainda nao publicado | registrar o parecer, se faltar, e publicar |
-| Publicado, CI pendente | aberto; aguardar; nenhum incremento posterior inicia |
-| Publicado, CI verde, sem proximo incremento autorizado | concluido sem commit; aguardar o Product Owner; `DONE` no proximo commit previsto |
-| Publicado, CI vermelho | aberto e bloqueado; investigar antes de corrigir |
-| CI impossivel de consultar | nao verificado; nao presumir sucesso; informar o Product Owner |
-| Correcao material apos falha do CI | novo commit, gates locais e revisao do delta antes de novo push |
+| Branch remota excluida com referencia local obsoleta | 11.1: `ls-remote` retorna 2 e `origin/<branch>` nao e evidencia; nao publicado; 11.4: consultar o PO antes de publicar |
+| Falha na consulta remota | 11.1: codigo diferente de 0 e 2 ou falha no fetch; nao verificado |
+| Branch remota divergente | 11.1: nenhum e ancestral do outro; 11.4: parar e informar o PO |
+| Candidato aprovado ainda nao publicado | 11.1: `P` ancestral estrito de `C`; 11.4: registrar parecer e publicar |
+| Publicacao com commit somente de evidencias | 11.1 e 11.2: conteudo de `C..P` restrito ao registro; publicado; CI avaliado para `P` |
+| Publicacao com alteracao material nao revisada | 11.2: nao verificado; 11.4: parar e revisar o delta |
+| CI verde seguido de execucao relevante com falha | 11.3: vale a mais recente sem filtro de resultado; vermelho |
+| CI pendente, ausente ou nao verificavel | 11.3: pendente ou nao verificado; 11.4: aberto ou nao verificado |
+| Reexecucao do CI no mesmo SHA | 11.3 e 11.4: a nova tentativa e a atual da mesma execucao, com evidencia |
+| CI verde sem autorizacao do proximo incremento | 11.4: concluido; aguardar o PO |
+| Autorizacao do proximo incremento com CI vermelho | 11.4: nao inicia; a autorizacao isolada nao substitui os gates |
 
 ## Gates
 
-Executados na rodada 2:
+Executados na rodada 3:
 
 - `git diff --check f1c74ea..HEAD`: sem ocorrencias;
 - `git diff --name-only f1c74ea..HEAD`: somente os seis arquivos autorizados;
-- links relativos e caminhos citados entre crases resolvidos;
+- links relativos, caminhos citados entre crases e referencias entre secoes do
+  workflow resolvidos;
 - busca por caracteres nao ASCII e por caminhos locais: sem ocorrencias;
-- comparacao linha a linha das regras de `AGENTS.md` com a base e com o
-  ADR-0020.
+- semantica conferida localmente: `git ls-remote --exit-code` retorna 2 sem
+  referencia correspondente e `gh run list --json` expoe `attempt`, `status`,
+  `conclusion`, `createdAt` e `headSha`.
 
 Nao executados:
 
 - Ruff, MyPy, Pytest e PostgreSQL: incremento somente documental, conforme
   autorizacao;
 - CI: depende do push, que aguarda o parecer;
+- execucao real dos cenarios de publicacao e CI: exigiria push ou alteracao do
+  remoto, fora da autorizacao;
 - recuperacao de contexto em sessao nova: sugerida ao Codex durante a revisao.
 
 ## Aprendizados
@@ -97,8 +109,9 @@ Nao executados:
   "Execucao atual" do roadmap.
 - O ledger local do Superpowers citava como especificacao um plano fora do
   repositorio. Destino: `ENGINEERING_WORKFLOW.md`, secao 2.
-- A conclusao de um incremento precisa ser derivavel do Git e do CI, sem
-  depender de commit futuro. Destino: `ENGINEERING_WORKFLOW.md`, secao 11.
+- A conclusao de um incremento precisa ser derivavel do remoto e do CI, sem
+  depender de commit futuro, de referencias locais ou de execucoes verdes
+  antigas. Destino: `ENGINEERING_WORKFLOW.md`, secao 11.
 - Ao realocar regras, converter fatos datados em regras exige conferir o limite
   temporal na ADR de origem. Destino: este registro (caso pontual, sem regra
   nova).
@@ -110,6 +123,6 @@ Nao executados:
 
 ## Proxima acao
 
-Aguardar o parecer do Codex sobre o delta da rodada 2. Com `APPROVED`: registrar
+Aguardar o parecer do Codex sobre o delta da rodada 3. Com `APPROVED`: registrar
 o parecer neste arquivo em commit somente de evidencias, fazer push e derivar a
 conclusao pela secao 11 do workflow.
