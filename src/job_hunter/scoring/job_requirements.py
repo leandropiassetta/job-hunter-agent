@@ -146,6 +146,9 @@ _PRECEDENCE = (
     MentionStrength.REQUIRED,
 )
 _SEP_SPLIT = re.compile(_SEP)
+_SEP_KEEP = re.compile(f"({_SEP})")
+# Normalised Portuguese "e" is both "and" and "is": only this connector can be a verb.
+_VERB_CONNECTOR = re.compile(r"\s+e\s+")
 _ITEM_ONLY = re.compile(rf"\s*{_ITEM}\s*")
 # The overflow count uses the same qualifier vocabulary as the reach expressions.
 _ANY_OPENING = re.compile(
@@ -295,15 +298,21 @@ def _plain_before(before: str, *, cut: bool) -> int | None:
 def _plain_after(after: str, *, cut: bool) -> int | None:
     """Plain parts between the term and the nearest closing qualifier (or edge)."""
 
-    parts = _SEP_SPLIT.split(after)
-    if len(parts) < 2 or parts[0].strip():
+    pieces = _SEP_KEEP.split(after)
+    # pieces alternate: text, separator, text, separator, ...
+    if len(pieces) < 3 or pieces[0].strip():
         return 0
     count = 0
-    for part in parts[1:]:
+    for index in range(2, len(pieces), 2):
+        part, separator = pieces[index], pieces[index - 1]
         if (tail := _ANY_CLOSING.search(part)) is not None:
-            # A part that is only the qualifier means the previous separator was a
-            # verb (Portuguese "e" for "is"): the previous item shares the qualifier.
-            return count if part[: tail.start()].strip() else max(count - 1, 0)
+            if part[: tail.start()].strip() or not _VERB_CONNECTOR.fullmatch(separator):
+                # The qualifier shares the part with an item or follows a real
+                # separator: it only ends the run.
+                return count
+            # "tool9 e obrigatorio": the separator was the verb, so the previous
+            # item shares the qualifier and is not plain.
+            return max(count - 1, 0)
         if not _ITEM_ONLY.fullmatch(part):
             return count
         count += 1

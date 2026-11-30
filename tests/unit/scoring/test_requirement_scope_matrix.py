@@ -5,7 +5,9 @@ opening qualifier reaches up to 12 intermediate items before the term and a
 closing one up to 12 after it (beyond the adjacent term only with plural or
 disjunctive grammar); plain parts are counted on both sides, an item sharing
 its part with a qualifier is not plain, and 12 plain parts overflow. Under
-overflow only a local qualifier counts and a closing "required" is ignored.
+overflow only a local qualifier counts and a closing "required" is ignored. A
+qualifier attached by a comma ("..., required") closes no list: it only ends the
+run of plain parts.
 """
 
 import itertools
@@ -46,6 +48,7 @@ CLOSINGS_EN = {
     "are not required": (MentionStrength.NOT_REQUIRED, True),
     "is a plus": (MentionStrength.OPTIONAL, False),
     "is required": (MentionStrength.REQUIRED, False),
+    ", required": (None, True),
 }
 CLOSINGS_PT = {
     "": (None, True),
@@ -53,6 +56,7 @@ CLOSINGS_PT = {
     "não são obrigatórios": (MentionStrength.NOT_REQUIRED, True),
     "é desejável": (MentionStrength.OPTIONAL, False),
     "é obrigatório": (MentionStrength.REQUIRED, False),
+    ", obrigatório": (None, True),
 }
 
 
@@ -62,7 +66,10 @@ def _text(opening: str, before: int, after: int, closing: str, last_connector: s
     )
     body = ", ".join(sequence[:-1])
     body = f"{body}{last_connector}{sequence[-1]}" if body else sequence[-1]
-    return " ".join(part for part in (opening, body, closing) if part)
+    text = " ".join(part for part in (opening, body) if part)
+    if closing.startswith(","):
+        return f"{text}{closing}"
+    return f"{text} {closing}" if closing else text
 
 
 def _expected(
