@@ -33,15 +33,14 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
-  Owner em 2026-11-30 para 6 chamadas na 20B e 26 no total), em ordem: 20A
+  Owner em 2026-11-30 para 7 chamadas na 20B e 27 no total), em ordem: 20A
   reconciliacao normativa; 20B API JSON e SPA (10B); 20C upload de curriculo;
   20D calibracao do matching; 20E feed automatico (10C); 20F Lever, Ashby e
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20B bloqueada com orcamento de 6 chamadas esgotado e o caso
-  do 204 de F20B-012 corrigido sem revisao; aguarda decisao do Product Owner.
-  Apos
+- Proxima acao: concluir a 20B (chamada 7, autorizada com 20B ate 7 chamadas
+  e lote ate 27, restrita ao contrato HTTP de F20B-012). Apos
   `APPROVED`, push e CI verde, seguir para 20C, 20D, 20E e 20F sem nova
   autorizacao entre incrementos concluidos.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento

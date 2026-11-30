@@ -1,7 +1,6 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `BLOCKED`: orcamento de 6 chamadas esgotado com F20B-012 (`IMPORTANT`,
-  caso do 204) corrigido apos a chamada 6 e ainda nao revisado; sem push (secao 14)
+- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; chamada 7 autorizada)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -34,6 +33,13 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   toda comunicacao passa por `send()`, de que o timeout cobre requisicao e
   corpo, do tratamento do carregamento inicial e de que 5xx, falhas apos commit
   e respostas incompletas nao sao tratados como resultado conhecido.
+- 2026-11-30 (Missao 20, resolucao estrutural): o Product Owner autorizou a
+  chamada 7 (20B ate 7 chamadas; lote ate 27), esforco `medium`, timeout 600 s,
+  base `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac`, exigindo a investigacao da
+  classe inteira de defeitos do contrato HTTP (secao 12) com matriz entre
+  operacoes e classes de resposta antes da revisao; se a revisao encontrar de
+  novo um defeito estrutural da mesma classe, interromper com analise
+  arquitetural em vez de outra correcao pontual.
 
 ## Especificacao
 
@@ -66,36 +72,50 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
 - `src/job_hunter/api/static/`: bundle versionado (`index.html`,
   `assets/app.js`, `assets/app.css`), sem script ou estilo inline; o
   JavaScript legado foi removido.
-- Garantias de falha do cliente (conferidas antes da chamada 6; testes em
-  `frontend/src/api.test.ts` e roteiro E2E):
-  - rede: `send()` em `frontend/src/api.ts` e o unico `fetch` dos fontes e do
-    bundle (`grep`); os demais pontos sao navegacao (`/auth/login`, URL externa
-    da vaga, ancora); `authMode()` e `ApiClient` usam `send()`;
-  - timeout de 30 s sob o mesmo sinal para a requisicao e a leitura do corpo,
-    inclusive no carregamento inicial; testes com requisicao e corpo que nao
-    terminam;
-  - carregamento inicial: sucesso abre o acesso; falha de configuracao,
-    resposta invalida ou timeout mostram erro com "Tentar novamente"; falha da
-    sessao mostra erro na tela de acesso;
-  - contrato de resposta por operacao: somente o logout aceita sucesso sem
-    corpo (204); as demais operacoes exigem JSON (correcao posterior a chamada
-    6, F20B-012);
-  - resultado desconhecido: sem resposta, corpo ilegivel, ausente (inclusive
-    204 inesperado) ou malformado numa resposta 2xx, ou 5xx a uma mutacao (inclusive 502 e 504 de
-    intermediarios e falha em torno do commit) informam que o resultado e
-    desconhecido e que repetir e seguro; um 4xx e tratado como recusa sem
-    gravacao, porque a API o lanca dentro da Unit of Work antes do commit ou
-    antes do handler; em leituras, 5xx e falha de rede sao apenas falha de
-    comunicacao;
-  - repeticao sem duplicacao: avaliacao, decisao e candidatura reutilizam o
-    mesmo `request_id` (chave por operacao e payload) enquanto o resultado for
-    desconhecido e o servidor devolve o primeiro resultado; perfil e vaga colada
-    sao idempotentes pelo conteudo; a candidatura tambem e unica por canal e a
-    decisao e verificada por `expected_revision`; o logout repetido termina em
-    sucesso ou 401;
+- Contrato HTTP (classe inteira investigada antes da chamada 7, secao 12):
+  - transporte unico: `exchange()` em `frontend/src/api.ts` e o unico `fetch`
+    dos fontes e do bundle (`grep`); `ApiClient` e `authMode()` o usam; os
+    demais pontos sao navegacao (`/auth/login`, URL externa da vaga, ancora);
+  - contrato declarado por operacao em `frontend/src/contracts.ts`: status de
+    sucesso unico (200, ou 204 somente no logout) e validador da estrutura do
+    corpo nos campos usados pelo dashboard; o sucesso so e reconhecido quando
+    status e corpo satisfazem o contrato;
+  - recusas definitivas: somente os status que a API emite e que nao gravam
+    nada, `REFUSAL_STATUSES` = 400, 401, 403, 404, 409, 413 e 422, lancados antes
+    do `commit()` da Unit of Work, pelos middlewares ou por um commit que falhou
+    com rollback (integridade e serializacao, mapeados em
+    `infrastructure/database/errors.py`); qualquer outro status a uma mutacao
+    (5xx, inclusive 502 e 504 de intermediarios e perda de conexao no commit
+    mapeada para 503, ou status que a API nao emite, como 408 e 429) deixa o
+    resultado desconhecido;
+  - sem resposta que satisfaca o contrato (JSON invalido, estrutura
+    incompativel, corpo vazio, status de sucesso inesperado, redirect, timeout
+    de 30 s antes da resposta ou na leitura do corpo, conexao recusada ou
+    interrompida): `TransportError`, com resultado desconhecido para mutacoes;
+  - identidade na repeticao: avaliacao, decisao e candidatura mantem o mesmo
+    `request_id` (chave por operacao e payload) somente enquanto o resultado for
+    desconhecido, e o backend devolve o primeiro resultado
+    (`test_request_retry_is_idempotent_and_new_request_appends`,
+    `test_concurrent_retry_creates_one_evaluation`,
+    `test_concurrent_decision_retry_creates_one_change`,
+    `test_manual_applications_are_idempotent_per_source_channel`); perfil e vaga
+    colada enviam o mesmo corpo e sao idempotentes pelo conteudo
+    (`test_combined_profile_import_is_idempotent`,
+    `test_profile_and_pasted_job_flow_is_idempotent_and_private`); o logout
+    exige o principal autenticado (`_current_principal` em
+    `src/job_hunter/api/app.py`), entao repeti-lo apos a revogacao resulta em
+    401, tratado como sessao encerrada;
+  - matriz em `frontend/src/api.test.ts`: 11 operacoes x 25 classes de resposta
+    (conteudo valido, JSON invalido, estrutura incompativel, array no lugar de
+    objeto, corpo vazio, 201 e 204 ou 200 inesperados, cada status de recusa,
+    401, 500, 502, 503, 504, 408, 429, timeout antes da resposta e na leitura do
+    corpo, conexao recusada e interrompida no corpo, redirect), cada caso
+    verificando tambem `redirect: "error"` e o sinal de timeout; e matriz de
+    repeticao das 5 mutacoes com identidade x 25 classes, verificando que o
+    `request_id` sobrevive somente a resultado desconhecido;
   - dados digitados: formularios de perfil e vaga e a observacao da candidatura
-    so sao limpos apos sucesso; importacao com avaliacao falha e resultado
-    parcial explicito (F20B-008).
+    so sao limpos apos sucesso (E2E com perda da resposta apos commit);
+    importacao com avaliacao falha e resultado parcial explicito (F20B-008).
 - `frontend/src/flows.ts` e `frontend/src/profileDraft.ts`: decisoes de logout,
   importacao com avaliacao, erro do callback OIDC e mapeamento do perfil, sem
   React, testadas por Vitest (F20B-006 a F20B-010).
@@ -117,8 +137,9 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   `tests/integration/postgresql/test_api_json_endpoints.py` (fluxo JSON
   idempotente e isolado entre dois usuarios, `user_id` no corpo recusado,
   sessao OIDC com Origin e CSRF, limites nas rotas reais, SPA e CSP).
-- `npm run typecheck`: sem erros; `npm test`: 40 testes em 3 arquivos
-  (`api.test.ts`, `flows.test.ts`, `profileDraft.test.ts`); `npm ci` limpo seguido de
+- `npm run typecheck`: sem erros; `npm test`: 417 testes em 3 arquivos
+  (`api.test.ts` com as matrizes do contrato, `flows.test.ts`,
+  `profileDraft.test.ts`); `npm ci` limpo seguido de
   `npm run build`: bundle identico ao indexado.
 
 ## Validacao ponta a ponta
@@ -142,7 +163,13 @@ com 5 avaliacoes e 5 `request_id` distintos. Antes da chamada 6, nova
 repeticao acrescentou 504 de intermediario simulado na decisao: mensagem de
 resultado desconhecido e retry com o mesmo `request_id`; o banco ficou com uma
 mudanca de decisao, uma candidatura e 5 avaliacoes com 5 `request_id`
-distintos. Nenhum erro de JavaScript; os registros de console foram as respostas
+distintos. Antes da chamada 7, o roteiro passou a simular perda da resposta
+apos o commit (a requisicao chega ao servidor real e o cliente recebe 504) ao
+salvar o perfil, colar uma vaga, decidir e registrar candidatura: os campos
+digitados foram preservados, cada retry devolveu o primeiro resultado e o banco
+ficou com 1 versao de curriculo, 1 de preferencias, 4 publicacoes, 4
+observacoes, 1 mudanca de decisao, 1 candidatura e 6 avaliacoes com 6
+`request_id` distintos. Nenhum erro de JavaScript; os registros de console foram as respostas
 HTTP esperadas (401 do token invalido, 404 antes do perfil, 503 simulados). Onze
 screenshots locais, fora do repositorio; banco removido ao final.
 
@@ -172,6 +199,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 4 (delta) | `2a4cc21d1856164d3c8953e79274db5258a7af22..98e9c913425bdd0ae2a1e77f86fec3e253960dc9` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-006, F20B-007 e F20B-009 a F20B-011 resolvidos; F20B-008 parcial (falha de rede na avaliacao); 117 s; 85.689 tokens; 8 comandos; resposta revalidada |
 | 5 (delta, autorizada) | `98e9c913425bdd0ae2a1e77f86fec3e253960dc9..38bd3de5655b1e8266c4e2d11076926a98e22605` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-008 resolvido; F20B-012 `IMPORTANT`; 124 s; 84.658 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c5` com `prior_calls` 4 |
 | 6 (delta, autorizada) | `38bd3de5655b1e8266c4e2d11076926a98e22605..ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: `send()` unico, timeout do corpo, bootstrap, 5xx e reuso de `request_id` confirmados; F20B-012 aberto para 204 inesperado; 114 s; 95.359 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c6` com `prior_calls` 5 |
+| 7 (delta, autorizada) | `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
@@ -188,13 +216,16 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | F20B-009 | `MINOR` | Falha ao registrar candidatura apagava a observacao | corrigido: limpa somente apos sucesso; E2E com 503 |
 | F20B-010 | `MINOR` | SPA ignorava `auth_error` do callback OIDC | corrigido: mensagem acessivel na tela de acesso e remocao da query; testes |
 | F20B-011 | `MINOR` | Status `REVIEW` inexistente na secao 10 | corrigido: `READY_FOR_REVIEW` |
-| F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao; na chamada 6, 204 vazio aceito como sucesso em qualquer mutacao | corrigido em `e948a8308b99f7a0a0490aee421529c2592fee44` (primitiva unica `send()`), completado em `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac` (5xx e 2xx malformado como resultado desconhecido, `request_id` estavel, "Tentar novamente") e, apos a chamada 6, contrato de resposta por operacao (somente o logout aceita 204) com testes; pendente de revisao |
+| F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao; na chamada 6, 204 vazio aceito como sucesso em qualquer mutacao | classe inteira tratada antes da chamada 7: transporte unico `exchange()`, contrato por operacao (status e estrutura), recusas limitadas aos status emitidos pela API sem gravacao, matriz operacoes x classes de resposta e E2E com perda da resposta apos commit; revisao na chamada 7 |
 
 Causa de F20B-012: as garantias de falha foram enumeradas caso a caso
 ("toda requisicao" sem conferir todos os `fetch`; corpo vazio sem considerar o
 204), em vez de derivadas de um contrato. A correcao e estrutural: um unico
-ponto de rede (`send()`) e um contrato de resposta declarado por operacao
-(`json` ou `empty`), com testes por classe de resposta.
+transporte, um contrato declarado por operacao e uma matriz que cruza todas as
+operacoes com todas as classes de resposta. Aprendizado aplicado aos proximos
+incrementos: identificar contratos, invariantes e responsabilidades
+transversais (transporte, falhas, idempotencia, limites) e a matriz de
+validacao no plano, antes de implementar.
 
 Causa estrutural de F20B-006 a F20B-010: a SPA nao tinha testes automatizados e
 o E2E cobria somente o caminho feliz. Destino: testes Vitest das decisoes de
@@ -214,6 +245,5 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 
 ## Proxima acao
 
-Decisao do Product Owner: autorizar uma chamada adicional (delta a partir de
-`ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac`, restrito ao contrato de resposta do
-F20B-012) ou outra disposicao. Sem essa decisao nao ha push nem inicio de 20C.
+Chamada 7: revisao do delta a partir de `ad9ab88`, restrita a F20B-012, ao
+contrato HTTP e a recuperacao de falhas (esforco `medium`).
