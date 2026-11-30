@@ -75,10 +75,12 @@ imediatamente antes e depois dela. Consequencias confirmadas:
      ocorrencia, ou entre a ocorrencia e o qualificador de fechamento, contando
      o item que divide a parte com o qualificador). Unidade de contagem: o
      contexto e dividido linearmente pelos separadores de lista; uma parte
-     simples e um item de ate 3 palavras sem conector, verbo ou negacao. A
-     partir da ocorrencia, contam-se as partes simples contiguas para tras e
-     para frente, cada lado ate a primeira parte nao simples ou a borda da
-     oracao, e os dois lados sao somados. Ha transbordo quando a soma chega a
+     simples e um item de ate 3 palavras sem conector, verbo ou negacao, e
+     nenhuma parte que contenha um qualificador reconhecido (por exemplo
+     `Requires tool0` ou `tool9 e obrigatorio`, em que `e` e verbo) e simples.
+     A partir da ocorrencia, contam-se as partes simples contiguas para tras e
+     para frente, cada lado ate o qualificador mais proximo, a primeira parte
+     nao simples ou a borda da oracao, e os dois lados sao somados. Ha transbordo quando a soma chega a
      12 ou quando a sequencia de um lado chega a borda da janela de 600
      caracteres. Fronteira: um prefixo seguido de 12 itens intermediarios (11
      partes simples mais o item junto ao qualificador) ainda e herdado; com 13

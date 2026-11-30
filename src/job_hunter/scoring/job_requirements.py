@@ -51,6 +51,15 @@ class _Opening:
 
     local: re.Pattern[str]
     listed: re.Pattern[str]
+    head: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Closing:
+    """A qualifier after the term, attached to it or reaching it through a list."""
+
+    pattern: re.Pattern[str]
+    tail: str
 
 
 def _opening(qualifiers: str) -> _Opening:
@@ -61,14 +70,17 @@ def _opening(qualifiers: str) -> _Opening:
     return _Opening(
         local=re.compile(rf"{head}$"),
         listed=re.compile(rf"{head}(?:{_ITEM}{_SEP}){{1,{_MAX_ITEMS}}}$"),
+        head=head,
     )
 
 
-def _closing(qualifiers: str) -> re.Pattern[str]:
-    return re.compile(
-        rf"^(?P<items>(?:{_SEP}{_ITEM}){{0,{_MAX_ITEMS}}})\s*\(?\s*"
-        rf"(?P<tail>(?:{_NOUN}\s+)?(?:(?:is|are|e|sao)\s+)?(?:a\s+|um\s+)?(?:{qualifiers}))"
-        r"(?!\w)"
+def _closing(qualifiers: str) -> _Closing:
+    tail = rf"(?:{_NOUN}\s+)?(?:(?:is|are|e|sao)\s+)?(?:a\s+|um\s+)?(?:{qualifiers})(?!\w)"
+    return _Closing(
+        pattern=re.compile(
+            rf"^(?P<items>(?:{_SEP}{_ITEM}){{0,{_MAX_ITEMS}}})\s*\(?\s*(?P<tail>{tail})"
+        ),
+        tail=tail,
     )
 
 
@@ -135,6 +147,13 @@ _PRECEDENCE = (
 )
 _SEP_SPLIT = re.compile(_SEP)
 _ITEM_ONLY = re.compile(rf"\s*{_ITEM}\s*")
+# The overflow count uses the same qualifier vocabulary as the reach expressions.
+_ANY_OPENING = re.compile(
+    "|".join(f"(?:{opening.head})" for opening in (*(o for _, o in _OPENINGS), _NO_NOUN_BEFORE))
+)
+_ANY_CLOSING = re.compile(
+    r"\s*\(?\s*(?:" + "|".join(f"(?:{closing.tail})" for _, closing in _CLOSINGS) + ")"
+)
 _SINGULAR_VERB = re.compile(r"(?<!\w)(?:is|e)(?!\w)")
 _LIST_CONNECTORS = re.compile(rf"(?<![\w/])(?:{_CONNECTOR}|/)(?![\w/])")
 _DISJUNCTIVE = frozenset({"or", "ou", "/", "and/or", "e/ou"})
@@ -224,10 +243,10 @@ def _opening_reach(opening: _Opening, before: str) -> _Reach | None:
     return None
 
 
-def _closing_reach(pattern: re.Pattern[str], after: str) -> _Reach | None:
+def _closing_reach(closing: _Closing, after: str) -> _Reach | None:
     """A closing qualifier reaches earlier items only with plural or disjunctive grammar."""
 
-    match = pattern.match(after)
+    match = closing.pattern.match(after)
     if match is None:
         return None
     items = match["items"]
@@ -252,30 +271,61 @@ def _list_items(parts: Sequence[str]) -> int:
     return count
 
 
+def _plain_before(before: str, *, cut: bool) -> int | None:
+    """Plain parts between the nearest opening qualifier (or edge) and the term.
+
+    Parts are inspected outward from the term and the walk stops at the limit.
+    None means the run reaches a cut window edge, so its extent is unknown.
+    """
+
+    parts = _SEP_SPLIT.split(before)
+    if len(parts) < 2 or parts[-1].strip():
+        return 0
+    count = 0
+    for part in reversed(parts[:-1]):
+        # A part holding an opening qualifier also holds the first item: not plain.
+        if _ANY_OPENING.search(part) or not _ITEM_ONLY.fullmatch(part):
+            return count
+        count += 1
+        if count >= _MAX_ITEMS:
+            return count
+    return None if cut else count
+
+
+def _plain_after(after: str, *, cut: bool) -> int | None:
+    """Plain parts between the term and the nearest closing qualifier (or edge)."""
+
+    parts = _SEP_SPLIT.split(after)
+    if len(parts) < 2 or parts[0].strip():
+        return 0
+    count = 0
+    for part in parts[1:]:
+        if (tail := _ANY_CLOSING.search(part)) is not None:
+            # A part that is only the qualifier means the previous separator was a
+            # verb (Portuguese "e" for "is"): the previous item shares the qualifier.
+            return count if part[: tail.start()].strip() else max(count - 1, 0)
+        if not _ITEM_ONLY.fullmatch(part):
+            return count
+        count += 1
+        # One extra part may still be a verb-led qualifier that lowers the count.
+        if count > _MAX_ITEMS:
+            return count
+    return None if cut else count
+
+
 def _overflows(before: str, after: str, *, cut_before: bool, cut_after: bool) -> bool:
     """Whether the list around the term may extend beyond the analysed reach.
 
-    Plain parts contiguous to the occurrence are counted on both sides together.
-    The part next to a qualifier also holds one item, so the reach is exhausted
-    once the plain parts reach the limit. Splitting keeps this linear.
+    Plain parts contiguous to the occurrence are counted on both sides together,
+    up to the nearest qualifier recognised by the reach expressions; an item
+    sharing its part with a qualifier is not plain. Splitting keeps this linear.
     """
 
-    total = 0
-    preceding = _SEP_SPLIT.split(before)
-    if len(preceding) > 1 and not preceding[-1].strip():
-        parts = preceding[-2::-1]
-        items = _list_items(parts)
-        if cut_before and items == len(parts):
-            return True
-        total += items
-    following = _SEP_SPLIT.split(after)
-    if len(following) > 1 and not following[0].strip():
-        parts = following[1:]
-        items = _list_items(parts)
-        if cut_after and items == len(parts):
-            return True
-        total += items
-    return total >= _MAX_ITEMS
+    preceding = _plain_before(before, cut=cut_before)
+    following = _plain_after(after, cut=cut_after)
+    if preceding is None or following is None:
+        return True
+    return preceding + following >= _MAX_ITEMS
 
 
 def _context(clause: str, start: int, end: int) -> tuple[str, str, bool]:

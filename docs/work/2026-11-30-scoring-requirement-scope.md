@@ -1,8 +1,7 @@
 # Escopo de requisitos no scoring
 
-- Status: `BLOCKED` (Missao 16B): orcamento de 5 chamadas esgotado; a chamada 5
-  manteve PLAN-003 aberto (qualificador herdado sob transbordo bilateral); a
-  correcao foi implementada e verificada localmente, sem revisao independente; a Missao 16 terminou `BLOCKED` com
+- Status: `READY_FOR_REVIEW` (Missao 16C, chamada 6); a Missao 16B terminou
+  `BLOCKED` com o orcamento de 5 chamadas esgotado e PLAN-003 aberto; a Missao 16 terminou `BLOCKED` com
   o orcamento de 3 chamadas esgotado e o plano em `CHANGES_REQUESTED`
 - Branch: `agent/saas-mvp`
 - Base: `afe7da4a13b780544ba7e0cea79c8fbf45014fb0`
@@ -31,6 +30,11 @@ Corrigir SCORE-001 e SCORE-002, confirmados na Missao 15
   PLAN-003 e o delta desde o ultimo plano revisado, e revisao das correcoes),
   novo ledger preservando o historico das 3 chamadas anteriores, sem push,
   merge ou deploy.
+- 2026-11-30 (Missao 16C): o Product Owner autorizou 1 chamada adicional (total
+  de 6 nas Missoes 16, 16B e 16C), revisao incremental de
+  `1c7d6d9345385f56035146f67bbd0e2a4b848e54` ao candidato final com esforco
+  `medium`, precedida de investigacao da causa raiz de PLAN-003 e de matriz
+  adversarial sistematica; sem alterar o protocolo, push, merge ou deploy.
 - Os commits da Missao 15 (`ae29cc1`, `afe7da4`) nao foram publicados; a
   autorizacao da Missao 16 cobre a continuidade sobre eles, e a publicacao de
   ambos depende de autorizacao posterior.
@@ -101,6 +105,13 @@ ocorrencias em 214 arquivos; `pytest` com PostgreSQL obrigatorio: 647
 aprovados, 3 pulados; sonda de impacto da Missao 15 inalterada (80,
 `high_priority`, sem revisao nem lacunas falsas).
 
+Rodada 5 (Missao 16C): matrizes acima; `ruff check`, `ruff format --check` e
+`mypy` sem ocorrencias em 215 arquivos; `pytest` com PostgreSQL obrigatorio:
+651 aprovados, 3 pulados; sonda de impacto da Missao 15 inalterada;
+desempenho na oracao de 16.020 caracteres com 2.000 ocorrencias: 0,93 s
+contra 0,87 s em `2c315a4` (o limite de 2 s do teste tem margem de cerca de 2x,
+anterior a esta rodada).
+
 Nao executados: `alembic upgrade head` e `alembic check` (sem migration nem
 modelo persistido); `sh -n` (nenhum script alterado); CI (depende do push, nao
 autorizado).
@@ -112,6 +123,7 @@ autorizado).
 | 1 (plano) | `afe7da4a13b780544ba7e0cea79c8fbf45014fb0..46f776aee3de517572203886b98f2c991acd773f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 `IMPORTANT`; versionamento (algoritmo 4, politica na revisao 3) aceito; 242 s; 76.226 tokens; 9 comandos |
 | 2 (plano, delta) | `46f776aee3de517572203886b98f2c991acd773f..550b68a5ad5665ec00f63fe9588a7c883a009b82` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 encerrados; PLAN-003 `IMPORTANT` novo; 94 s; 36.680 tokens; 2 comandos |
 | 4 (candidato, Missao 16B) | `5d11b3e189ff34f057b293868b4ec99726f1ba1f..1b09f47948c064e300358c53cbb7c4cb50919a67` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: SCORE-001 e SCORE-002 confirmados como corrigidos; versionamento aceito; PLAN-003 aberto (contagem por lado); CAND-001 `IMPORTANT` novo; 275 s; 71.648 tokens; 11 comandos |
+| 6 (delta, Missao 16C) | `1c7d6d9345385f56035146f67bbd0e2a4b848e54..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 | 5 (delta do candidato) | `1b09f47948c064e300358c53cbb7c4cb50919a67..1c7d6d9345385f56035146f67bbd0e2a4b848e54` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: CAND-001 encerrado; soma bilateral aceita; PLAN-003 aberto (qualificador herdado prevalecia sob transbordo bilateral); 113 s; 59.469 tokens; 7 comandos; resposta revalidada pelo executor |
 | 3 (plano, delta) | `550b68a5ad5665ec00f63fe9588a7c883a009b82..5d11b3e189ff34f057b293868b4ec99726f1ba1f` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: EXEC-001 encerrado; PLAN-003 aberto (unidade e fronteira da contagem ambiguas entre decisao e matriz); 57 s; 26.727 tokens; 3 comandos |
 
@@ -130,7 +142,7 @@ recusa novas chamadas (3 de 3).
 | CAND-001 | `IMPORTANT` | `docs/ROADMAP.md` ainda registrava a Missao 16 bloqueada e nenhuma acao autorizada, divergindo do registro ativo | `FIXED 1c7d6d9345385f56035146f67bbd0e2a4b848e54`; encerrado pelo Codex na chamada 5 |
 | PLAN-001 | `IMPORTANT` | Prefixo herdado pela lista dominava qualificador local posterior (`Nice to have: Java, Python is required` deixava Python opcional); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
 | PLAN-002 | `IMPORTANT` | Modo de cabecalho atravessava secao sem `:` (`Responsibilities`); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
-| PLAN-003 | `IMPORTANT` | Chamada 2: limites de 600 caracteres e 12 itens faziam o 13o item de lista opcional virar requisito estruturado (reproduzido: `Nice to have: <13 itens>, Python` resultava `REQUIRED`). Chamada 3: unidade e fronteira da contagem ambiguas entre a decisao 4 e a matriz | rodada 1 em `5d11b3e189ff34f057b293868b4ec99726f1ba1f` (transbordo conservador `UNDETERMINED`); rodada 2, somente textual, em `ccab31b48495e380593310bf2cde5d8e463b203d` (unidade, fronteira 12/13 e lista sem qualificador definidas); arbitrado pelo Product Owner na Missao 16B. Chamada 4: listas sem qualificador eram contadas por lado (6 partes antes e 6 depois resultavam `REQUIRED`), reproduzido pelo executor; rodada 3 em `1c7d6d9345385f56035146f67bbd0e2a4b848e54` (soma dos dois lados, testes para os tres consumidores). Chamada 5: sob transbordo bilateral um qualificador herdado ainda prevalecia (`Requirements: <7 itens>, Python, <6 itens>` resultava `REQUIRED`), reproduzido pelo executor; rodada 4 no commit que registra este bloqueio: sob transbordo somente qualificador local conta, com testes da fronteira 11/12 bilateral para os quatro prefixos e casos de qualificador local; `PENDING` de revisao |
+| PLAN-003 | `IMPORTANT` | Chamada 2: limites de 600 caracteres e 12 itens faziam o 13o item de lista opcional virar requisito estruturado (reproduzido: `Nice to have: <13 itens>, Python` resultava `REQUIRED`). Chamada 3: unidade e fronteira da contagem ambiguas entre a decisao 4 e a matriz | rodada 1 em `5d11b3e189ff34f057b293868b4ec99726f1ba1f` (transbordo conservador `UNDETERMINED`); rodada 2, somente textual, em `ccab31b48495e380593310bf2cde5d8e463b203d` (unidade, fronteira 12/13 e lista sem qualificador definidas); arbitrado pelo Product Owner na Missao 16B. Chamada 4: listas sem qualificador eram contadas por lado (6 partes antes e 6 depois resultavam `REQUIRED`), reproduzido pelo executor; rodada 3 em `1c7d6d9345385f56035146f67bbd0e2a4b848e54` (soma dos dois lados, testes para os tres consumidores). Chamada 5: sob transbordo bilateral um qualificador herdado ainda prevalecia (`Requirements: <7 itens>, Python, <6 itens>` resultava `REQUIRED`), reproduzido pelo executor; rodada 4 em `2c315a47bfc523ae2f45f9b6a2f9ec29b1d6dcf0` (sob transbordo somente qualificador local conta). Missao 16C: causa raiz identificada e rodada 5 no candidato da chamada 6 (secao "Causa raiz de PLAN-003"); revisao na chamada 6 |
 | EXEC-001 | `IMPORTANT` | Identificado pelo executor ao validar o rascunho contra a matriz: com qualificador local prevalecendo, `No experience with Java or Python is required.` tornaria Python obrigatorio | `FIXED 5d11b3e189ff34f057b293868b4ec99726f1ba1f`; encerrado pelo Codex na chamada 3 |
 
 ## Consumo
@@ -148,6 +160,43 @@ Baseline (Missao 15, revisao retrospectiva sem plano previo): 140.190 tokens,
 | Total Missao 16 | 3 revisoes de plano | 139.633 | 393 s | 14 | tres revisoes custaram o mesmo que a revisao retrospectiva unica da Missao 15 (140.190 tokens, 33 comandos), mas nao sao tarefas equivalentes |
 | Total Missao 16B | candidato e delta | 131.117 | 388 s | 18 | revisao de codigo comparavel a Missao 15 (revisao de codigo de scoring): 71.648 tokens e 11 comandos contra 140.190 e 33, com escopo menor e foco dirigido |
 | Total 16 e 16B | 5 chamadas | 270.750 | 781 s | 32 | todas as chamadas encontraram findings materiais confirmados |
+
+## Causa raiz de PLAN-003 (Missao 16C)
+
+As cinco rodadas corrigiram exemplos de uma unica classe: o alcance dos
+qualificadores era calculado por uma gramatica de expressoes regulares, que
+conhece qualificadores, verbos e conectores, enquanto o transbordo era contado
+por divisao nos separadores, sem conhecer qualificadores. Os dois modelos
+divergiam sempre que uma parte combinava item e qualificador ou que um token
+era ambiguo, e cada rodada ajustou um deles sem alinhar o outro.
+
+Matriz sistematica contra um modelo independente da decisao 4 (0 a 14 itens
+antes e depois do termo, qualificadores de abertura e fechamento positivos e
+negativos, verbos singular e plural, conectores `,`, `and`, `or`, `e`, `ou`,
+texto livre e estruturado), executada no candidato
+`2c315a47bfc523ae2f45f9b6a2f9ec29b1d6dcf0`:
+
+| Familia | Combinacoes | Divergencias em `2c315a4` | Divergencias na rodada 5 |
+|---|---|---|---|
+| Ingles com cabecalhos e negacoes | 33.750 | 0 | 0 |
+| Ingles sem dois-pontos (`Requires`, `Must have`, `Optional`, `Bonus points for`, `Exigimos`) | 24.300 | 864 | 0 |
+| Portugues com verbo singular `e` (`e obrigatorio`, `e desejavel`) | 16.200 | 846 | 0 |
+| Portugues plural e misto | 27.000 | 576 | 0 |
+| Estruturais: cabecalhos com 5/11/12/13 itens, qualificador no meio da lista, `/` e `and/or`, ocorrencias repetidas | 19 verificacoes | 0 | 0 |
+
+Todas as divergencias de `2c315a4` eram transbordo antecipado em um item
+(`UNDETERMINED` falso na fronteira 11/12), nunca promocao a requisito: a
+contagem tratava `Requires tool0` como item simples e o verbo `e` como
+conector. Rodada 5: a contagem usa o mesmo vocabulario de qualificadores das
+expressoes de alcance (`_ANY_OPENING`, `_ANY_CLOSING`), percorre as partes a
+partir do termo e para no limite; uma parte que contem qualificador nao e
+simples, e uma parte que e somente qualificador indica que o separador anterior
+era verbo. O plano (decisao 4) explicita essa regra.
+
+Teste permanente: `tests/unit/scoring/test_requirement_scope_matrix.py`, com o
+modelo independente e 14.210 combinacoes (contagens 0, 1, 2, 10, 11, 12 e 13
+em cada lado, ingles e portugues), vermelho em `2c315a4` e verde na rodada 5,
+alem de listas curtas de 1 a 3 itens.
 
 ## Gates executados
 
@@ -217,9 +266,30 @@ especifica do Product Owner.
 - Conferir todo SHA completo dos registros com `git cat-file` antes do commit:
   dois SHAs digitados de memoria foram recusados ou corrigidos.
 
+## Propostas de melhoria permanente (Missao 16C)
+
+Propostas para aprovacao especifica do Product Owner; o protocolo nao foi
+alterado.
+
+1. Investigar a classe inteira do defeito, nao somente o caso reportado: diante
+   de um finding, enumerar os eixos que o produzem (aqui: lado, qualificador,
+   verbo, conector, idioma, fronteira) e testar todas as combinacoes.
+2. Testes parametrizados e combinatorios contra um modelo independente da
+   especificacao antes de pedir nova revisao; o modelo deve vir do texto do
+   plano, nao do codigo.
+3. Causa raiz obrigatoria para finding recorrente: na segunda reabertura do
+   mesmo id, registrar a causa estrutural antes de corrigir; aqui, dois modelos
+   da mesma regra (gramatica e contagem) evoluindo separadamente.
+4. Validacao adversarial antecipada: rodar a matriz combinatoria ja na
+   submissao do plano e do candidato, reduzindo rodadas de correcao.
+5. Fonte unica para regras duplicadas: quando dois mecanismos precisarem da
+   mesma regra (vocabulario de qualificadores), derivar ambos da mesma
+   definicao.
+
 ## Proxima acao
 
-Decisao do Product Owner. A correcao de PLAN-003 (rodada 4) esta no commit que
-registra este bloqueio, com gates verdes, e precisa de 1 chamada de revisao do
-delta `1c7d6d9345385f56035146f67bbd0e2a4b848e54..<commit deste registro>`
-(esforco `medium`) para obter o parecer final. Sem push, merge ou deploy.
+Chamada 6, ultima autorizada: revisao incremental de
+`1c7d6d9345385f56035146f67bbd0e2a4b848e54` ao candidato do handoff, esforco
+`medium`, com foco em PLAN-003 e regressoes. Com `APPROVED`, registrar as
+evidencias e aguardar autorizacao de publicacao; caso contrario, apresentar o
+impedimento sem novas chamadas.
