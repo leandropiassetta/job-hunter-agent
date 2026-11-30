@@ -70,16 +70,25 @@ imediatamente antes e depois dela. Consequencias confirmadas:
      `required` de fechamento e o predicado da propria negacao e nunca conta
      como qualificador obrigatorio.
    - **Alcance e transbordo (PLAN-003).** Por desempenho, cada ocorrencia
-     inspeciona no maximo 600 caracteres antes e depois e listas de ate 12
-     itens; os limites nao mudam a semantica de lista em listas menores. Quando
-     a lista ao redor do termo pode ultrapassar esse alcance (12 ou mais itens
-     simples contados por divisao linear nos separadores, ou lista que chega a
-     borda da janela), a ocorrencia sem qualificador local e `UNDETERMINED`:
-     nao conta como requisito, indicio de stack, aderencia, fundamento ou
-     ingles, e o padrao estruturado nunca a promove. Nesse caso um `required`
-     de fechamento tambem nao e considerado, pois pode ser o predicado de uma
-     negacao fora do alcance. Qualificadores de abertura locais continuam
-     valendo.
+     inspeciona no maximo 600 caracteres antes e depois, e um qualificador
+     alcanca no maximo 12 itens intermediarios (itens entre o qualificador e a
+     ocorrencia, ou entre a ocorrencia e o qualificador de fechamento, contando
+     o item que divide a parte com o qualificador). Unidade de contagem: o
+     contexto e dividido linearmente pelos separadores de lista; uma parte
+     simples e um item de ate 3 palavras sem conector, verbo ou negacao. A
+     partir da ocorrencia, contam-se as partes simples contiguas ate a primeira
+     parte nao simples ou a borda da oracao. Ha transbordo quando essa contagem
+     chega a 12 ou quando a sequencia chega a borda da janela de 600
+     caracteres. Fronteira: um prefixo seguido de 12 itens intermediarios (11
+     partes simples mais o item junto ao qualificador) ainda e herdado; com 13
+     itens intermediarios (12 partes simples) ha transbordo. Uma lista sem
+     qualificador com 12 ou mais partes simples tambem transborda, pois a
+     primeira parte pode conter um qualificador curto (`Optional Kotlin`). Sob
+     transbordo, a ocorrencia sem qualificador local e `UNDETERMINED`: nao conta
+     como requisito, indicio de stack, aderencia, fundamento ou ingles, e o
+     padrao estruturado nunca a promove; um `required` de fechamento tambem nao
+     e considerado, pois pode ser o predicado de uma negacao fora do alcance.
+     Qualificadores de abertura locais continuam valendo.
 5. **Cabecalhos em requisitos estruturados.** Em `job.requirements`, um item
    sem termo reconhecido que seja somente um cabecalho conhecido (com ou sem
    `:`) define o modo dos itens seguintes ate o proximo cabecalho:
@@ -151,6 +160,7 @@ imediatamente antes e depois dela. Consequencias confirmadas:
 | `Nice to have: Java, Python is required, Go` | Go nao herda o opcional (somente mencao) |
 | `Nice to have:`, `No experience with` ou `We do not use` + 12 itens + `Python` | Python opcional, sem obrigatoriedade ou excluido |
 | os mesmos prefixos + 13 ou 30 itens + `Python` (estruturado) | Python `UNDETERMINED`; nunca requisito nem indicio |
+| `tool0, ... tool11` (12 itens, sem qualificador) + `Python` (estruturado) | Python `UNDETERMINED` |
 | `Nice to have:` + itens que somam mais de 600 caracteres + `Python` | Python `UNDETERMINED` |
 | `Python, <13 itens> are not required` (estruturado) | Python `UNDETERMINED` |
 | `No experience with <13 itens> or Python is required.` | Python `UNDETERMINED`, nao obrigatorio |
