@@ -1,6 +1,6 @@
 # Reconciliacao normativa da V2 (20A)
 
-- Status: `PLAN_REVIEW` (Missao 20, lote 20A a 20F)
+- Status: `PLAN_REVIEW` (Missao 20, lote 20A a 20F; delta da chamada 1)
 - Branch: `agent/saas-mvp`
 - Base: `7650084cce9c5bd68bb982b6550bfba14fbf8337` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -33,12 +33,17 @@ Plano: `git diff --check`, ASCII, links e SHAs.
 
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
-| 1 (plano) | `7650084cce9c5bd68bb982b6550bfba14fbf8337..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 1 (plano) | `7650084cce9c5bd68bb982b6550bfba14fbf8337..03d4ab0aee619961d2ee8707902b82d15839093c` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20A-001 a F20A-003 `IMPORTANT`; 199 s; 74.786 tokens; 32 comandos; resposta revalidada |
+| 2 (plano, delta) | `03d4ab0aee619961d2ee8707902b82d15839093c..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
-Nenhum ate a chamada 1.
+| Id | Severidade | Evidencia | Disposicao |
+|---|---|---|---|
+| F20A-001 | `IMPORTANT` | Entregas de valor sem alocacao unica (descoberta real e acompanhamento dentro e fora de 10B a 10E) | corrigido: tabela de rotulos com cada etapa canonica uma unica vez |
+| F20A-002 | `IMPORTANT` | Beta sem gates operacionais | corrigido: beta local, beta hospedado (10F e ADR de infraestrutura aprovada) e lancamento comercial amplo |
+| F20A-003 | `IMPORTANT` | D1 a D12 formalizadas de forma generica | corrigido: tabela com o conteudo normativo e o destino de cada decisao |
 
 ## Proxima acao
 
-Chamada 1: revisao do plano (esforco `high`: ADR e sequencia do roadmap).
+Chamada 2: revisao do delta do plano (esforco `medium`).

@@ -18,11 +18,16 @@ este plano passa pelo Codex antes da implementacao (secao 5 do workflow).
    feed automatico; 10D Lever, Ashby e registro curado; 10E aceite local (gate
    humano). 10F, 10G e as Etapas 11 a 14 mantem a ordem. Depois de 10E e antes
    do lancamento comercial amplo: acompanhamento manual simplificado (D5).
-3. **Entregas de valor**: Discovery (10B a 10E, descoberta real e
-   acompanhamento manual), Intelligence (Etapa 11, personalizacao e
-   aprendizado), Agent (Etapas 12 a 14) e Pro (Live View, estimativa salarial
-   avancada e inteligencia de carreira). Sao agrupamentos de etapas existentes,
-   sem duplicar incrementos nem criar produtos separados.
+3. **Entregas de valor** (F20A-001): rotulos sobre etapas canonicas do
+   roadmap; cada etapa aparece em exatamente um rotulo e nenhum rotulo cria
+   etapa, produto ou sequencia:
+
+   | Rotulo | Etapas canonicas, em ordem |
+   |---|---|
+   | Discovery | 10B, 10B2, 10B3, 10C, 10D, 10E, 10F, 10G, descoberta real de fontes (gate D11), acompanhamento manual (D5, apos 10E e antes do lancamento comercial amplo) |
+   | Intelligence | Etapa 11 (IA em shadow mode, D7), estimativa de mercado salarial (D12) |
+   | Agent | Etapa 12 (Playwright local, D2 e D3), ADR do navegador remoto (D3), Etapa 13 (preparacao assistida), Etapa 14 (submissao, D8 e D9) |
+   | Pro | Live View (D4), monetizacao (D10) |
 4. **Navegador e candidaturas**: Playwright local na Etapa 12 (D3) mede
    estabilidade e custo; a ADR do navegador remoto vem depois dessas medicoes e
    exige aprovacao especifica de alternativa e custo; a preparacao assistida
@@ -30,11 +35,16 @@ este plano passa pelo Codex antes da implementacao (secao 5 do workflow).
    14) exige autorizacao especifica vinculada ao payload exato (D8) e para em
    CAPTCHA, MFA ou login (D9); Live View depende do navegador remoto e e
    evolucao (D4).
-5. **Beta experimental e lancamento comercial amplo**: beta experimental e o
-   uso por usuarios convidados apos 10E, sem cobranca; lancamento comercial
-   amplo exige 10F, 10G (com aprovacao de infraestrutura e custo), o
-   acompanhamento manual (D5) e decisao de preco apoiada na pesquisa comercial
-   (D10).
+5. **Beta experimental e lancamento comercial amplo** (F20A-002):
+   - beta experimental local: apos 10E, somente na maquina do proprio usuario
+     em loopback, sem hospedagem, sem cobranca e sem dados de terceiros;
+   - beta hospedado com convidados: exige antes 10F (isolamento, cotas,
+     retencao e observabilidade sem dados pessoais) e uma ADR de infraestrutura
+     com aprovacao especifica da alternativa, do provedor e dos custos
+     (ADR-0020); sem cobranca;
+   - lancamento comercial amplo: exige adicionalmente 10G, o acompanhamento
+     manual (D5), decisao de preco apoiada na pesquisa comercial (D10) e
+     aprovacao especifica para pagamentos e cobranca.
 6. **`AGENTS.md`**: a ordem de estrategia passa a ser API ou feed oficial,
    extracao deterministica e recipes validadas, e somente entao exploracao por
    IA (D2); a regra de acompanhamento passa a permitir o registro manual
@@ -51,10 +61,29 @@ este plano passa pelo Codex antes da implementacao (secao 5 do workflow).
    planejadas, arquitetura, stack, quickstart e links; sem runbooks duplicados
    nem estado, que ficam no roadmap e nos documentos especializados.
 
+## Conteudo normativo de D1 a D12 (F20A-003)
+
+| Decisao | Conteudo a formalizar | Destino |
+|---|---|---|
+| D1 | sequencia 10B, 10B2, 10B3, 10C, 10D, 10E; validacao manual autorizada pode ser antecipada | ADR-0023, ROADMAP |
+| D2 | ordem de estrategia: API ou feed oficial, extracao deterministica, recipes validadas, e so entao exploracao por IA | ADR-0023, `AGENTS.md`, `PRODUCT_SPEC` 3.5 |
+| D3 | Playwright e Chromium no backend, inicialmente locais; infraestrutura remota somente apos medicoes da Etapa 12 e ADR com aprovacao especifica de alternativa e custo | ADR-0023, ROADMAP |
+| D4 | Live View e evolucao posterior ao MVP, dependente do navegador remoto | ADR-0023, ROADMAP |
+| D5 | acompanhamento manual simplificado apos 10E e antes do lancamento comercial amplo; maquina detalhada de etapas seletivas continua proibida | ADR-0023, `AGENTS.md`, `PRODUCT_SPEC` |
+| D6 | upload PDF/DOCX apos 10B com extracao local e confirmacao do usuario; exige ADR propria (biblioteca e licenca, limites de tamanho, tipo e recursos, privacidade e retencao) antes da implementacao | ADR-0023 (complementa ADR-0021), ROADMAP 10B2 |
+| D7 | modelo de IA escolhido por benchmarks de qualidade, privacidade, orcamento e custo, apos 10E; a ADR da Etapa 11 define orcamento, cache versionado e consentimento antes de enviar dados pessoais | ADR-0023, ROADMAP Etapa 11 |
+| D8 | submissao somente com autorizacao especifica vinculada ao payload exato, revalidada antes do envio; envio incerto nunca e repetido | ADR-0023, ROADMAP Etapa 14 |
+| D9 | nunca contornar CAPTCHA, MFA ou controles de acesso; parar e devolver ao usuario | ADR-0023 (reafirma `AGENTS.md`) |
+| D10 | pesquisa comercial autorizada desde ja, sem cobranca e sem contato externo nao autorizado; pagamentos, contratacao e cobranca exigem aprovacao especifica | ADR-0023, ROADMAP |
+| D11 | provedor de busca para descoberta escolhido por cobertura, permissoes, licenca, qualidade e custo, em ADR da etapa de descoberta real; descoberta nunca aprova fonte | ADR-0023, ROADMAP |
+| D12 | estimativa de mercado salarial somente de fontes permitidas, com proveniencia, moeda, periodo, regime, localidade, data, confianca e incerteza explicitas; pretensao, estimativa e salario anunciado independentes; nunca coleta protegida; nao bloqueia o MVP | ADR-0023, `AGENTS.md`, `PRODUCT_SPEC` |
+
 ## Criterios de aceite
 
-1. ADR-0023 com D1 a D12, sequencia, entregas de valor, beta e lancamento,
-   dependencias do navegador e gates preservados.
+1. ADR-0023 com cada linha da tabela "Conteudo normativo de D1 a D12", a
+   sequencia, a tabela de entregas de valor (cada etapa em um unico rotulo), as
+   tres fases de beta e lancamento com seus gates e as dependencias do
+   navegador; cada destino da tabela recebe o conteudo indicado.
 2. `ROADMAP.md` com a sequencia do lote, as entregas de valor sem duplicar
    etapas e o lote 20 inscrito na "Execucao atual".
 3. `AGENTS.md`, `PRODUCT_SPEC`, `ARCHITECTURE`, plano V2 e `README` coerentes
