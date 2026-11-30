@@ -1,10 +1,10 @@
 # Politica de eficiencia e autonomia da engenharia
 
-- Status: `READY_FOR_REVIEW` (Missao 18, delta da chamada 1)
+- Status: `APPROVED` (Missao 18, chamada 2)
 - Branch: `agent/saas-mvp`
 - Base: `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5` (publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Ultimo SHA aprovado: `aa285bcb839144a9f07c865de9a9a50440368c23` (Codex, chamada 2)
 
 ## Objetivo e autorizacao
 
@@ -90,18 +90,39 @@ modelo alterado); CI depende do push apos `APPROVED`.
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
 | 1 | `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5..20e1b53053a54acb8d1160d4b5d0f6bf63b0a8b8` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: EFF-001 a EFF-003 `IMPORTANT`; escopo somente documental confirmado; 254 s; 85.723 tokens; 13 comandos; runner PID 29796 e `codex` PID 29853, relogio de parede 262 s; resposta revalidada |
-| 2 | `20e1b53053a54acb8d1160d4b5d0f6bf63b0a8b8..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+| 2 | `20e1b53053a54acb8d1160d4b5d0f6bf63b0a8b8..aa285bcb839144a9f07c865de9a9a50440368c23` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `APPROVED`: EFF-001 a EFF-003 resolvidos sem nova brecha; 84 s; 53.739 tokens; 5 comandos; runner PID 31315 e `codex` PID 31374, relogio de parede 91 s; resposta revalidada |
 
 ## Findings
 
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
-| EFF-001 | `IMPORTANT` | A secao 13 remetia a um modelo validado que `docs/CODEX_REVIEW.md` nao identificava; os 17 `run_dir` da ferramenta registram `model: gpt-5.6-sol` | corrigido: modelo aprovado e procedimento de troca em `docs/CODEX_REVIEW.md` (Requisitos); revisao na chamada 2 |
-| EFF-002 | `IMPORTANT` | A recuperacao exigia novo `init` sem obrigar `prior_calls` cumulativo, permitindo contornar o orcamento | corrigido: secao 15, passo 2 (ledger preservado, `prior_calls` cumulativo com reservas sem resultado, limite total, ampliacao somente com autorizacao registrada); revisao na chamada 2 |
-| EFF-003 | `IMPORTANT` | O registro da Missao 15 estava `DONE` com "Proxima acao" obsoleta | corrigido: encerramento apontando o incremento sucessor; revisao na chamada 2 |
+| EFF-001 | `IMPORTANT` | A secao 13 remetia a um modelo validado que `docs/CODEX_REVIEW.md` nao identificava; os 17 `run_dir` da ferramenta registram `model: gpt-5.6-sol` | corrigido: modelo aprovado e procedimento de troca em `docs/CODEX_REVIEW.md` (Requisitos); `FIXED aa285bcb839144a9f07c865de9a9a50440368c23`, encerrado pelo Codex na chamada 2 |
+| EFF-002 | `IMPORTANT` | A recuperacao exigia novo `init` sem obrigar `prior_calls` cumulativo, permitindo contornar o orcamento | corrigido: secao 15, passo 2 (ledger preservado, `prior_calls` cumulativo com reservas sem resultado, limite total, ampliacao somente com autorizacao registrada); `FIXED aa285bcb839144a9f07c865de9a9a50440368c23`, encerrado pelo Codex na chamada 2 |
+| EFF-003 | `IMPORTANT` | O registro da Missao 15 estava `DONE` com "Proxima acao" obsoleta | corrigido: encerramento apontando o incremento sucessor; `FIXED aa285bcb839144a9f07c865de9a9a50440368c23`, encerrado pelo Codex na chamada 2 |
+
+## Consumo
+
+| Chamada | Escopo | Esforco | Tokens | Duracao | Comandos | Findings validos |
+|---|---|---|---|---|---|---|
+| 1 | candidato | `high` | 85.723 | 254 s | 13 | 3 (confirmados) |
+| 2 | delta | `medium` | 53.739 | 84 s | 5 | 0 |
+| Total | 2 chamadas | | 139.462 | 338 s | 18 | 3 |
+
+Intervencoes do Product Owner: 1 (autorizacao da missao). Retrabalho: 1 rodada
+de correcao. Metricas do Claude: indisponiveis no ambiente.
+
+## Retrospectiva
+
+- Os tres findings eram de consistencia entre documentos (fonte do modelo,
+  contabilidade do ledger, registro encerrado); uma checagem cruzada das
+  referencias normativas e das secoes "Proxima acao" de registros fechados
+  antes da revisao teria evitado a rodada. Destino: secao 12 (validacao
+  deterministica antes de IA), aplicada a documentos.
+- O criterio de esforco da secao 13 foi corrigido para `high` antes da
+  primeira chamada, por alterar regras de autorizacao; a revisao `high`
+  encontrou os tres findings e o delta `medium` os confirmou resolvidos.
 
 ## Proxima acao
 
-Chamada 2: revisao do delta (esforco `medium`: correcao de findings
-confirmados depois de revisao `high`, secao 13). Com `APPROVED`, registrar o
-parecer, publicar e verificar o CI.
+Publicar (push autorizado apos `APPROVED`) e verificar o CI `Quality` pela
+secao 11; o `DONE` formal entra no primeiro commit do proximo incremento.
