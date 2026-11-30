@@ -184,6 +184,10 @@ def _items(count: int) -> str:
         (f"Python, {_items(11)} are not required", MentionStrength.NOT_REQUIRED),
         (f"{_items(11)}, Python", MentionStrength.REQUIRED),
         (f"{_items(12)}, Python", MentionStrength.UNDETERMINED),
+        # Contiguous plain parts are counted on both sides of the occurrence.
+        (f"{_items(6)}, Python, {_items(5)}", MentionStrength.REQUIRED),
+        (f"{_items(6)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
+        (f"{_items(12)}, Python, tool99", MentionStrength.UNDETERMINED),
         # Under overflow a closing "required" may belong to an unseen negation.
         (f"Nice to have: {_items(13)}, Python is required", MentionStrength.UNDETERMINED),
         (f"No experience with {_items(12)} or Python is required.", MentionStrength.NOT_REQUIRED),
@@ -303,3 +307,27 @@ def test_long_clauses_without_punctuation_stay_fast(clause: str) -> None:
     list(mention_strengths([clause], term_pattern(["python", "kotlin"]), structured=True))
 
     assert time.perf_counter() - started < 2
+
+
+@pytest.mark.parametrize("term", ["Python", "AWS", "advanced English"])
+def test_distributed_plain_lists_are_undetermined_for_every_consumer(
+    vacancy: JobPosting, rules: BusinessRules, term: str
+) -> None:
+    exclusions = rules.scoring.case_sensitive_exclusions
+    english = rules.scoring.risk_rules.mandatory_english_terms
+    cloud = next(signal for signal in rules.scoring.fundamental_signals if signal.id == "cloud")
+
+    def counts(job: JobPosting) -> bool:
+        if term == "Python":
+            return (
+                "python" in technology_evidence(job, rules.scoring.technology, exclusions).required
+            )
+        if term == "AWS":
+            return has_job_fundamental(cloud, job, exclusions)
+        return requests_advanced_english(job, english)
+
+    within = vacancy.model_copy(update={"requirements": [f"{_items(6)}, {term}, {_items(5)}"]})
+    beyond = vacancy.model_copy(update={"requirements": [f"{_items(6)}, {term}, {_items(6)}"]})
+
+    assert counts(within)
+    assert not counts(beyond)

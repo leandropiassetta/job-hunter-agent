@@ -255,23 +255,27 @@ def _list_items(parts: Sequence[str]) -> int:
 def _overflows(before: str, after: str, *, cut_before: bool, cut_after: bool) -> bool:
     """Whether the list around the term may extend beyond the analysed reach.
 
+    Plain parts contiguous to the occurrence are counted on both sides together.
     The part next to a qualifier also holds one item, so the reach is exhausted
-    once the plain items alone reach the limit. Splitting keeps this linear.
+    once the plain parts reach the limit. Splitting keeps this linear.
     """
 
+    total = 0
     preceding = _SEP_SPLIT.split(before)
     if len(preceding) > 1 and not preceding[-1].strip():
         parts = preceding[-2::-1]
         items = _list_items(parts)
-        if items >= _MAX_ITEMS or (cut_before and items == len(parts)):
+        if cut_before and items == len(parts):
             return True
+        total += items
     following = _SEP_SPLIT.split(after)
     if len(following) > 1 and not following[0].strip():
         parts = following[1:]
         items = _list_items(parts)
-        if items >= _MAX_ITEMS or (cut_after and items == len(parts)):
+        if cut_after and items == len(parts):
             return True
-    return False
+        total += items
+    return total >= _MAX_ITEMS
 
 
 def _context(clause: str, start: int, end: int) -> tuple[str, str, bool]:

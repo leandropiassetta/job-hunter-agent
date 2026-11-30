@@ -76,9 +76,10 @@ imediatamente antes e depois dela. Consequencias confirmadas:
      o item que divide a parte com o qualificador). Unidade de contagem: o
      contexto e dividido linearmente pelos separadores de lista; uma parte
      simples e um item de ate 3 palavras sem conector, verbo ou negacao. A
-     partir da ocorrencia, contam-se as partes simples contiguas ate a primeira
-     parte nao simples ou a borda da oracao. Ha transbordo quando essa contagem
-     chega a 12 ou quando a sequencia chega a borda da janela de 600
+     partir da ocorrencia, contam-se as partes simples contiguas para tras e
+     para frente, cada lado ate a primeira parte nao simples ou a borda da
+     oracao, e os dois lados sao somados. Ha transbordo quando a soma chega a
+     12 ou quando a sequencia de um lado chega a borda da janela de 600
      caracteres. Fronteira: um prefixo seguido de 12 itens intermediarios (11
      partes simples mais o item junto ao qualificador) ainda e herdado; com 13
      itens intermediarios (12 partes simples) ha transbordo. Uma lista sem
@@ -161,6 +162,8 @@ imediatamente antes e depois dela. Consequencias confirmadas:
 | `Nice to have:`, `No experience with` ou `We do not use` + 12 itens + `Python` | Python opcional, sem obrigatoriedade ou excluido |
 | os mesmos prefixos + 13 ou 30 itens + `Python` (estruturado) | Python `UNDETERMINED`; nunca requisito nem indicio |
 | `tool0, ... tool11` (12 itens, sem qualificador) + `Python` (estruturado) | Python `UNDETERMINED` |
+| 6 itens + `Python` + 5 itens, sem qualificador (estruturado) | Python obrigatorio (11 partes) |
+| 6 itens + `Python` + 6 itens, sem qualificador (estruturado) | Python `UNDETERMINED` (12 partes), para tecnologias, fundamentos e ingles |
 | `Nice to have:` + itens que somam mais de 600 caracteres + `Python` | Python `UNDETERMINED` |
 | `Python, <13 itens> are not required` (estruturado) | Python `UNDETERMINED` |
 | `No experience with <13 itens> or Python is required.` | Python `UNDETERMINED`, nao obrigatorio |
