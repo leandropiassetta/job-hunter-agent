@@ -31,9 +31,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Registro ativo:
   [work/2026-11-30-scoring-requirement-scope.md](work/2026-11-30-scoring-requirement-scope.md).
 - Proxima acao autorizada: nenhuma; a correcao de SCORE-001 e SCORE-002
-  (Missoes 16, 16B e 16C, autorizadas em 2026-11-30) esta `BLOCKED` por
-  orcamento de chamadas esgotado, com a rodada 6 de PLAN-003 implementada e sem
-  revisao; aguarda decisao do Product Owner.
+  (Missoes 16 a 16D, autorizadas em 2026-11-30) esta em `CHANGES_REQUESTED`
+  por PLAN-003 estrutural, com o orcamento de chamadas esgotado; aguarda a
+  decisao do Product Owner sobre a simplificacao proposta no registro ativo.
   Findings apontados pela revisao retrospectiva
   [work/2026-11-30-scoring-retrospective-review.md](work/2026-11-30-scoring-retrospective-review.md).
   Depois dela, a proxima acao depende de autorizacao do Product Owner entre as
