@@ -1,6 +1,8 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; chamada 7 autorizada)
+- Status: `BLOCKED`: F20B-012 reaberto na chamada 7 pela mesma classe estrutural;
+  interrompido para analise arquitetural (autorizacao da chamada 7), sem correcao
+  pontual nem push; orcamento de 7 chamadas esgotado
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -199,7 +201,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 4 (delta) | `2a4cc21d1856164d3c8953e79274db5258a7af22..98e9c913425bdd0ae2a1e77f86fec3e253960dc9` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-006, F20B-007 e F20B-009 a F20B-011 resolvidos; F20B-008 parcial (falha de rede na avaliacao); 117 s; 85.689 tokens; 8 comandos; resposta revalidada |
 | 5 (delta, autorizada) | `98e9c913425bdd0ae2a1e77f86fec3e253960dc9..38bd3de5655b1e8266c4e2d11076926a98e22605` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-008 resolvido; F20B-012 `IMPORTANT`; 124 s; 84.658 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c5` com `prior_calls` 4 |
 | 6 (delta, autorizada) | `38bd3de5655b1e8266c4e2d11076926a98e22605..ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: `send()` unico, timeout do corpo, bootstrap, 5xx e reuso de `request_id` confirmados; F20B-012 aberto para 204 inesperado; 114 s; 95.359 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c6` com `prior_calls` 5 |
-| 7 (delta, autorizada) | `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+| 7 (delta, autorizada) | `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac..9127dacc228804e3ef21cf2cc1d23a156d2703d1` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: transporte unico, timeout, recusas e retencao de `request_id` coerentes; F20B-012 reaberto por validadores parciais; 117 s; 91.814 tokens; 10 comandos; resposta revalidada; ledger `ledger-missao-20b-c7` com `prior_calls` 6 |
 
 ## Findings
 
@@ -216,7 +218,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | F20B-009 | `MINOR` | Falha ao registrar candidatura apagava a observacao | corrigido: limpa somente apos sucesso; E2E com 503 |
 | F20B-010 | `MINOR` | SPA ignorava `auth_error` do callback OIDC | corrigido: mensagem acessivel na tela de acesso e remocao da query; testes |
 | F20B-011 | `MINOR` | Status `REVIEW` inexistente na secao 10 | corrigido: `READY_FOR_REVIEW` |
-| F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao; na chamada 6, 204 vazio aceito como sucesso em qualquer mutacao | classe inteira tratada antes da chamada 7: transporte unico `exchange()`, contrato por operacao (status e estrutura), recusas limitadas aos status emitidos pela API sem gravacao, matriz operacoes x classes de resposta e E2E com perda da resposta apos commit; revisao na chamada 7 |
+| F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao; na chamada 6, 204 vazio aceito como sucesso em qualquer mutacao; na chamada 7, validadores parciais (`nullable()` aceita `undefined`; itens aninhados validados apenas como objeto) aceitam respostas incompativeis como sucesso | aberto: transporte, timeout, recusas e `request_id` confirmados na chamada 7; a validacao de estrutura depende da decisao arquitetural abaixo |
 
 Causa de F20B-012: as garantias de falha foram enumeradas caso a caso
 ("toda requisicao" sem conferir todos os `fetch`; corpo vazio sem considerar o
@@ -241,9 +243,32 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 | 4 | delta | `medium` | 85.689 | 117 s | 8 | 0 novos; F20B-008 reaberto |
 | 5 | delta autorizado | `medium` | 84.658 | 124 s | 8 | 1 (F20B-012) |
 | 6 | delta autorizado | `medium` | 95.359 | 114 s | 8 | 0 novos; F20B-012 parcial |
-| Total | 6 chamadas | | 614.307 | 1.215 s | 110 | 12 |
+| 7 | delta autorizado | `medium` | 91.814 | 117 s | 10 | 0 novos; F20B-012 reaberto |
+| Total | 7 chamadas | | 706.121 | 1.332 s | 120 | 12 |
 
 ## Proxima acao
 
-Chamada 7: revisao do delta a partir de `ad9ab88`, restrita a F20B-012, ao
-contrato HTTP e a recuperacao de falhas (esforco `medium`).
+Decisao do Product Owner sobre a analise arquitetural abaixo. Sem ela nao ha
+correcao, push nem inicio de 20C.
+
+## Analise arquitetural do contrato HTTP
+
+- Causa: o esquema da API tem tres copias mantidas a mao: os modelos Pydantic
+  das respostas (fonte real, 11 rotas com `response_model`), os tipos de
+  `frontend/src/types.ts` (29 tipos) e os validadores de
+  `frontend/src/contracts.ts`. Cada rodada corrigiu uma parte da terceira
+  copia; a proxima divergencia e estrutural, nao acidental.
+- Alternativa A (recomendada): fonte unica nos modelos Pydantic. Um comando
+  exporta o JSON Schema das respostas e gera, no build do frontend, os tipos e
+  validadores completos, versionados e conferidos no CI como o bundle. Elimina
+  a copia manual; exige dependencias de desenvolvimento para gerar tipos e
+  validadores (escolha por licenca e tamanho) e ADR curta.
+- Alternativa B: validadores manuais completos, como pedido no finding.
+  Sem dependencias, mas mantem tres copias e repete a classe na proxima
+  mudanca de esquema.
+- Alternativa C: redefinir a garantia. SPA e API saem no mesmo artefato e na
+  mesma origem, com `no-store`, entao divergencia de esquema em producao exige
+  versoes misturadas. O contrato verificaria status, JSON objeto e o
+  identificador que confirma cada resultado (ids e revisao), e o registro
+  deixaria de afirmar validacao estrutural completa. Menor custo, garantia
+  menor.
