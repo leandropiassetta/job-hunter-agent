@@ -1,6 +1,6 @@
 # Politica de eficiencia e autonomia da engenharia
 
-- Status: `READY_FOR_REVIEW` (Missao 18)
+- Status: `READY_FOR_REVIEW` (Missao 18, delta da chamada 1)
 - Branch: `agent/saas-mvp`
 - Base: `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -89,14 +89,19 @@ modelo alterado); CI depende do push apos `APPROVED`.
 
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
-| 1 | `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 1 | `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5..20e1b53053a54acb8d1160d4b5d0f6bf63b0a8b8` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: EFF-001 a EFF-003 `IMPORTANT`; escopo somente documental confirmado; 254 s; 85.723 tokens; 13 comandos; runner PID 29796 e `codex` PID 29853, relogio de parede 262 s; resposta revalidada |
+| 2 | `20e1b53053a54acb8d1160d4b5d0f6bf63b0a8b8..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
-Nenhum ate a chamada 1.
+| Id | Severidade | Evidencia | Disposicao |
+|---|---|---|---|
+| EFF-001 | `IMPORTANT` | A secao 13 remetia a um modelo validado que `docs/CODEX_REVIEW.md` nao identificava; os 17 `run_dir` da ferramenta registram `model: gpt-5.6-sol` | corrigido: modelo aprovado e procedimento de troca em `docs/CODEX_REVIEW.md` (Requisitos); revisao na chamada 2 |
+| EFF-002 | `IMPORTANT` | A recuperacao exigia novo `init` sem obrigar `prior_calls` cumulativo, permitindo contornar o orcamento | corrigido: secao 15, passo 2 (ledger preservado, `prior_calls` cumulativo com reservas sem resultado, limite total, ampliacao somente com autorizacao registrada); revisao na chamada 2 |
+| EFF-003 | `IMPORTANT` | O registro da Missao 15 estava `DONE` com "Proxima acao" obsoleta | corrigido: encerramento apontando o incremento sucessor; revisao na chamada 2 |
 
 ## Proxima acao
 
-Chamada 1: revisao do candidato (esforco `high`: altera regras de autorizacao e
-revisao do workflow, secao 13). Com `APPROVED`, registrar o parecer, publicar e
-verificar o CI.
+Chamada 2: revisao do delta (esforco `medium`: correcao de findings
+confirmados depois de revisao `high`, secao 13). Com `APPROVED`, registrar o
+parecer, publicar e verificar o CI.

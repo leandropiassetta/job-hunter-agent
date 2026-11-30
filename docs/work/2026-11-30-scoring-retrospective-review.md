@@ -157,7 +157,6 @@ Codex antes da implementacao (secao 5 do workflow).
 
 ## Proxima acao
 
-Aguardar autorizacao do Product Owner para o incremento de correcao de
-SCORE-001 e SCORE-002. Sem push nesta missao. Orcamento: 1 de 2 chamadas
-usadas; o ledger da missao recusa nova revisao do mesmo candidato apos
-`CHANGES_REQUESTED`.
+Nenhuma. Revisao concluida; SCORE-001 e SCORE-002 foram corrigidos, aprovados e
+publicados com CI verde no incremento
+[2026-11-30-scoring-requirement-scope](2026-11-30-scoring-requirement-scope.md).

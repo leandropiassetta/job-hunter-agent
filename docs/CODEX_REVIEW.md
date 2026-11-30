@@ -13,6 +13,12 @@ wheel nem na imagem e nao e usada pelo CI.
 ## Requisitos
 
 - macOS com Codex CLI autenticado (validado com `codex-cli 0.172.0`);
+- modelo aprovado: `gpt-5.6-sol`, usado em todas as revisoes da ferramenta
+  desde a Missao 13B (evidencia: linha `model:` do `stderr.log` de cada
+  `run_dir`). Trocar de modelo exige registrar a troca e o motivo no registro
+  do incremento, autorizacao do Product Owner e primeira revisao com esforco
+  `high`, com a resposta submetida as mesmas validacoes; o isolamento nao
+  depende do modelo, e sim do perfil imposto pelo CLI;
 - ambiente de desenvolvimento do repositorio (`.venv`);
 - worktree limpa com `HEAD` no candidato e o handoff versionado no candidato.
 

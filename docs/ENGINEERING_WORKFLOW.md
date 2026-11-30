@@ -333,8 +333,9 @@ Regras:
 
 ## 13. Esforco, modelo e metricas
 
-O modelo de revisao e o validado em [CODEX_REVIEW.md](CODEX_REVIEW.md); trocar
-modelo ou versao do CLI exige repetir as verificacoes ali descritas. O esforco
+O modelo de revisao aprovado e o procedimento para troca-lo estao em
+[CODEX_REVIEW.md](CODEX_REVIEW.md) (Requisitos); trocar a versao do CLI exige
+repetir a verificacao do perfil no `codex exec` real ali descrita. O esforco
 segue o risco do delta, nunca o desejo de economia:
 
 | Esforco | Uso |
@@ -392,6 +393,11 @@ Recuperacao apos interrupcao da sessao, antes de qualquer nova acao:
    chamada em estado desconhecido: consultar `outcome.json` e `response.json`
    no `run_dir`; a ferramenta recusa novas chamadas e a retomada exige decisao
    do Product Owner e novo `init`. Nunca repetir a chamada automaticamente.
+   Todo novo `init` preserva o ledger anterior, usa `prior_calls` cumulativo
+   (chamadas com resultado mais reservas sem resultado de todos os ledgers do
+   mesmo incremento) e `max_calls` no limite total autorizado; repetir uma
+   chamada ou ampliar o orcamento exige autorizacao explicita do Product Owner,
+   registrada no `--authorization` e no registro do incremento.
 3. Verificar processos vivos (`codex_review`, `codex exec`, `caffeinate`) e o
    log da missao; havendo execucao ativa, aguardar o seu termino em vez de
    iniciar outra.
