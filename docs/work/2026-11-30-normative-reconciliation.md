@@ -1,6 +1,6 @@
 # Reconciliacao normativa da V2 (20A)
 
-- Status: `APPROVED` (Missao 20, chamada 4)
+- Status: `DONE` (publicado com CI verde); `APPROVED` na chamada 4 (Missao 20)
 - Branch: `agent/saas-mvp`
 - Base: `7650084cce9c5bd68bb982b6550bfba14fbf8337` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -70,7 +70,7 @@ e lancamento e verificacoes negativas (Live View sem dependencia da Etapa 14,
 ## Consumo
 
 4 chamadas (plano `high`, delta `medium`, candidato `high`, delta `medium`):
-274.277 tokens, 664 s medidos; 10 findings validos (F20A-001 a F20A-008 mais
+275.277 tokens, 664 s medidos; 10 findings validos (F20A-001 a F20A-008 mais
 os dois do plano encerrados na chamada 2). Metricas do Claude indisponiveis.
 
 ## Retrospectiva
@@ -81,7 +81,14 @@ classe na rodada seguinte. Destino: aplicar verificadores de conteudo, nao de
 identificadores, em toda formalizacao normativa (secao 12 do workflow, como
 recomendacao).
 
+## Publicacao e CI
+
+- `P = db84ca0830d7f540e97f84a8320666f911e2ead4` (`git ls-remote` codigo 0;
+  `FETCH_HEAD` igual a `P`); `C = f60dfc5a6d8b01a49f259d8ea483079fdc3ca829`
+  ancestral estrito de `P` com 1 commit somente deste registro;
+- CI `Quality`, execucao `46514808257`, tentativa 1, `completed`/`success`.
+- Correcao de evidencia: o total de tokens registrado como 274.277 e 275.277.
+
 ## Proxima acao
 
-Publicar e verificar o CI `Quality`; com CI verde, seguir para 20B. O `DONE`
-entra no primeiro commit de 20B.
+Nenhuma. Incremento concluido e encerrado como `DONE`; o lote segue para 20B.

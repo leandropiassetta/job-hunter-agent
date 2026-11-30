@@ -29,7 +29,7 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
   concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
 - Registro ativo:
-  [work/2026-11-30-normative-reconciliation.md](work/2026-11-30-normative-reconciliation.md).
+  [work/2026-11-30-api-json-and-spa.md](work/2026-11-30-api-json-and-spa.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total, em ordem: 20A
@@ -38,7 +38,7 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao autorizada: 20A.
+- Proxima acao autorizada: 20B (20A concluido com CI verde).
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
