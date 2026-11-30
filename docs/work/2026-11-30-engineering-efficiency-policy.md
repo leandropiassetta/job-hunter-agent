@@ -1,6 +1,6 @@
 # Politica de eficiencia e autonomia da engenharia
 
-- Status: `APPROVED` (Missao 18, chamada 2)
+- Status: `DONE` (publicado com CI verde); `APPROVED` na Missao 18, chamada 2
 - Branch: `agent/saas-mvp`
 - Base: `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -122,7 +122,17 @@ de correcao. Metricas do Claude: indisponiveis no ambiente.
   primeira chamada, por alterar regras de autorizacao; a revisao `high`
   encontrou os tres findings e o delta `medium` os confirmou resolvidos.
 
+## Publicacao e CI
+
+Derivado pela secao 11 do workflow (conferido na Missao 19):
+
+- `git ls-remote --exit-code origin refs/heads/agent/saas-mvp`: codigo 0,
+  `P = accf654b934246a7b7926368ee158957f2c17377`; `FETCH_HEAD` igual a `P`;
+- `C = aa285bcb839144a9f07c865de9a9a50440368c23` e ancestral estrito de `P`;
+  `C..P` linear com 1 commit (`accf654`), que altera somente este registro;
+- CI relevante: workflow `Quality`, execucao `46465711969`, tentativa 1,
+  `completed`/`success`.
+
 ## Proxima acao
 
-Publicar (push autorizado apos `APPROVED`) e verificar o CI `Quality` pela
-secao 11; o `DONE` formal entra no primeiro commit do proximo incremento.
+Nenhuma. Incremento concluido (publicado com CI verde) e encerrado como `DONE`.

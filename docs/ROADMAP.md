@@ -29,11 +29,19 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
   concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
 - Registro ativo:
-  [work/2026-11-30-engineering-efficiency-policy.md](work/2026-11-30-engineering-efficiency-policy.md).
-- Proxima acao autorizada: politica de eficiencia e autonomia da engenharia
-  multiagente (Missao 18, autorizada em 2026-11-30, somente documental). Depois
-  dela, a proxima acao depende de autorizacao do Product Owner entre as acoes
-  planejadas abaixo; nenhum lote (secao 14 do workflow) esta vigente.
+  [work/2026-11-30-matching-functional-validation.md](work/2026-11-30-matching-functional-validation.md).
+- Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
+  2026-11-30 (Missao 19), com push e CI autorizados para cada incremento
+  aprovado e orcamento total de 5 chamadas ao Codex:
+  1. 19A, validacao funcional do `deterministic-scorer-4` com dados ficticios
+     (ate 2 chamadas), sem aceite comercial nem piloto;
+  2. 19B, somente apos 19A concluido: proposta de reconciliacao de
+     [JOB_HUNTER_ARCHITECTURE_V2_PLAN.md](JOB_HUNTER_ARCHITECTURE_V2_PLAN.md)
+     com a arquitetura vigente e roadmap consolidado proposto (ate 3
+     chamadas), sem substituir ADRs nem alterar a sequencia normativa.
+  O lote termina com aprovacao estrategica pendente do Product Owner; nao
+  autoriza merge, deploy, servicos, despesas nem candidaturas reais.
+- Proxima acao autorizada: 19A.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
@@ -46,8 +54,8 @@ produto e cada uma inicia por autorizacao do Product Owner:
    `6aeb6f6..7eae9f1` (concluida: SCORE-001 e SCORE-002);
 2. correcao dos problemas confirmados (concluida: analisador estrutural unico,
    `deterministic-scorer-4`, publicado com CI verde);
-3. validacao funcional do matching;
-4. reconciliacao formal de
+3. validacao funcional do matching (lote da Missao 19, 19A);
+4. reconciliacao formal (preparacao no lote da Missao 19, 19B) de
    [JOB_HUNTER_ARCHITECTURE_V2_PLAN.md](JOB_HUNTER_ARCHITECTURE_V2_PLAN.md) com
    ADRs e roadmap. Ate essa reconciliacao, o plano V2 e uma proposta e nao
    altera a sequencia aprovada.
