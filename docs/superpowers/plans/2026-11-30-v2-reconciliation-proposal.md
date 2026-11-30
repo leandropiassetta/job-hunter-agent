@@ -79,7 +79,8 @@ roadmap vigente; **V2** somente no plano V2 ou nos requisitos da Missao 19.
 ## 4. Backlog proposto, por dependencia, valor e risco
 
 Mantem a sequencia vigente e encaixa os requisitos novos onde ha dependencia
-satisfeita. Itens marcados com uma decisao so iniciam depois dela. A coluna
+satisfeita. Cada decisao citada em um item aparece na sua pre-condicao e so a parte
+indicada espera por ela. A coluna
 "Depende de" contem somente numeros da coluna "Ordem" (ou `-`); ADRs, decisoes e
 outros gates ficam na coluna "Pre-condicao".
 
@@ -90,15 +91,15 @@ outros gates ficam na coluna "Pre-condicao".
 | 3 | 10C feed e matching inicial automatico | 1 | - | alto | medio | vagas novas avaliadas no feed sem comando manual; isolamento entre usuarios |
 | 4 | 10D Lever, Ashby e registro curado | 3 | - | alto | medio | conectores sem mudar regras de matching; testes de contrato; duplicidades preservam canais |
 | 5 | Upload PDF/DOCX (D6) | 1 | ADR de upload (D6) | alto | medio | upload seguro com limites; extracao local; confirmacao antes de criar versao; nenhum fato inventado |
-| 6 | 10E aceite local e piloto de duas semanas, com pesquisa comercial em paralelo (D10) | 3, 4 | - | decisivo | baixo | aceite explicito do usuario; vagas uteis e tempo de busca e triagem por metodo (`LOCAL_MVP_ACCEPTANCE.md`); entrevistas com usuarios registradas com relevancia percebida e disposicao de pagamento |
+| 6 | 10E aceite local e piloto de duas semanas, com pesquisa comercial em paralelo (D10) | 3, 4 | decisao D10, somente para a pesquisa comercial em paralelo; o aceite local nao depende dela | decisivo | baixo | aceite explicito do usuario; vagas uteis e tempo de busca e triagem por metodo (`LOCAL_MVP_ACCEPTANCE.md`); entrevistas com usuarios registradas com relevancia percebida e disposicao de pagamento |
 | 7 | 10F endurecimento para cadastro aberto | 6 | - | alto | alto | cotas, retencao, expurgo, observabilidade sem dados pessoais |
 | 8 | 10G infraestrutura e lancamento | 7 | ADR de infraestrutura | alto | alto | aprovacao explicita de alternativa e custo; backup exercitado no ambiente; navegador remoto explicitamente nao escolhido (D3) |
 | 9 | Descoberta real e governanca de fontes (D11) | 4 | ADR de descoberta e provedor de busca (D11) | alto | medio | descoberta nunca aprova fonte; propostas persistidas e revisadas; consultas sem dados de usuarios |
 | 10 | Etapa 11 IA em shadow mode, com orcamento e cache versionado (D7) | 6 | ADR da porta de IA (D7) | medio | medio | IA nao altera ranking; fallback deterministico; custo e qualidade medidos |
 | 11 | Etapa 12 Playwright local somente leitura, recipes versionadas, Knowledge Registry e roteador de estrategias por custo, qualidade e risco, com orcamento de sessoes e medicao de estabilidade e custo (D2) | 10 | ADR da ordem de estrategias (D2) | medio | alto | recipe validada por replay executa sem IA; reutilizacao medida; pagina nao altera politica; rollback |
-| 12 | ADR do navegador remoto no backend (D3), com base nas medicoes da Etapa 12 | 11 | ADR do navegador remoto (D3) | medio | alto | alternativa, custo e isolamento por usuario aprovados explicitamente; nenhum provedor antes da aprovacao |
+| 12 | ADR do navegador remoto no backend (D3), com base nas medicoes da Etapa 12 | 11 | decisao D3 (autorizacao para elaborar a proposta do navegador remoto) | medio | alto | alternativa, custo e isolamento por usuario aprovados explicitamente; nenhum provedor antes da aprovacao |
 | 13 | Etapa 13 preparacao assistida: personalizacao de curriculo, interpretacao de formularios desconhecidos com revisao, dashboard de conferencia e edicao das respostas, screenshots | 11 | - | alto | alto | respostas so com fatos confirmados; campo novo exige revisao; pre-visualizacao completa; nenhum envio |
-| 14 | Etapa 14 envio controlado: autorizacao por payload, confirmacao, prevencao de duplicidade, parada em login, CAPTCHA e MFA (D8, D9) | 13 | revisao de seguranca e autorizacao especifica (D8) | alto | muito alto | nenhum envio sem autorizacao especifica; envio incerto nunca e repetido |
+| 14 | Etapa 14 envio controlado: autorizacao por payload, confirmacao, prevencao de duplicidade, parada em login, CAPTCHA e MFA (D8, D9) | 13 | revisao de seguranca, autorizacao especifica e decisoes D8 e D9 | alto | muito alto | nenhum envio sem autorizacao especifica; envio incerto nunca e repetido |
 | 15 | Acompanhamento manual de processos (D5) | 6 | decisao D5 | medio | baixo | eventos registrados pelo usuario, sem inferencia automatica; maquina detalhada fora |
 | 16 | Live View e navegador remoto interativo (D4) | 12, 14 | decisao D4 | medio | alto | sessao isolada por usuario; sem credenciais persistidas pelo produto |
 | 17 | Estimativa de mercado salarial (D12) | 4 | fontes permitidas (D12) | medio | medio | proveniencia, moeda, periodo, regime, localidade, data e confianca por estimativa; pretensao, estimativa e salario anunciado preservados de forma independente; sem coleta protegida |
