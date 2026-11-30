@@ -77,7 +77,12 @@ def verify_review_context(repo: Path, *, base_sha: str, candidate_sha: str, hand
 
 
 def _ignored_fingerprint(repo: Path) -> str:
-    """Hash path, size, mtime and mode of every ignored file, never their contents."""
+    """Hash metadata of every ignored file, never their contents.
+
+    Size, mtime, ctime, inode and mode detect ordinary writes, including a
+    same-size overwrite with restored mtime. This is a complementary guard, not
+    an absolute integrity guarantee: content is deliberately not read.
+    """
     listing = subprocess.run(
         [*_SAFE_GIT, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"],
         cwd=repo,
@@ -90,7 +95,10 @@ def _ignored_fingerprint(repo: Path) -> str:
     for relative in sorted(item for item in listing.stdout.split(b"\0") if item):
         try:
             status = os.lstat(repo / os.fsdecode(relative))
-            facts = f"{status.st_size}:{status.st_mtime_ns}:{status.st_mode}"
+            facts = (
+                f"{status.st_size}:{status.st_mtime_ns}:{status.st_ctime_ns}:"
+                f"{status.st_ino}:{status.st_mode}"
+            )
         except FileNotFoundError:
             facts = "missing"
         digest.update(relative + b"\0" + facts.encode() + b"\n")

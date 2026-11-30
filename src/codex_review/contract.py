@@ -9,6 +9,7 @@ checked afterwards. A valid response does not prove the review is correct.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from functools import cache
@@ -56,15 +57,25 @@ def _reject_constant(name: str) -> Any:
     raise StrictJSONError(f"non-standard JSON constant {name}")
 
 
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise StrictJSONError(f"non-finite number {text}")
+    return value
+
+
 def parse_strict_json(raw: str) -> Any:
-    """Parse JSON rejecting duplicate keys at any level and NaN/Infinity."""
+    """Parse JSON rejecting duplicate keys, NaN/Infinity and non-finite numbers."""
     try:
         return json.loads(
             raw,
             object_pairs_hook=_reject_duplicates,
             parse_constant=_reject_constant,
+            parse_float=_finite_float,
         )
-    except json.JSONDecodeError as exc:
+    except StrictJSONError:
+        raise
+    except ValueError as exc:
         raise StrictJSONError(f"invalid JSON: {exc}") from exc
 
 

@@ -493,3 +493,50 @@ def test_ledger_location_outside_the_repository_is_accepted(tmp_path: Path) -> N
     repository.mkdir()
 
     ensure_ledger_location(tmp_path / "outside" / "ledger.jsonl", repository)
+
+
+@pytest.mark.parametrize(
+    "raw_duration",
+    ["true", "-1", "-0.5", str(10**400), "1e400", "86400.5", '"1.0"', "NaN", "Infinity"],
+    ids=[
+        "boolean",
+        "negative-int",
+        "negative-float",
+        "giant-int",
+        "overflow-float",
+        "above-domain",
+        "string",
+        "nan",
+        "infinity",
+    ],
+)
+def test_open_refuses_duration_outside_its_domain(tmp_path: Path, raw_duration: str) -> None:
+    path = _ledger(tmp_path)
+    reservation = {
+        "type": "reservation",
+        "call": 1,
+        "base_sha": BASE,
+        "candidate_sha": _candidate(1),
+        "started_at": NOW,
+    }
+    result = json.dumps({**_valid_result_document(), "duration_s": "__DURATION__"})
+    result = result.replace('"__DURATION__"', raw_duration)
+    with path.open("a") as handle:
+        handle.write(json.dumps(reservation) + "\n" + result + "\n")
+
+    with pytest.raises(LedgerRefused), open_ledger(path):
+        pass
+
+
+@pytest.mark.parametrize("duration", [0, 1.5, 86400])
+def test_open_accepts_duration_inside_its_domain(tmp_path: Path, duration: float) -> None:
+    path = _ledger(tmp_path)
+    _call(path, _candidate(1))
+    lines = path.read_text().splitlines()
+    result = json.loads(lines[-1])
+    result["duration_s"] = duration
+    lines[-1] = json.dumps(result)
+    path.write_text("\n".join(lines) + "\n")
+
+    with open_ledger(path) as ledger:
+        assert ledger.results[-1].duration_s == duration

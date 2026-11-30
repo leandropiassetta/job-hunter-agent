@@ -7,7 +7,12 @@ from typing import Any
 
 import pytest
 
-from codex_review.contract import load_schema, validate_response
+from codex_review.contract import (
+    StrictJSONError,
+    load_schema,
+    parse_strict_json,
+    validate_response,
+)
 
 BASE = "a1" * 20
 CANDIDATE = "b2" * 20
@@ -216,3 +221,9 @@ def test_duplicate_key_is_rejected_inside_nested_objects() -> None:
 
     assert not accepted
     assert any("duplicate key 'id'" in error for error in errors), errors
+
+
+@pytest.mark.parametrize("raw", ['{"a": 1e400}', '{"a": -1e400}', '{"a": [1e999]}'])
+def test_strict_parser_rejects_non_finite_numbers(raw: str) -> None:
+    with pytest.raises(StrictJSONError, match="non-finite"):
+        parse_strict_json(raw)

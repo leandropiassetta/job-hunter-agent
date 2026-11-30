@@ -177,3 +177,21 @@ def test_clone_state_detects_git_metadata_changes(
 
     assert git(clone, "status", "--porcelain") == ""
     assert clone_state(clone) != original
+
+
+def test_snapshot_detects_same_size_overwrite_with_restored_times(
+    review_repo: ReviewRepo,
+) -> None:
+    original_stat = review_repo.private_file.stat()
+    original = worktree_snapshot(review_repo.path)
+    replacement = "X" * original_stat.st_size
+
+    review_repo.private_file.write_text(replacement)
+    os.utime(review_repo.private_file, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+
+    restored = review_repo.private_file.stat()
+    assert (restored.st_size, restored.st_mtime_ns) == (
+        original_stat.st_size,
+        original_stat.st_mtime_ns,
+    )
+    assert worktree_snapshot(review_repo.path) != original

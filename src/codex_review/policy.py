@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import math
 import os
 import re
 from collections.abc import Iterator
@@ -21,6 +22,7 @@ from typing import Any
 from codex_review.contract import SHA_PATTERN, StrictJSONError, parse_strict_json
 
 LEDGER_VERSION = 1
+MAX_DURATION_S = 86400
 POLICY_VERSION = 1
 RESULT_STATUSES = frozenset(
     {
@@ -74,6 +76,13 @@ class LedgerRefused(Exception):
 
 def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_duration(value: Any) -> bool:
+    """A finite, non-negative number of seconds within one day, never a boolean."""
+    if _is_int(value):
+        return bool(0 <= value <= MAX_DURATION_S)
+    return isinstance(value, float) and math.isfinite(value) and 0 <= value <= MAX_DURATION_S
 
 
 def _require_int(name: str, value: Any, low: int, high: int) -> None:
@@ -283,9 +292,7 @@ def _parse_result(document: dict[str, Any], expected_call: int) -> ResultRecord:
         and status in RESULT_STATUSES
         and (verdict is None or (isinstance(verdict, str) and verdict in VERDICTS))
         and (document["exit_code"] is None or _is_int(document["exit_code"]))
-        and isinstance(duration, int | float)
-        and not isinstance(duration, bool)
-        and duration >= 0
+        and _is_duration(duration)
         and (
             document["tokens"] is None or (_is_int(document["tokens"]) and document["tokens"] >= 0)
         )
@@ -322,7 +329,7 @@ class Ledger:
             self._load(documents)
         except LedgerRefused:
             raise
-        except (TypeError, ValueError, KeyError, AttributeError) as exc:
+        except (TypeError, ValueError, KeyError, AttributeError, ArithmeticError) as exc:
             raise LedgerRefused(f"ledger is malformed: {exc}") from exc
 
     def _load(self, documents: list[Any]) -> None:
