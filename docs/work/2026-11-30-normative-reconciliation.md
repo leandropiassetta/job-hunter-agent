@@ -1,6 +1,6 @@
 # Reconciliacao normativa da V2 (20A)
 
-- Status: `PLAN_REVIEW` (Missao 20, lote 20A a 20F; delta da chamada 1)
+- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; plano aprovado na chamada 2)
 - Branch: `agent/saas-mvp`
 - Base: `7650084cce9c5bd68bb982b6550bfba14fbf8337` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -29,21 +29,31 @@ reescrever o `README`. Somente documental.
 
 Plano: `git diff --check`, ASCII, links e SHAs.
 
+Candidato, por script antes da revisao: links relativos e SHAs validos em todos
+os documentos alterados; ASCII em todos, exceto no corpo historico do plano V2;
+tabelas com numero de colunas consistente; D1 a D12 presentes no ADR-0023 e em
+cada destino da tabela do plano (`AGENTS.md`: D2, D5, D12; `PRODUCT_SPEC`: D2,
+D5, D6, D8, D12; `ROADMAP.md`: D1, D3 a D12); todas as etapas canonicas com
+secao no roadmap; `README` sem estado, runbooks nem versao obsoleta; nenhuma
+versao de scoring anterior ao algoritmo 4 como vigente; `AGENTS.md` com 2 regras
+reformuladas e 1 acrescentada, nenhuma removida. Somente documentos alterados.
+
 ## Candidatos e pareceres
 
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
 | 1 (plano) | `7650084cce9c5bd68bb982b6550bfba14fbf8337..03d4ab0aee619961d2ee8707902b82d15839093c` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20A-001 a F20A-003 `IMPORTANT`; 199 s; 74.786 tokens; 32 comandos; resposta revalidada |
-| 2 (plano, delta) | `03d4ab0aee619961d2ee8707902b82d15839093c..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+| 2 (plano, delta) | `03d4ab0aee619961d2ee8707902b82d15839093c..f90c9aad699470a1246a4815ffe962b45d11330a` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `APPROVED`: F20A-001 a F20A-003 resolvidos; 77 s; 45.883 tokens; 4 comandos; resposta revalidada |
+| 3 (candidato) | `f90c9aad699470a1246a4815ffe962b45d11330a..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
 
 ## Findings
 
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
-| F20A-001 | `IMPORTANT` | Entregas de valor sem alocacao unica (descoberta real e acompanhamento dentro e fora de 10B a 10E) | corrigido: tabela de rotulos com cada etapa canonica uma unica vez |
-| F20A-002 | `IMPORTANT` | Beta sem gates operacionais | corrigido: beta local, beta hospedado (10F e ADR de infraestrutura aprovada) e lancamento comercial amplo |
-| F20A-003 | `IMPORTANT` | D1 a D12 formalizadas de forma generica | corrigido: tabela com o conteudo normativo e o destino de cada decisao |
+| F20A-001 | `IMPORTANT` | Entregas de valor sem alocacao unica (descoberta real e acompanhamento dentro e fora de 10B a 10E) | `FIXED f90c9aad699470a1246a4815ffe962b45d11330a` (tabela de rotulos com cada etapa canonica uma unica vez); encerrado pelo Codex na chamada 2 |
+| F20A-002 | `IMPORTANT` | Beta sem gates operacionais | `FIXED f90c9aad699470a1246a4815ffe962b45d11330a` (beta local, beta hospedado (10F e ADR de infraestrutura aprovada) e lancamento comercial amplo); encerrado pelo Codex na chamada 2 |
+| F20A-003 | `IMPORTANT` | D1 a D12 formalizadas de forma generica | `FIXED f90c9aad699470a1246a4815ffe962b45d11330a` (tabela com o conteudo normativo e o destino de cada decisao); encerrado pelo Codex na chamada 2 |
 
 ## Proxima acao
 
-Chamada 2: revisao do delta do plano (esforco `medium`).
+Chamada 3: revisao do candidato (esforco `high`: ADR e regras normativas).

@@ -668,12 +668,32 @@ Gate obrigatorio antes de retomar qualquer liberacao externa:
 
 ### Etapa 10 - MVP SaaS
 
-**Status:** em andamento (ADR-0021).
+**Status:** em andamento (ADR-0021, complementado pelo ADR-0023).
 
 Transforma o MVP pessoal em um MVP SaaS publico para vagas de engenharia de
 software no Brasil, com cadastro aberto, custo alvo de ate US$ 15 por mes e
 as Etapas 10E e 10G como gates humanos. Nenhuma conta externa e criada antes da
 aprovacao da 10G.
+
+Sequencia (ADR-0023, D1): 10A, 10B, 10B2, 10B3, 10C, 10D, 10E, acompanhamento
+manual (D5), 10F, 10G. A descoberta real de fontes (D11) segue 10D e depende de
+ADR propria.
+
+Entregas de valor (ADR-0023): rotulos sobre estas etapas, cada uma em um unico
+rotulo, sem criar etapas novas.
+
+| Rotulo | Etapas |
+|---|---|
+| Discovery | 10B, 10B2, 10B3, 10C, 10D, 10E, 10F, 10G, descoberta real de fontes, acompanhamento manual |
+| Intelligence | Etapa 11, estimativa de mercado salarial |
+| Agent | Etapa 12, navegador remoto, Etapa 13, Etapa 14 |
+| Pro | Live View, monetizacao |
+
+Beta e lancamento (ADR-0023): beta experimental local apos 10E, somente em
+loopback e sem cobranca; beta hospedado com convidados somente apos 10F e ADR de
+infraestrutura com aprovacao especifica de alternativa, provedor e custos;
+lancamento comercial amplo apos 10G, acompanhamento manual, decisao de preco
+apoiada na pesquisa comercial (D10) e aprovacao especifica de pagamentos.
 
 #### Etapa 10A - Scoring v2
 
@@ -690,7 +710,7 @@ Criterios de aceite:
 
 Entregue:
 
-- politica de scoring revisao 3 e algoritmo `deterministic-scorer-3`;
+- politica de scoring revisao 3 e algoritmo `deterministic-scorer-3`, depois substituido pelo `deterministic-scorer-4` (correcao de SCORE-001 e SCORE-002);
 - grupos de localidade como catalogo versionado (14 regioes), escolhidos por
   usuario, com UF e pais ausentes tratados como desconhecidos;
 - aliases de tecnologia sensiveis a caixa e tratamento de negacoes e opcionais
@@ -726,6 +746,39 @@ Criterios de aceite:
 - o usuario cadastra o perfil e cola vagas pela SPA;
 - toda operacao privada deriva `user_id` do principal autenticado;
 - nao ha servidor Node em producao.
+
+#### Etapa 10B2 - Upload de curriculo
+
+**Status:** planejada (ADR-0023, D6).
+
+Escopo: upload PDF e DOCX com extracao local, sem IA externa, e confirmacao e
+correcao pelo usuario antes de criar uma `ResumeVersion`; exige ADR propria
+(biblioteca e licenca, limites de tamanho, tipo e recursos, privacidade e
+retencao) antes da implementacao.
+
+Criterios de aceite:
+
+- documentos invalidos, protegidos, maliciosos ou sem texto sao recusados com
+  seguranca;
+- nenhuma informacao profissional e inventada;
+- isolamento por `user_id`, retencao e versionamento preservados.
+
+#### Etapa 10B3 - Calibracao do matching
+
+**Status:** planejada (ADR-0023).
+
+Escopo: F19A-001 (estudo e interesse versus experiencia profissional), F19A-002
+(modalidade e localidade) e o restante de V2-01 da
+[proposta](superpowers/plans/2026-11-30-v2-reconciliation-proposal.md), com nova
+revisao da politica.
+
+Criterios de aceite:
+
+- aderencia direta distingue evidencia profissional, estudo e interesse;
+- campos da projecao somente com valor confirmado e consolidados por evidencia
+  entre publicacoes;
+- o score nao e apresentado como probabilidade de entrevista;
+- testes de sensibilidade e regressao; avaliacoes historicas preservadas.
 
 #### Etapa 10C - Feed automatico e worker continuo
 
@@ -772,6 +825,14 @@ Criterios de aceite:
 - historico preservado apos reinicio;
 - sem aceite, nao ha escolha de hospedagem, IdP ou modelos de IA.
 
+#### Acompanhamento manual de processos
+
+**Status:** planejada (ADR-0023, D5), apos 10E e antes do lancamento comercial
+amplo.
+
+Escopo: registro manual simplificado de retornos e entrevistas pelo usuario, sem
+inferencia automatica e sem maquina detalhada de etapas seletivas.
+
 #### Etapa 10F - Endurecimento para cadastro aberto
 
 **Status:** planejada.
@@ -799,7 +860,19 @@ Criterios de aceite:
 - backup e restauracao exercitados no ambiente publicado;
 - o fluxo completo funciona no ambiente publicado.
 
+#### Descoberta real de fontes
+
+**Status:** planejada (ADR-0023, D11), apos 10D.
+
+Escopo: descoberta permitida de novas fontes com propostas persistidas e
+revisadas; o provedor de busca e escolhido por cobertura, permissoes, licenca,
+qualidade e custo em ADR propria; descoberta nunca aprova fonte.
+
 ### Etapa 11 - Porta de IA em shadow mode
+
+Modelo e provedor escolhidos por benchmarks de qualidade, privacidade,
+orcamento e custo, somente apos 10E; a ADR desta etapa define orcamento, cache
+versionado e consentimento antes de enviar dados pessoais (ADR-0023, D7).
 
 Escopo:
 
@@ -835,6 +908,13 @@ Criterios de aceite:
 - memoria relevante influencia decisoes futuras de forma rastreavel;
 - retencao e expurgo respeitam dependencias e geram tombstones sem payload.
 
+### Navegador remoto
+
+**Status:** planejada (ADR-0023, D3), apos as medicoes da Etapa 12.
+
+Escopo: ADR com alternativa, custo e isolamento por usuario de um navegador
+remoto no backend; nenhum provedor antes da aprovacao especifica.
+
 ### Etapa 13 - Preparacao assistida de candidaturas
 
 Escopo:
@@ -850,7 +930,25 @@ Esta etapa nao envia formularios.
 
 ### Etapa 14 - Envio controlado futuro
 
-So sera considerado depois de evidencias operacionais, revisao de seguranca e autorizacao explicita. Devera respeitar termos, exigir confirmacao humana quando aplicavel, impedir respostas criticas nao validadas e manter trilha completa de cada acao.
+So sera considerado depois de evidencias operacionais, revisao de seguranca e autorizacao explicita, vinculada ao payload exato e revalidada antes do envio; envio incerto nunca e repetido, e CAPTCHA, MFA ou login nunca sao contornados (ADR-0023, D8 e D9). Devera respeitar termos, exigir confirmacao humana quando aplicavel, impedir respostas criticas nao validadas e manter trilha completa de cada acao.
+
+### Estimativa de mercado salarial
+
+**Status:** planejada (ADR-0023, D12), sem bloquear o MVP.
+
+Escopo: estimativas de fontes permitidas com proveniencia, moeda, periodo,
+regime, localidade, data, confianca e incerteza; independentes da pretensao e
+do salario anunciado.
+
+### Live View
+
+**Status:** evolucao posterior ao MVP (ADR-0023, D4), dependente do navegador
+remoto e da Etapa 14.
+
+### Monetizacao
+
+**Status:** planejada (ADR-0023, D10), apos evidencia de valor; pagamentos e
+cobranca exigem aprovacao especifica.
 
 ## Evolucao posterior
 

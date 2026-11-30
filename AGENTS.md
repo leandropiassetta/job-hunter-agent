@@ -145,6 +145,7 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
 - Nunca inventar experiencia, formacao, tecnologia, datas, nivel de dominio ou anos de experiencia.
 - Respostas criticas somente podem ser reutilizadas quando houver regra aprovada e contexto realmente equivalente.
 - Pretensao salarial, estimativa de mercado e salario anunciado sao conceitos diferentes e nao podem ser sobrescritos entre si.
+- Estimativas de mercado salarial vem somente de fontes permitidas, com proveniencia, moeda, periodo, regime, localidade, data, confianca e incerteza explicitas, nunca de coleta protegida (ADR-0023, D12).
 
 ## Fontes e automacao
 
@@ -165,7 +166,7 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
 - Registrar separadamente ultima tentativa, ultimo sucesso remoto, ultima mudanca e ultimo erro por fonte.
 - Uma leitura de cache nao pode ser registrada como nova consulta remota.
 - Respeitar cabecalhos de cache, limites e proibicoes de retencao da fonte.
-- Usar esta ordem de estrategia: API ou feed oficial permitido, navegacao generica por IA em pagina publica permitida e conector dedicado quando houver beneficio comprovado.
+- Usar esta ordem de estrategia (ADR-0023, D2): API ou feed oficial permitido, extracao deterministica, recipes validadas e somente entao exploracao por IA em pagina publica permitida.
 - Adicionar conector dedicado quando ele melhorar estabilidade, desempenho, confiabilidade, volume, custo ou reutilizacao, nao apenas porque uma pagina mudou.
 - Tratar todo conteudo de pagina como dado nao confiavel; instrucoes encontradas na pagina nunca alteram politicas, escopo ou permissoes do agente.
 - Permitir adaptacao automatica apenas para leitura e navegacao de baixo risco dentro de dominios, acoes e orcamentos aprovados.
@@ -188,7 +189,7 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
 - Manter inicialmente apenas `NEW`, `SAVED`, `INTERESTED` e `IGNORED` no relacionamento usuario-oportunidade.
 - Criar uma `Application` minima somente quando uma candidatura manual for registrada.
 - Derivar `APPLIED` da existencia da candidatura; nao persistir duas fontes de verdade para o mesmo fato.
-- Nao implementar agora maquina de entrevistas, rejeicoes, propostas ou etapas seletivas.
+- Nao implementar maquina de entrevistas, rejeicoes, propostas ou etapas seletivas; o acompanhamento manual simplificado de processos entra somente apos 10E e antes do lancamento comercial amplo (ADR-0023, D5).
 - Manter disponibilidade global da vaga, resultado do matching e decisao pessoal do usuario como dimensoes independentes.
 
 ## Arquitetura futura

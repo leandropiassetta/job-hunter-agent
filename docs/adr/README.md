@@ -36,3 +36,4 @@ Estados utilizados:
 - [ADR-0020: Aceite local antes da escolha de infraestrutura e IA](0020-local-acceptance-before-infrastructure.md)
 - [ADR-0021: Escopo e sequencia do MVP SaaS](0021-saas-mvp-scope-and-sequence.md)
 - [ADR-0022: Scoring v2 e preferencias por usuario](0022-scoring-v2-user-preferences.md)
+- [ADR-0023: Reconciliacao V2, entregas de valor e sequencia](0023-v2-reconciliation-value-deliveries.md)

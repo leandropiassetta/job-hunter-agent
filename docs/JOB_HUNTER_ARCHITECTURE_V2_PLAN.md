@@ -1,5 +1,9 @@
 # Job Hunter Agent V2 | Plano de evolução arquitetural e de produto
 
+> Reconciliado pelo [ADR-0023](adr/0023-v2-reconciliation-value-deliveries.md) em 2026-11-30.
+> Este documento e referencia historica; decisoes e sequencia vigentes estao no
+> ADR-0023 e em [ROADMAP.md](ROADMAP.md).
+
 **Data:** 27/11/2026  
 **Status:** proposta consolidada para revisão e implementação incremental  
 **Escopo:** evolução do repositório existente, sem reescrita e sem MVP paralelo  

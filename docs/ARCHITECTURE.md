@@ -13,7 +13,10 @@ identidade e do lifecycle persistente de sessoes.
 Runtime reproduzivel, segredos, backup e restauracao estao preparados, mas a
 escolha de infraestrutura externa permanece deliberadamente aberta. O aceite
 local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos
-de IA.
+de IA. As decisoes de reconciliacao da V2, a ordem de estrategias de acesso, as
+entregas de valor e as dependencias entre navegador local, navegador remoto,
+preparacao e submissao de candidaturas estao no
+[ADR-0023](adr/0023-v2-reconciliation-value-deliveries.md).
 
 ## 2. Diretrizes
 
