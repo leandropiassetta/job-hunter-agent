@@ -1,11 +1,10 @@
 # Bootstrap do workflow multiagente
 
-- Status: `READY_FOR_REVIEW` (rodada 4)
+- Status: `APPROVED`
 - Branch: `agent/saas-mvp`
 - Base: `f1c74ea561b756cdbfbf10547d774c3423d288d1`
-- Candidato atual: informado no handoff (o commit que introduz esta versao do
-  registro)
-- Ultimo SHA aprovado: nenhum neste incremento
+- Candidato aprovado: `5e77e09922793abe68c47e54619b661b0aeb613e`
+- Ultimo SHA aprovado: `5e77e09922793abe68c47e54619b661b0aeb613e` (Codex, rodada 4)
 
 ## Objetivo e autorizacao
 
@@ -48,7 +47,7 @@ alterar comportamento do produto.
 | 1 | `f1c74ea561b756cdbfbf10547d774c3423d288d1..53e65772df0903d83274e6738f86950373c30753` | Codex: `CHANGES_REQUESTED` (emitido como `CHANGES_REQUIRED`) |
 | 2 | `53e65772df0903d83274e6738f86950373c30753..2d57b600793ef8bd284eace73cf9e4d7dc5fca0c` | Codex: `CHANGES_REQUESTED`; I-03 e M-01 encerrados |
 | 3 | `2d57b600793ef8bd284eace73cf9e4d7dc5fca0c..088a54c4daa02d399e8bb9f8d96f32f60f63e72b` | Codex: `CHANGES_REQUESTED` (N-02); arbitrado pelo Product Owner |
-| 4 | `088a54c4daa02d399e8bb9f8d96f32f60f63e72b..<candidato do handoff>` | pendente |
+| 4 | `088a54c4daa02d399e8bb9f8d96f32f60f63e72b..5e77e09922793abe68c47e54619b661b0aeb613e` | Codex: `APPROVED`; todos os findings encerrados |
 
 Commits da rodada 1: `docs: keep project status only in the roadmap` e
 `docs: add multi-agent engineering workflow`. Commits da rodada 2:
@@ -62,8 +61,8 @@ Commits da rodada 1: `docs: keep project status only in the roadmap` e
 
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
-| I-01 | `IMPORTANT` | Conclusao dependia do incremento seguinte; na rodada 2, N-01 (estado remoto lido de `origin/<branch>`) e N-02 (integridade do publicado verificada so por nomes de arquivos) | `FIXED` pelo executor na rodada 3; N-02 corrigido na rodada 4 apos arbitragem do PO (patch individual de cada commit), aguardando validacao: secoes 11.1 e 11.2 |
-| I-02 | `IMPORTANT` | Sem regra para CI pendente ou vermelho; na rodada 2, N-03 (execucao do CI nao definida) e N-04 (autorizacao do PO podia iniciar incremento com CI vermelho) | `FIXED` pelo executor na rodada 3, aguardando validacao: secoes 11.3 e 11.4 e passo 14 da secao 4 |
+| I-01 | `IMPORTANT` | Conclusao dependia do incremento seguinte; na rodada 2, N-01 (estado remoto lido de `origin/<branch>`) e N-02 (integridade do publicado verificada so por nomes de arquivos) | `FIXED` pelo executor na rodada 3; N-02 corrigido na rodada 4 apos arbitragem do PO (patch individual de cada commit): secoes 11.1 e 11.2; encerrado pelo Codex na rodada 4 |
+| I-02 | `IMPORTANT` | Sem regra para CI pendente ou vermelho; na rodada 2, N-03 (execucao do CI nao definida) e N-04 (autorizacao do PO podia iniciar incremento com CI vermelho) | `FIXED` pelo executor na rodada 3: secoes 11.3 e 11.4 e passo 14 da secao 4; encerrado pelo Codex na rodada 4 |
 | I-03 | `IMPORTANT` | `PRODUCT_SPEC.md` secao 2 repetia status de etapas | `FIXED` na rodada 2; encerrado pelo Codex |
 | M-01 | `MINOR` | Regra de infraestrutura em `AGENTS.md` sem o limite temporal do ADR-0020 | `FIXED` na rodada 2; encerrado pelo Codex |
 
