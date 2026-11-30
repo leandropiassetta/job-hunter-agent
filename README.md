@@ -21,8 +21,12 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
 - Avaliacoes append-only e reproduziveis; mudancas de perfil, vaga, politica
   ou algoritmo invalidam a avaliacao, e a reavaliacao e executada por comandos
   one-shot de agendamento e worker (o feed continuo esta planejado).
-- Dashboard autenticado com estados pessoais (salva, interessado, ignorada) e
-  registro de candidaturas manuais.
+- Dashboard autenticado (SPA React servida pela propria API): perfil e
+  preferencias por formulario, curriculo por texto colado, vaga colada com
+  avaliacao imediata, lista filtravel, detalhe com aderencia, regras aplicadas,
+  pontos fortes, competencias transferiveis, lacunas, riscos e revisao humana,
+  decisao pessoal (salva, interessado, ignorada) e registro de candidaturas
+  manuais.
 - Identidade OIDC com sessoes server-side e CSRF, isolamento por usuario,
   imagem OCI e backup PostgreSQL criptografado.
 
@@ -56,13 +60,15 @@ src/job_hunter/
   scoring/         matching deterministico
   collectors/      conectores de fontes
   infrastructure/  PostgreSQL, OIDC e adaptadores locais
-  api/             FastAPI e dashboard
+  api/             FastAPI e bundle do dashboard (static/)
+frontend/          codigo da SPA (React, TypeScript, Vite)
 ```
 
 ## Stack
 
 Python 3.12, FastAPI, Pydantic, SQLAlchemy 2, Alembic, Psycopg, PostgreSQL,
-Typer, HTTPX, Pytest, Ruff e MyPy.
+Typer, HTTPX, Pytest, Ruff e MyPy. Dashboard em React, TypeScript e Vite; Node
+e usado somente para gerar o bundle, nunca em producao.
 
 ## Quickstart
 
@@ -90,12 +96,28 @@ Abrir o dashboard local (somente loopback):
 ```bash
 export JOB_HUNTER_LOCAL_USER_ID='00000000-0000-4000-8000-000000000001'
 export JOB_HUNTER_LOCAL_API_TOKEN="$(openssl rand -hex 32)"
+echo "$JOB_HUNTER_LOCAL_API_TOKEN"   # token a informar no navegador
 .venv/bin/job-hunter serve
 ```
 
-Acesse `http://127.0.0.1:8000` e informe o token. Dados reais ficam em
-`config/local/`, ignorado pelo Git. `.venv/bin/job-hunter --help` lista os
-demais comandos.
+Acesse `http://127.0.0.1:8000` e informe o token (ele fica somente na memoria
+da aba). Em "Perfil e preferencias", preencha o curriculo e as competencias
+confirmadas; em "Importar vaga", cole uma vaga para importa-la e avalia-la. Dados
+reais ficam em `config/local/`, ignorado pelo Git. `.venv/bin/job-hunter --help`
+lista os demais comandos.
+
+O bundle do dashboard (`src/job_hunter/api/static/`) e versionado. Para alterar
+a SPA, com Node 22 ou superior:
+
+```bash
+cd frontend
+npm ci
+npm run typecheck
+npm run build   # regrava src/job_hunter/api/static/
+```
+
+Durante o desenvolvimento, `npx vite` serve a SPA com proxy para a API em
+`127.0.0.1:8000`.
 
 ## Qualidade
 
@@ -105,6 +127,9 @@ demais comandos.
 .venv/bin/mypy src tests
 .venv/bin/pytest
 ```
+
+O CI tambem executa `npm run typecheck` e confere que `npm run build` reproduz
+exatamente o bundle versionado.
 
 Os testes PostgreSQL usam `JOB_HUNTER_TEST_DATABASE_URL` apontando para um
 banco de teste, nunca para `job_hunter`.

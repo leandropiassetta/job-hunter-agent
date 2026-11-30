@@ -40,7 +40,15 @@ from job_hunter.api.authentication import (
     PersistentSessionAuthenticator,
     SessionAuthenticator,
 )
+from job_hunter.api.payloads import (
+    build_dashboard_job_command,
+    build_dashboard_profile_command,
+)
+from job_hunter.api.request_limits import RequestBodyLimitMiddleware
 from job_hunter.api.schemas import (
+    DashboardJobRequest,
+    DashboardProfileRequest,
+    DashboardProfileResponse,
     EvaluateOpportunityRequest,
     EvaluateOpportunityResponse,
     JobImportResponse,
@@ -116,6 +124,7 @@ from job_hunter.application.opportunity_interactions import (
 )
 from job_hunter.application.profile import ProfileService
 from job_hunter.application.profile_errors import (
+    IncompleteProfileError,
     ProfileConflictError,
     ProfileError,
     ProfileNotFoundError,
@@ -143,11 +152,13 @@ from job_hunter.infrastructure.database.dashboard_query import (
     SqlAlchemyDashboardQueryRepository,
 )
 from job_hunter.infrastructure.local_job_import import (
+    MAX_LOCAL_JOB_BYTES,
     LocalJobFileTooLargeError,
     LocalJobImportError,
     build_manual_job_import_from_toml,
 )
 from job_hunter.infrastructure.local_profile_import import (
+    MAX_LOCAL_PROFILE_BYTES,
     LocalProfileImportError,
     ProfileImportFileTooLargeError,
     build_profile_import_from_toml,
@@ -156,6 +167,7 @@ from job_hunter.infrastructure.oidc_secret_protector import FernetOidcSecretProt
 
 _bearer = HTTPBearer(auto_error=False)
 _static_root = Path(__file__).with_name("static")
+_max_request_body_bytes = max(MAX_LOCAL_PROFILE_BYTES, MAX_LOCAL_JOB_BYTES)
 
 
 class _Container:
@@ -352,6 +364,10 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.container = container
+    application.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_body_bytes=_max_request_body_bytes,
+    )
     application.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=list(resolved_settings.trusted_hosts),
@@ -621,6 +637,54 @@ def create_app(
     ) -> OpportunityDetail:
         return require_opportunity(principal.user_id, opportunity_id)
 
+    @application.get("/api/v1/profile", response_model=DashboardProfileResponse)
+    def get_profile(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> DashboardProfileResponse:
+        try:
+            snapshot = container.profile.get_active_profile(principal.user_id)
+        except (ProfileNotFoundError, IncompleteProfileError) as error:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="profile has not been created",
+            ) from error
+        return DashboardProfileResponse(
+            user_id=snapshot.user.user_id,
+            display_name=snapshot.user.display_name,
+            resume_version=snapshot.resume.version_number,
+            preference_version=snapshot.preferences.version_number,
+            resume=snapshot.resume.content,
+            preferences=snapshot.preferences.content,
+        )
+
+    @application.put("/api/v1/profile", response_model=ProfileImportResponse)
+    def save_profile(
+        payload: DashboardProfileRequest,
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> ProfileImportResponse:
+        try:
+            existing_display_name: str | None = container.profile.get_user(
+                principal.user_id
+            ).display_name
+        except ProfileNotFoundError:
+            existing_display_name = None
+        result = container.profile.import_profile(
+            build_dashboard_profile_command(
+                principal.user_id,
+                payload,
+                existing_display_name=existing_display_name,
+                recorded_at=datetime.now(UTC),
+                actor=principal.audit_actor,
+            )
+        )
+        return ProfileImportResponse(
+            user_id=result.user.user_id,
+            resume_version=result.resume_version.version_number,
+            preference_version=result.preference_version.version_number,
+            resume_created=result.resume_created,
+            preference_created=result.preference_created,
+        )
+
     @application.post(
         "/api/v1/profile/import",
         response_model=ProfileImportResponse,
@@ -670,6 +734,24 @@ def create_app(
                 detail="job import user does not match the authenticated user",
             )
         result = container.catalog.import_manual_job(command)
+        return JobImportResponse(
+            opportunity_id=result.opportunity.opportunity_id,
+            source_posting_id=result.posting.source_posting_id,
+            created=result.posting_created,
+        )
+
+    @application.post("/api/v1/opportunities/manual", response_model=JobImportResponse)
+    def import_pasted_opportunity(
+        payload: DashboardJobRequest,
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> JobImportResponse:
+        result = container.catalog.import_manual_job(
+            build_dashboard_job_command(
+                principal.user_id,
+                payload,
+                recorded_at=datetime.now(UTC),
+            )
+        )
         return JobImportResponse(
             opportunity_id=result.opportunity.opportunity_id,
             source_posting_id=result.posting.source_posting_id,
@@ -773,7 +855,7 @@ def create_app(
 
     application.mount(
         "/assets",
-        StaticFiles(directory=_static_root),
+        StaticFiles(directory=_static_root / "assets"),
         name="assets",
     )
 
