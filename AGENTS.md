@@ -13,6 +13,12 @@
   apoio local de execucao e nunca fonte normativa.
 - Aprendizado duradouro vai para codigo, testes, ADRs ou regras permanentes,
   conforme sua natureza.
+- Durante uma missao ativa, impedir a suspensao automatica do macOS com uma
+  assercao por processo (`caffeinate -i` ou equivalente), permitindo desligar e
+  bloquear a tela, liberando-a ao fim da missao e sem alterar configuracoes de
+  energia; registrar fora do repositorio inicio, fim, tempo efetivo, tempo de
+  relogio e PIDs, e retomar apos interrupcao sem duplicar chamadas nem perder
+  progresso.
 
 ## Invariantes implementadas
 

@@ -30,10 +30,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
 - Registro ativo:
   [work/2026-11-30-scoring-requirement-scope.md](work/2026-11-30-scoring-requirement-scope.md).
-- Proxima acao autorizada: nenhuma; a correcao de SCORE-001 e SCORE-002
-  (Missoes 16 a 16D, autorizadas em 2026-11-30) esta em `CHANGES_REQUESTED`
-  por PLAN-003 estrutural, com o orcamento de chamadas esgotado; aguarda a
-  decisao do Product Owner sobre a simplificacao proposta no registro ativo.
+- Proxima acao autorizada: correcao de SCORE-001 e SCORE-002 com analisador
+  estrutural unico (Missao 16E, alternativa 1, autorizada em 2026-11-30):
+  revisao do plano de simplificacao pelo Codex antes da implementacao.
   Findings apontados pela revisao retrospectiva
   [work/2026-11-30-scoring-retrospective-review.md](work/2026-11-30-scoring-retrospective-review.md).
   Depois dela, a proxima acao depende de autorizacao do Product Owner entre as
@@ -54,6 +53,14 @@ produto e cada uma inicia por autorizacao do Product Owner:
    [JOB_HUNTER_ARCHITECTURE_V2_PLAN.md](JOB_HUNTER_ARCHITECTURE_V2_PLAN.md) com
    ADRs e roadmap. Ate essa reconciliacao, o plano V2 e uma proposta e nao
    altera a sequencia aprovada.
+5. execucao autonoma prolongada da engenharia multiagente (evolucao
+   obrigatoria, requisito do Product Owner de 2026-11-30): protecao contra
+   suspensao durante todo o ciclo da missao e liberada ao fim, prazo e duracao
+   das chamadas tambem por relogio de parede, registro de PIDs, deteccao de
+   interrupcoes e retomada sem duplicar chamadas; avaliar infraestrutura remota
+   persistente para operar com o Mac suspenso, fechado ou desligado, sem
+   provisionar recurso externo antes de ADR e aprovacao humana (ADR-0020).
+   Ate la, a regra operacional de `AGENTS.md` vale para cada missao.
 
 ## Fundacao concluida
 
