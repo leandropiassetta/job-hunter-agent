@@ -1,7 +1,7 @@
 # Integracao de revisao Claude Code + Codex
 
-- Status: `BLOCKED`: orcamento de 6 chamadas esgotado com `CHANGES_REQUESTED`
-  na chamada 6 (PLAN-002 e CAND-002 pendentes); aguarda decisao do Product Owner
+- Status: `IMPLEMENTING` (Missao 13B); a Missao 13 terminou `BLOCKED` com o
+  orcamento de 6 chamadas esgotado
 - Branch: `agent/saas-mvp`
 - Base: `e48c47dc20df0b351c1458f67d212124c45fc120`
 - Candidato atual: `9f1b1bd78d5bffe819e8d53f93bf54c81668604c`
@@ -45,6 +45,18 @@ produto, CI, migrations, banco ou dependencias.
   terceira rodada de correcao de PLAN-002 (defeitos de implementacao do ledger),
   a primeira de CAND-001 a CAND-004 e a revisao do delta na chamada 6, ultima
   do orcamento; sem `APPROVED`, a missao termina em `BLOCKED`.
+- 2026-11-30 (Missao 13B): o Product Owner aceitou a arbitragem de PLAN-002 e
+  CAND-002, autorizou suas correcoes sem ampliar o escopo e exatamente 2
+  chamadas adicionais (total de 8): a chamada 7 exclusivamente para comprovar o
+  perfil de permissoes no `codex exec` real com sentinelas ficticios e a
+  chamada 8 para a revisao final. Aceitou temporariamente a compatibilidade
+  somente com macOS e o monitoramento de tokens sem limite rigido; nao autorizou
+  alterar `~/.codex/config.toml`, chamadas alem das 2, push, merge ou deploy.
+- Ledger: o da Missao 13 (`missao-13-codex-review`, 3 linhas, SHA-256
+  `c48a92efb939e5e6257478799c8db55c80471b7b879edaff4508e45dd816edcf`) foi preservado sem alteracao
+  e recusa novas chamadas. A retomada usa o mecanismo previsto: novo `init`
+  (`missao-13b-codex-review`, `prior_calls = 6`, `max_calls = 8`) com esta
+  autorizacao no cabecalho.
 
 ## Especificacao
 
@@ -108,12 +120,12 @@ Nao executados:
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
 | PLAN-001 | `IMPORTANT` | Clone e `--sandbox read-only` nao impedem leitura fora do clone | `FIXED ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`: decisoes 2 a 4; encerrado pelo Codex na chamada 3. Preflight de rede e teste opcional do sandbox real acrescentados em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (condicoes do Product Owner) |
-| PLAN-002 | `IMPORTANT` | Ledger sem identidade, lock nem reserva duravel; na chamada 3, cabecalho sem schema canonico e orcamento acumulado nao contabilizado; na chamada 4, tipos e limites de `policy` indefinidos | rodada 1 em `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`; rodada 2 em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (contagem acumulada aceita); arbitrado pelo Product Owner: tabela normativa em `63a78c1a0461e9d29858e32e29166c4181261a88`; na chamada 5, `status`/`verdict` nao escalares geravam `TypeError` e `os.write` sem laco; rodada 3 (autorizada) em `862f78e`: checagem de tipo, parse fail-closed, escrita completa em laco e testes; na chamada 6, `duration_s` inteiro enorme causa `OverflowError` nao tratado (o executor confirmou tambem que `1e400` vira `inf` e e aceito): `PENDING` |
+| PLAN-002 | `IMPORTANT` | Ledger sem identidade, lock nem reserva duravel; na chamada 3, cabecalho sem schema canonico e orcamento acumulado nao contabilizado; na chamada 4, tipos e limites de `policy` indefinidos | rodada 1 em `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`; rodada 2 em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (contagem acumulada aceita); arbitrado pelo Product Owner: tabela normativa em `63a78c1a0461e9d29858e32e29166c4181261a88`; na chamada 5, `status`/`verdict` nao escalares geravam `TypeError` e `os.write` sem laco; rodada 3 (autorizada) em `862f78e`; na chamada 6, `duration_s` inteiro enorme causava `OverflowError` e `1e400` virava `inf`; arbitrado pelo Product Owner na Missao 13B: dominio finito de 0 a 86400 s, numeros nao finitos rejeitados no parse estrito e `ArithmeticError` como recusa, no candidato do handoff |
 | PLAN-003 | `IMPORTANT` | Contrato 1.0 nao versionado | `FIXED ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`: apendices A e B; encerrado pelo Codex na chamada 3 |
 | PLAN-004 | `IMPORTANT` | Coerencia de `CHANGES_REQUESTED` ambigua; na chamada 3, bicondicionais incompativeis com `BLOCKED` | `FIXED 1006d2f1e5d97b51f0f060d47a519fb91c2e66ed`: regras disjuntas por veredito; encerrado pelo Codex na chamada 4 |
 | PLAN-005 | `MINOR` | Criterio 9 recusava o 4o parecer, desconhecido antes da chamada | `FIXED 63a78c1a0461e9d29858e32e29166c4181261a88`; encerrado pelo Codex na chamada 5 |
 | CAND-001 | `IMPORTANT` | Ledger aceito dentro do repositorio (ex.: `config/local/`), contrariando a decisao 11 | `FIXED 862f78e`: `ensure_ledger_location` no `init` e no `review`, inclusive symlinks; encerrado pelo Codex na chamada 6 |
-| CAND-002 | `IMPORTANT` | Snapshot nao detectava conteudo alterado de arquivo ignorado existente nem refs, remotes e config do clone | rodada 1 em `862f78e` (metadados; refs, remotes e config do clone); na chamada 6, sobrescrita com mesmo tamanho e mtime restaurado nao e detectada: `PENDING` (proposta: incluir `st_ctime_ns` e inode) |
+| CAND-002 | `IMPORTANT` | Snapshot nao detectava conteudo alterado de arquivo ignorado existente nem refs, remotes e config do clone | rodada 1 em `862f78e` (metadados; refs, remotes e config do clone); na chamada 6, sobrescrita com mesmo tamanho e mtime restaurado nao era detectada; arbitrado pelo Product Owner na Missao 13B: `st_ctime_ns` e inode no fingerprint, teste de regressao e documentacao como protecao complementar, no candidato do handoff |
 | CAND-003 | `IMPORTANT` | Resposta nao UTF-8 gerava excecao nao tratada | `FIXED 862f78e`; encerrado pelo Codex na chamada 6 |
 | CAND-004 | `MINOR` | Testes sem resposta ausente e preexistente | `FIXED 862f78e`; encerrado pelo Codex na chamada 6 |
 
@@ -135,6 +147,5 @@ Nao executados:
 
 ## Proxima acao
 
-Decisao do Product Owner sobre PLAN-002 e CAND-002 pendentes, novo orcamento de
-chamadas e verificacao da aplicacao do perfil no `codex exec`. Nada publicado;
-sem push ate autorizacao.
+Chamada 7: verificacao de seguranca do perfil no `codex exec` real. Depois,
+registro das evidencias e chamada 8: revisao final. Sem push ate autorizacao.

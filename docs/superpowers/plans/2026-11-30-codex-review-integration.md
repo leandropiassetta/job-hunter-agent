@@ -90,8 +90,9 @@ em `docs/CODEX_REVIEW.md`.
    em sessao propria e, no timeout, o grupo inteiro recebe `SIGTERM` e, apos
    tolerancia, `SIGKILL`.
 10. **Integridade.** Snapshot da worktree do executor (`HEAD`, `git status
-    --porcelain --ignored`, hash de caminho, tamanho, mtime e modo dos arquivos
-    ignorados sem ler conteudo, refs, stash e config local) antes e depois;
+    --porcelain --ignored`, hash de caminho, tamanho, mtime, ctime, inode e
+    modo dos arquivos ignorados sem ler conteudo - protecao complementar, nao
+    garantia absoluta -, refs, stash e config local) antes e depois;
     divergencia interrompe. O clone tambem precisa continuar limpo, no
     candidato e com as mesmas refs, remotes e config local.
 11. **Ledger.** Arquivo JSONL append-only por missao, fora do repositorio,
