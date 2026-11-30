@@ -96,18 +96,33 @@ em `docs/CODEX_REVIEW.md`.
     criado somente pelo comando explicito `init`; `review` recusa ledger
     inexistente e nunca o cria. A primeira linha e o cabecalho canonico:
 
-    | Campo | Conteudo |
+    | Campo | Tipo JSON e limites |
     |---|---|
-    | `type` | `"mission"` |
-    | `ledger_version` | `1` |
-    | `mission_id` | identificador informado no `init` (`[a-z0-9][a-z0-9-]{0,63}`) |
-    | `work_record` | caminho relativo do registro do incremento em `docs/work/` |
-    | `repository` | caminho canonico (`realpath`) da raiz Git do executor |
-    | `base_sha` | SHA completo da base do incremento |
-    | `authorization` | referencia textual nao vazia a autorizacao do Product Owner |
-    | `prior_calls` | inteiro maior ou igual a 0: chamadas reais ja consumidas fora da ferramenta nesta missao |
-    | `policy` | `policy_version` (`1`), `max_calls`, `max_correction_rounds`, `timeout_s`, `kill_grace_s` |
-    | `created_at` | instante UTC ISO 8601 |
+    | `type` | string, exatamente `"mission"` |
+    | `ledger_version` | inteiro, exatamente `1` |
+    | `mission_id` | string, `^[a-z0-9][a-z0-9-]{0,63}$` |
+    | `work_record` | string, caminho relativo `docs/work/<nome>.md`, sem `..` |
+    | `repository` | string, caminho absoluto canonico (`realpath`) da raiz Git do executor |
+    | `base_sha` | string, 40 hexadecimais minusculos |
+    | `authorization` | string com 1 a 2000 caracteres e nao vazia apos remover espacos |
+    | `prior_calls` | inteiro, de 0 ate `policy.max_calls` (chamadas reais ja consumidas fora da ferramenta) |
+    | `policy` | objeto com exatamente as chaves abaixo |
+    | `policy.policy_version` | inteiro, exatamente `1` |
+    | `policy.max_calls` | inteiro, de 1 a 20 |
+    | `policy.max_correction_rounds` | inteiro, de 0 a 5 |
+    | `policy.timeout_s` | inteiro, de 30 a 3600 |
+    | `policy.kill_grace_s` | inteiro, de 1 a 60 |
+    | `created_at` | string UTC `AAAA-MM-DDTHH:MM:SSZ` |
+
+    Todas as chaves sao obrigatorias e chaves extras sao rejeitadas, no
+    cabecalho e em `policy`. Booleano, numero fracionario, string numerica e
+    `null` nunca valem como inteiro. As linhas seguintes tem o mesmo rigor:
+    reserva (`type = "reservation"`, `call` inteiro sequencial a partir de
+    `prior_calls + 1`, `base_sha`, `candidate_sha`, `started_at`) e resultado
+    (`type = "result"`, `call` igual ao da ultima reserva, `status` no enum da
+    ferramenta, `verdict` no enum do contrato ou `null`, `exit_code` inteiro ou
+    `null`, `duration_s` numero nao negativo, `tokens` inteiro nao negativo ou
+    `null`, `run_dir` string, `finished_at`).
 
     Cada invocacao de `review` informa `mission_id` e politica e e recusada
     se divergirem do cabecalho, se o repositorio atual for outro ou se a base
@@ -150,14 +165,17 @@ em `docs/CODEX_REVIEW.md`.
 8. Alteracao da worktree do executor ou do clone durante a chamada interrompe o
    fluxo.
 9. Ledger: `review` sem ledger e recusado; `init` grava o cabecalho canonico e
-   recusa ledger existente, campos invalidos e `authorization` vazia; a 4a
+   recusa ledger existente e `authorization` vazia; o cabecalho com chave
+   ausente ou extra (raiz e `policy`), booleano, fracao, string numerica ou
+   valor fora dos limites da tabela, inclusive `max_calls = 0`, e recusado; a 4a
    chamada e aceita e a 5a recusada com o limite padrao; com `max_calls = 6` e
    `prior_calls = 3`, a 3a chamada da ferramenta e aceita e a 4a recusada;
    `mission_id`, politica, repositorio ou base divergentes sao recusados;
    invocacao concorrente recusada; ledger malformado, truncado ou com linha
    desconhecida recusado; reserva sem resultado bloqueia; resultado nao aceito
-   bloqueia; o 4o parecer `CHANGES_REQUESTED` e reavaliacao do mesmo candidato
-   apos `CHANGES_REQUESTED` sao recusados.
+   bloqueia; depois de 3 pareceres `CHANGES_REQUESTED` registrados, a proxima
+   invocacao e recusada antes de iniciar `codex exec`; reavaliar o mesmo
+   candidato apos `CHANGES_REQUESTED` e recusado.
 10. Duracao, exit code e tokens (quando presentes no log) sao registrados.
 11. `codex_review` nao importa `job_hunter` e `job_hunter` nao importa
     `codex_review`.
