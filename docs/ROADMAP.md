@@ -705,7 +705,8 @@ Limitacoes conhecidas:
 - (algoritmo 4) cabecalhos da descricao nao se propagam entre linhas, porque a
   conversao HTML do Greenhouse separa cada elemento, inclusive negrito inline;
   um cabecalho desconhecido sem `:` em requisitos estruturados mantem o modo
-  anterior; listas com mais de 12 itens intermediarios ficam indeterminadas.
+  anterior; um qualificador positivo separado da lista fica ambiguo e nao gera
+  requisito.
 
 #### Etapa 10B - API JSON e SPA
 

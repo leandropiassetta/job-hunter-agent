@@ -172,55 +172,60 @@ def _items(count: int) -> str:
     return ", ".join(f"tool{index}" for index in range(count))
 
 
+@pytest.mark.parametrize("count", [11, 12, 13, 30, 60])
 @pytest.mark.parametrize(
-    ("text", "expected"),
+    ("template", "expected"),
     [
-        (f"Nice to have: {_items(11)}, Python", MentionStrength.OPTIONAL),
-        (f"Nice to have: {_items(12)}, Python", MentionStrength.OPTIONAL),
-        (f"Requirements: {_items(11)}, Python", MentionStrength.REQUIRED),
-        (f"Requirements: {_items(12)}, Python", MentionStrength.REQUIRED),
-        (f"No experience with {_items(11)} or Python is required.", MentionStrength.NOT_REQUIRED),
-        (f"We do not use {_items(11)} or Python", MentionStrength.EXCLUDED),
-        (f"Python, {_items(11)} are not required", MentionStrength.NOT_REQUIRED),
-        (f"{_items(11)}, Python", MentionStrength.REQUIRED),
-        (f"{_items(12)}, Python", MentionStrength.UNDETERMINED),
-        # Contiguous plain parts are counted on both sides of the occurrence.
-        (f"{_items(6)}, Python, {_items(5)}", MentionStrength.REQUIRED),
-        (f"{_items(6)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
-        (f"{_items(12)}, Python, tool99", MentionStrength.UNDETERMINED),
-        # Under overflow only a local qualifier counts; inherited ones may be incomplete.
-        (f"Nice to have: {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
-        (f"Requirements: {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
-        (f"No experience with {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
-        (f"We do not use {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
-        # 5 plain parts before (the first item shares the qualifier part) and 6 after.
-        (f"Nice to have: {_items(6)}, Python, {_items(6)}", MentionStrength.OPTIONAL),
-        (f"Requirements: {_items(6)}, Python, {_items(6)}", MentionStrength.REQUIRED),
-        (f"Nice to have: Python, {_items(12)}", MentionStrength.OPTIONAL),
-        (f"We do not use Python, {_items(12)}", MentionStrength.EXCLUDED),
-        # Under overflow a closing "required" may belong to an unseen negation.
-        (f"Nice to have: {_items(13)}, Python is required", MentionStrength.UNDETERMINED),
-        (f"No experience with {_items(12)} or Python is required.", MentionStrength.NOT_REQUIRED),
-        (f"We do not use {_items(12)} or Python", MentionStrength.EXCLUDED),
-        (f"Python, {_items(12)} are not required", MentionStrength.NOT_REQUIRED),
-        (f"Nice to have: {_items(13)}, Python", MentionStrength.UNDETERMINED),
-        (f"Nice to have: {_items(30)}, Python", MentionStrength.UNDETERMINED),
-        (f"No experience with {_items(13)} or Python is required.", MentionStrength.UNDETERMINED),
-        (f"We do not use {_items(13)} or Python", MentionStrength.UNDETERMINED),
-        (f"Requirements: {_items(13)}, Python", MentionStrength.UNDETERMINED),
-        (f"Python, {_items(13)} are not required", MentionStrength.UNDETERMINED),
+        ("Nice to have: {items}, Python", MentionStrength.OPTIONAL),
+        ("Requirements: {items}, Python", MentionStrength.REQUIRED),
+        ("No experience with {items} or Python is required.", MentionStrength.NOT_REQUIRED),
+        ("We do not use {items} or Python", MentionStrength.EXCLUDED),
+        ("Python, {items} are not required", MentionStrength.NOT_REQUIRED),
+        ("Nice to have: {items}, Python is required", MentionStrength.REQUIRED),
+        ("Nice to have: Python, {items}", MentionStrength.OPTIONAL),
+        ("{items}, Python, {items}", MentionStrength.REQUIRED),
+        ("Nice to have: {items}, Python, {items}", MentionStrength.OPTIONAL),
+    ],
+)
+def test_qualifiers_reach_coordinated_lists_of_any_length(
+    count: int, template: str, expected: MentionStrength
+) -> None:
+    text = template.format(items=_items(count))
+
+    assert list(mention_strengths([text], term_pattern(["python"]), structured=True)) == [expected]
+
+
+@pytest.mark.parametrize(
+    ("text", "structured", "expected"),
+    [
+        ("Kotlin, a plus", True, MentionStrength.OPTIONAL),
+        ("Kotlin, not required", True, MentionStrength.NOT_REQUIRED),
+        # A positive qualifier after a separator is ambiguous: never an obligation.
+        (f"Kotlin, {_items(12)}, required", False, MentionStrength.AMBIGUOUS),
+        (f"Kotlin, {_items(12)}, required", True, MentionStrength.AMBIGUOUS),
+        ("Kotlin, mandatory", True, MentionStrength.AMBIGUOUS),
+        ("Kotlin, essential", True, MentionStrength.AMBIGUOUS),
+        ("Kotlin, obrigatório", True, MentionStrength.AMBIGUOUS),
+        ("Kotlin, exigido", True, MentionStrength.AMBIGUOUS),
+        ("Kotlin / required", True, MentionStrength.AMBIGUOUS),
+        ("Kotlin, and required", True, MentionStrength.AMBIGUOUS),
+        ("Requirements: tool0, Kotlin, required", True, MentionStrength.REQUIRED),
+        ("Nice to have: tool0, Kotlin, required", True, MentionStrength.OPTIONAL),
         (
             "Nice to have: "
-            + ", ".join(f"averyveryverylongtoolname{index}" for index in range(30))
-            + ", Python",
-            MentionStrength.UNDETERMINED,
+            + ", ".join(f"averyveryverylongtoolname{i}" for i in range(30))
+            + ", Kotlin",
+            True,
+            MentionStrength.OPTIONAL,
         ),
     ],
 )
-def test_list_reach_boundary_is_eleven_twelve_inherited_and_thirteen_undetermined(
-    text: str, expected: MentionStrength
+def test_qualifier_attachment_never_turns_ambiguity_into_obligation(
+    text: str, structured: bool, expected: MentionStrength
 ) -> None:
-    assert list(mention_strengths([text], term_pattern(["python"]), structured=True)) == [expected]
+    assert list(mention_strengths([text], term_pattern(["kotlin"]), structured=structured)) == [
+        expected
+    ]
 
 
 @pytest.mark.parametrize(
@@ -320,7 +325,28 @@ def test_long_clauses_without_punctuation_stay_fast(clause: str) -> None:
 
 
 @pytest.mark.parametrize("term", ["Python", "AWS", "advanced English"])
-def test_distributed_plain_lists_are_undetermined_for_every_consumer(
+def test_ambiguous_qualifiers_are_not_evidence_for_any_consumer(
+    vacancy: JobPosting, rules: BusinessRules, term: str
+) -> None:
+    exclusions = rules.scoring.case_sensitive_exclusions
+    english = rules.scoring.risk_rules.mandatory_english_terms
+    cloud = next(signal for signal in rules.scoring.fundamental_signals if signal.id == "cloud")
+
+    def counts(job: JobPosting) -> bool:
+        if term == "Python":
+            evidence = technology_evidence(job, rules.scoring.technology, exclusions)
+            return "python" in evidence.mentioned
+        if term == "AWS":
+            return has_job_fundamental(cloud, job, exclusions)
+        return requests_advanced_english(job, english)
+
+    for text in (f"{term}, required", f"{_items(12)}, {term}, obrigatório"):
+        assert not counts(vacancy.model_copy(update={"requirements": [text]}))
+        assert not counts(vacancy.model_copy(update={"description": text}))
+
+
+@pytest.mark.parametrize("term", ["Python", "AWS", "advanced English"])
+def test_long_lists_keep_their_qualifier_for_every_consumer(
     vacancy: JobPosting, rules: BusinessRules, term: str
 ) -> None:
     exclusions = rules.scoring.case_sensitive_exclusions
@@ -336,8 +362,29 @@ def test_distributed_plain_lists_are_undetermined_for_every_consumer(
             return has_job_fundamental(cloud, job, exclusions)
         return requests_advanced_english(job, english)
 
-    within = vacancy.model_copy(update={"requirements": [f"{_items(6)}, {term}, {_items(5)}"]})
-    beyond = vacancy.model_copy(update={"requirements": [f"{_items(6)}, {term}, {_items(6)}"]})
+    def job(text: str) -> JobPosting:
+        return vacancy.model_copy(update={"requirements": [text]})
 
-    assert counts(within)
-    assert not counts(beyond)
+    assert counts(job(f"Requirements: {_items(30)}, {term}"))
+    assert not counts(job(f"Nice to have: {_items(30)}, {term}"))
+    assert not counts(job(f"No experience with {_items(30)} or {term} is required."))
+
+
+def test_cost_grows_linearly_with_the_clause() -> None:
+    pattern = term_pattern(["python", "kotlin"])
+
+    def elapsed(repeats: int) -> float:
+        clause = "Nice to have: " + "kotlin, " * repeats + "python"
+        best = float("inf")
+        for _ in range(3):
+            started = time.perf_counter()
+            list(mention_strengths([clause], pattern, structured=True))
+            best = min(best, time.perf_counter() - started)
+        return best
+
+    elapsed(100)
+    small, large = elapsed(2000), elapsed(8000)
+
+    # Four times the input: linear cost grows about 4x, quadratic about 16x.
+    assert large < 0.5
+    assert large < 8 * small + 0.02

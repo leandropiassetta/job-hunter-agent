@@ -91,16 +91,17 @@ Corrige SCORE-001 e SCORE-002 da revisao retrospectiva
 
 - Um classificador unico interpreta tecnologias, fundamentos e exigencia de
   ingles. Cada ocorrencia e excluida (proibicao explicita), sem
-  obrigatoriedade, indeterminada, opcional, mencionada ou obrigatoria; somente
-  as tres ultimas sao evidencia, e somente mencao e obrigatoriedade indicam a
-  stack.
+  obrigatoriedade, ambigua, opcional, mencionada ou obrigatoria; somente as
+  tres ultimas sao evidencia, e somente mencao e obrigatoriedade indicam a
+  stack. Um qualificador positivo separado da lista (`Python, required`) torna
+  a ocorrencia ambigua, que nunca e evidencia nem e promovida.
 - Qualificadores alcancam a lista coordenada que abrem ou fecham, nunca outra
   oracao; o qualificador junto ao termo prevalece sobre o herdado. Em
   requisitos estruturados, um item de cabecalho define o padrao dos itens
   seguintes, e cabecalhos neutros conhecidos restauram o padrao obrigatorio.
-- O alcance e limitado a 12 itens intermediarios e 600 caracteres por
-  desempenho; listas que podem exceder esse alcance ficam indeterminadas e
-  nunca viram requisito.
+- Cada oracao e lida uma unica vez em uma estrutura de segmentos,
+  separadores e qualificadores, a unica interpretacao da lista; o alcance e
+  ilimitado e o custo e linear, sem janela nem limite de itens.
 - O vocabulario de qualificadores e parte do algoritmo, nao regra configuravel:
   o algoritmo passa a `deterministic-scorer-4` e a politica permanece na
   revisao 3. A invalidacao por `ALGORITHM_CHANGED` (ADR-0012) reavalia os
