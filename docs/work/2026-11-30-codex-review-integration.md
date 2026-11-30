@@ -1,9 +1,10 @@
 # Integracao de revisao Claude Code + Codex
 
-- Status: `READY_FOR_REVIEW` (delta da chamada 5)
+- Status: `BLOCKED`: orcamento de 6 chamadas esgotado com `CHANGES_REQUESTED`
+  na chamada 6 (PLAN-002 e CAND-002 pendentes); aguarda decisao do Product Owner
 - Branch: `agent/saas-mvp`
 - Base: `e48c47dc20df0b351c1458f67d212124c45fc120`
-- Candidato atual: informado no handoff
+- Candidato atual: `9f1b1bd78d5bffe819e8d53f93bf54c81668604c`
 - Ultimo SHA aprovado: nenhum neste incremento
 
 ## Objetivo e autorizacao
@@ -74,7 +75,7 @@ das chamadas 1 a 3 mostram somente comandos Git e de leitura locais sobre o clon
 | 3 (plano, delta) | `ae9b364e881fed65b13182b9319d3aa945bdc5b6..ec63c0ad4cabaecfd5c6a122f22bebeec9db0218` | Codex: `CHANGES_REQUESTED`; PLAN-001 e PLAN-003 encerrados; PLAN-002 e PLAN-004 abertos; 206 s; 52.910 tokens; resposta validada |
 | 4 (plano, delta) | `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218..1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` | Codex: `CHANGES_REQUESTED`; PLAN-004 encerrado; PLAN-002 parcialmente aberto (schema de `policy`); PLAN-005 `MINOR` novo; 213 s; 49.407 tokens; resposta validada; arbitrado pelo Product Owner |
 | 5 (candidato) | `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed..836d767a312b899f4cdae07d788adf3f3eff2dae` | Codex: `CHANGES_REQUESTED`; PLAN-005 encerrado; PLAN-002 reaberto na implementacao; CAND-001 a CAND-004 novos; 488 s; 111.600 tokens; resposta validada pelo validador dos smoke tests e pelo da ferramenta |
-| 6 (candidato, delta) | `836d767a312b899f4cdae07d788adf3f3eff2dae..<candidato do handoff>` | pendente; executada pela ferramenta nova, com validacao cruzada |
+| 6 (candidato, delta) | `836d767a312b899f4cdae07d788adf3f3eff2dae..9f1b1bd78d5bffe819e8d53f93bf54c81668604c` | Codex: `CHANGES_REQUESTED`; CAND-001, CAND-003 e CAND-004 encerrados; PLAN-002 e CAND-002 abertos; 262 s; 87.345 tokens; executada pela ferramenta nova (preflight aprovado, status `ACCEPTED`), resposta validada tambem pelo validador dos smoke tests |
 
 ## Gates
 
@@ -107,14 +108,14 @@ Nao executados:
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
 | PLAN-001 | `IMPORTANT` | Clone e `--sandbox read-only` nao impedem leitura fora do clone | `FIXED ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`: decisoes 2 a 4; encerrado pelo Codex na chamada 3. Preflight de rede e teste opcional do sandbox real acrescentados em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (condicoes do Product Owner) |
-| PLAN-002 | `IMPORTANT` | Ledger sem identidade, lock nem reserva duravel; na chamada 3, cabecalho sem schema canonico e orcamento acumulado nao contabilizado; na chamada 4, tipos e limites de `policy` indefinidos | rodada 1 em `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`; rodada 2 em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (contagem acumulada aceita); arbitrado pelo Product Owner: tabela normativa em `63a78c1a0461e9d29858e32e29166c4181261a88`; na chamada 5, `status`/`verdict` nao escalares geravam `TypeError` e `os.write` sem laco; rodada 3 (autorizada) no candidato do handoff: checagem de tipo, parse fail-closed, escrita completa em laco e testes |
+| PLAN-002 | `IMPORTANT` | Ledger sem identidade, lock nem reserva duravel; na chamada 3, cabecalho sem schema canonico e orcamento acumulado nao contabilizado; na chamada 4, tipos e limites de `policy` indefinidos | rodada 1 em `ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`; rodada 2 em `1006d2f1e5d97b51f0f060d47a519fb91c2e66ed` (contagem acumulada aceita); arbitrado pelo Product Owner: tabela normativa em `63a78c1a0461e9d29858e32e29166c4181261a88`; na chamada 5, `status`/`verdict` nao escalares geravam `TypeError` e `os.write` sem laco; rodada 3 (autorizada) em `862f78e`: checagem de tipo, parse fail-closed, escrita completa em laco e testes; na chamada 6, `duration_s` inteiro enorme causa `OverflowError` nao tratado (o executor confirmou tambem que `1e400` vira `inf` e e aceito): `PENDING` |
 | PLAN-003 | `IMPORTANT` | Contrato 1.0 nao versionado | `FIXED ec63c0ad4cabaecfd5c6a122f22bebeec9db0218`: apendices A e B; encerrado pelo Codex na chamada 3 |
 | PLAN-004 | `IMPORTANT` | Coerencia de `CHANGES_REQUESTED` ambigua; na chamada 3, bicondicionais incompativeis com `BLOCKED` | `FIXED 1006d2f1e5d97b51f0f060d47a519fb91c2e66ed`: regras disjuntas por veredito; encerrado pelo Codex na chamada 4 |
 | PLAN-005 | `MINOR` | Criterio 9 recusava o 4o parecer, desconhecido antes da chamada | `FIXED 63a78c1a0461e9d29858e32e29166c4181261a88`; encerrado pelo Codex na chamada 5 |
-| CAND-001 | `IMPORTANT` | Ledger aceito dentro do repositorio (ex.: `config/local/`), contrariando a decisao 11 | `FIXED` no candidato do handoff: `ensure_ledger_location` no `init` e no `review`, inclusive symlinks |
-| CAND-002 | `IMPORTANT` | Snapshot nao detectava conteudo alterado de arquivo ignorado existente nem refs, remotes e config do clone | `FIXED` no candidato do handoff: fingerprint de metadados dos ignorados sem conteudo; refs, remotes e config local no estado do clone |
-| CAND-003 | `IMPORTANT` | Resposta nao UTF-8 gerava excecao nao tratada | `FIXED` no candidato do handoff: `RESPONSE_REJECTED` com erro de decodificacao |
-| CAND-004 | `MINOR` | Testes sem resposta ausente e preexistente | `FIXED` no candidato do handoff: testes dedicados |
+| CAND-001 | `IMPORTANT` | Ledger aceito dentro do repositorio (ex.: `config/local/`), contrariando a decisao 11 | `FIXED 862f78e`: `ensure_ledger_location` no `init` e no `review`, inclusive symlinks; encerrado pelo Codex na chamada 6 |
+| CAND-002 | `IMPORTANT` | Snapshot nao detectava conteudo alterado de arquivo ignorado existente nem refs, remotes e config do clone | rodada 1 em `862f78e` (metadados; refs, remotes e config do clone); na chamada 6, sobrescrita com mesmo tamanho e mtime restaurado nao e detectada: `PENDING` (proposta: incluir `st_ctime_ns` e inode) |
+| CAND-003 | `IMPORTANT` | Resposta nao UTF-8 gerava excecao nao tratada | `FIXED 862f78e`; encerrado pelo Codex na chamada 6 |
+| CAND-004 | `MINOR` | Testes sem resposta ausente e preexistente | `FIXED 862f78e`; encerrado pelo Codex na chamada 6 |
 
 ## Aprendizados
 
@@ -126,10 +127,14 @@ Nao executados:
 - No macOS, `--sandbox read-only` nao restringe leitura; perfis de permissoes
   restringem e podem ser verificados por `codex sandbox` sem modelo. Destino:
   decisoes 2 e 3 do plano.
+- Na chamada 6, o cabecalho do `codex exec` exibiu `sandbox: read-only` e as
+  negacoes registradas foram apenas escritas de cache do `xcrun`; o preflight
+  prova o perfil no `codex sandbox`, mas a aplicacao efetiva do perfil no
+  `codex exec` nao foi demonstrada. Destino: limitacao em `docs/CODEX_REVIEW.md`
+  e verificacao a decidir pelo Product Owner.
 
 ## Proxima acao
 
-Revisao do delta pelo Codex (chamada 6, ultima) com a ferramenta nova, ledger
-iniciado com `prior_calls = 5` e `max_calls = 6`, e validacao cruzada pelo
-validador dos smoke tests. Sem `APPROVED`, a missao termina em `BLOCKED`. Sem
-push ate autorizacao do Product Owner.
+Decisao do Product Owner sobre PLAN-002 e CAND-002 pendentes, novo orcamento de
+chamadas e verificacao da aplicacao do perfil no `codex exec`. Nada publicado;
+sem push ate autorizacao.
