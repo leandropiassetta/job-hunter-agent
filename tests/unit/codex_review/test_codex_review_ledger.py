@@ -1,0 +1,378 @@
+"""Mission ledger: canonical header, atomic reservations and call limits."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from codex_review.policy import (
+    ExecutionPolicy,
+    LedgerRefused,
+    MissionHeader,
+    ResultRecord,
+    init_ledger,
+    open_ledger,
+)
+
+BASE = "a1" * 20
+REPOSITORY = "/ficticio/repositorio"
+NOW = "2026-11-30T10:00:00Z"
+
+
+def _header(**overrides: Any) -> MissionHeader:
+    values: dict[str, Any] = {
+        "mission_id": "missao-ficticia",
+        "work_record": "docs/work/2026-11-30-ficticio.md",
+        "repository": REPOSITORY,
+        "base_sha": BASE,
+        "authorization": "Autorizacao ficticia do Product Owner.",
+        "prior_calls": 0,
+        "policy": ExecutionPolicy(),
+        "created_at": NOW,
+    }
+    values.update(overrides)
+    return MissionHeader(**values)
+
+
+def _candidate(number: int) -> str:
+    return f"{number:040x}"
+
+
+def _ledger(tmp_path: Path, **overrides: Any) -> Path:
+    path = tmp_path / "ledger.jsonl"
+    init_ledger(path, _header(**overrides))
+    return path
+
+
+def _call(
+    path: Path,
+    candidate: str,
+    *,
+    status: str = "ACCEPTED",
+    verdict: str | None = "APPROVED",
+    policy: ExecutionPolicy | None = None,
+) -> int:
+    with open_ledger(path) as ledger:
+        ledger.ensure_can_call(
+            mission_id="missao-ficticia",
+            policy=policy or ExecutionPolicy(),
+            repository=REPOSITORY,
+            candidate_sha=candidate,
+        )
+        call = ledger.reserve(base_sha=BASE, candidate_sha=candidate, started_at=NOW)
+        ledger.record_result(
+            ResultRecord(
+                call=call,
+                status=status,
+                verdict=verdict,
+                exit_code=0,
+                duration_s=1.5,
+                tokens=10,
+                run_dir="/tmp/ficticio",
+                finished_at=NOW,
+            )
+        )
+    return call
+
+
+def _ensure(path: Path, candidate: str, **overrides: Any) -> None:
+    arguments: dict[str, Any] = {
+        "mission_id": "missao-ficticia",
+        "policy": ExecutionPolicy(),
+        "repository": REPOSITORY,
+        "candidate_sha": candidate,
+    }
+    arguments.update(overrides)
+    with open_ledger(path) as ledger:
+        ledger.ensure_can_call(**arguments)
+
+
+def _lines(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_init_writes_the_canonical_header(tmp_path: Path) -> None:
+    path = _ledger(tmp_path, prior_calls=3, policy=ExecutionPolicy(max_calls=6))
+
+    assert _lines(path) == [
+        {
+            "type": "mission",
+            "ledger_version": 1,
+            "mission_id": "missao-ficticia",
+            "work_record": "docs/work/2026-11-30-ficticio.md",
+            "repository": REPOSITORY,
+            "base_sha": BASE,
+            "authorization": "Autorizacao ficticia do Product Owner.",
+            "prior_calls": 3,
+            "policy": {
+                "policy_version": 1,
+                "max_calls": 6,
+                "max_correction_rounds": 2,
+                "timeout_s": 180,
+                "kill_grace_s": 5,
+            },
+            "created_at": NOW,
+        }
+    ]
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_init_refuses_an_existing_ledger(tmp_path: Path) -> None:
+    path = _ledger(tmp_path)
+    before = path.read_bytes()
+
+    with pytest.raises(LedgerRefused, match="already exists"):
+        init_ledger(path, _header())
+
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"mission_id": "Missao"},
+        {"mission_id": ""},
+        {"mission_id": "a" * 65},
+        {"work_record": "/docs/work/x.md"},
+        {"work_record": "docs/work/../x.md"},
+        {"work_record": "docs/other/x.md"},
+        {"work_record": "docs/work/x.txt"},
+        {"repository": "relativo"},
+        {"base_sha": BASE[:7]},
+        {"authorization": "   "},
+        {"authorization": "x" * 2001},
+        {"prior_calls": -1},
+        {"prior_calls": 5},
+        {"prior_calls": True},
+        {"created_at": "2026-11-30 10:00:00"},
+    ],
+)
+def test_init_refuses_invalid_header_fields(tmp_path: Path, overrides: dict[str, Any]) -> None:
+    with pytest.raises(LedgerRefused):
+        init_ledger(tmp_path / "ledger.jsonl", _header(**overrides))
+
+    assert not (tmp_path / "ledger.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"max_calls": 0},
+        {"max_calls": 21},
+        {"max_calls": True},
+        {"max_calls": 4.0},
+        {"max_calls": "4"},
+        {"max_correction_rounds": -1},
+        {"max_correction_rounds": 6},
+        {"timeout_s": 29},
+        {"timeout_s": 3601},
+        {"kill_grace_s": 0},
+        {"kill_grace_s": 61},
+    ],
+)
+def test_policy_rejects_values_outside_the_normative_table(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        ExecutionPolicy(**overrides)
+
+
+def _rewrite_header(path: Path, mutate: Any) -> None:
+    lines = path.read_text().splitlines()
+    header = json.loads(lines[0])
+    mutate(header)
+    lines[0] = json.dumps(header)
+    path.write_text("\n".join(lines) + "\n")
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        lambda h: h.pop("authorization"),
+        lambda h: h.update(extra=1),
+        lambda h: h["policy"].update(extra=1),
+        lambda h: h["policy"].pop("timeout_s"),
+        lambda h: h.update(prior_calls=False),
+        lambda h: h.update(prior_calls="0"),
+        lambda h: h.update(prior_calls=0.5),
+        lambda h: h["policy"].update(max_calls=0),
+        lambda h: h["policy"].update(policy_version=2),
+        lambda h: h.update(ledger_version=2),
+        lambda h: h.update(type="other"),
+    ],
+    ids=[
+        "missing-key",
+        "extra-key",
+        "extra-policy-key",
+        "missing-policy-key",
+        "boolean",
+        "numeric-string",
+        "fraction",
+        "max-calls-zero",
+        "policy-version",
+        "ledger-version",
+        "type",
+    ],
+)
+def test_open_refuses_a_non_canonical_header(tmp_path: Path, mutation: Any) -> None:
+    path = _ledger(tmp_path)
+    _rewrite_header(path, mutation)
+
+    with pytest.raises(LedgerRefused), open_ledger(path):
+        pass
+
+
+def test_open_refuses_a_missing_ledger(tmp_path: Path) -> None:
+    with pytest.raises(LedgerRefused, match="does not exist"), open_ledger(tmp_path / "x.jsonl"):
+        pass
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        '{"type": "reservation", "call": 1',
+        '{"type": "reservation", "call": 1}\n',
+        '{"type": "unknown"}\n',
+        "not json\n",
+        json.dumps(
+            {
+                "type": "result",
+                "call": 1,
+                "status": "ACCEPTED",
+                "verdict": None,
+                "exit_code": 0,
+                "duration_s": 1,
+                "tokens": None,
+                "run_dir": "/tmp/x",
+                "finished_at": NOW,
+            }
+        )
+        + "\n",
+        json.dumps(
+            {
+                "type": "reservation",
+                "call": 2,
+                "base_sha": BASE,
+                "candidate_sha": _candidate(1),
+                "started_at": NOW,
+            }
+        )
+        + "\n",
+    ],
+    ids=[
+        "truncated",
+        "incomplete-reservation",
+        "unknown-type",
+        "not-json",
+        "result-without-reservation",
+        "out-of-sequence-call",
+    ],
+)
+def test_open_refuses_malformed_ledgers(tmp_path: Path, suffix: str) -> None:
+    path = _ledger(tmp_path)
+    with path.open("a") as handle:
+        handle.write(suffix)
+
+    with pytest.raises(LedgerRefused), open_ledger(path):
+        pass
+
+
+def test_concurrent_invocation_is_refused(tmp_path: Path) -> None:
+    path = _ledger(tmp_path)
+
+    with open_ledger(path), pytest.raises(LedgerRefused, match="locked"), open_ledger(path):
+        pass
+
+
+def test_default_limit_accepts_the_fourth_call_and_refuses_the_fifth(tmp_path: Path) -> None:
+    path = _ledger(tmp_path)
+
+    assert [_call(path, _candidate(n)) for n in range(1, 5)] == [1, 2, 3, 4]
+    with pytest.raises(LedgerRefused, match="call limit"):
+        _ensure(path, _candidate(5))
+
+
+def test_prior_calls_count_towards_the_mission_limit(tmp_path: Path) -> None:
+    policy = ExecutionPolicy(max_calls=6)
+    path = _ledger(tmp_path, prior_calls=3, policy=policy)
+
+    calls = [_call(path, _candidate(n), policy=policy) for n in range(1, 4)]
+
+    assert calls == [4, 5, 6]
+    with pytest.raises(LedgerRefused, match="call limit"):
+        _ensure(path, _candidate(4), policy=policy)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"mission_id": "outra-missao"}, "mission"),
+        ({"policy": ExecutionPolicy(timeout_s=600)}, "policy"),
+        ({"repository": "/outro/repositorio"}, "repository"),
+    ],
+)
+def test_divergent_identity_or_policy_is_refused(
+    tmp_path: Path, overrides: dict[str, Any], message: str
+) -> None:
+    path = _ledger(tmp_path)
+
+    with pytest.raises(LedgerRefused, match=message):
+        _ensure(path, _candidate(1), **overrides)
+
+
+def test_reservation_is_durable_and_blocks_when_the_result_is_missing(tmp_path: Path) -> None:
+    path = _ledger(tmp_path)
+    with open_ledger(path) as ledger:
+        ledger.reserve(base_sha=BASE, candidate_sha=_candidate(1), started_at=NOW)
+
+    assert _lines(path)[-1]["type"] == "reservation"
+    with pytest.raises(LedgerRefused, match="without a result"):
+        _ensure(path, _candidate(2))
+
+
+@pytest.mark.parametrize(
+    "status", ["TIMEOUT", "PROCESS_FAILED", "RESPONSE_REJECTED", "WORKTREE_CHANGED"]
+)
+def test_a_non_accepted_result_blocks_new_calls(tmp_path: Path, status: str) -> None:
+    path = _ledger(tmp_path)
+    _call(path, _candidate(1), status=status, verdict=None)
+
+    with pytest.raises(LedgerRefused, match="not accepted"):
+        _ensure(path, _candidate(2))
+
+
+def test_correction_rounds_are_limited(tmp_path: Path) -> None:
+    policy = ExecutionPolicy(max_calls=6)
+    path = _ledger(tmp_path, policy=policy)
+    for number in range(1, 4):
+        _call(path, _candidate(number), verdict="CHANGES_REQUESTED", policy=policy)
+
+    with pytest.raises(LedgerRefused, match="correction rounds"):
+        _ensure(path, _candidate(4), policy=policy)
+
+
+def test_the_same_candidate_cannot_be_reviewed_again_after_changes_requested(
+    tmp_path: Path,
+) -> None:
+    path = _ledger(tmp_path)
+    _call(path, _candidate(1), verdict="CHANGES_REQUESTED")
+
+    with pytest.raises(LedgerRefused, match="same candidate"):
+        _ensure(path, _candidate(1))
+    _ensure(path, _candidate(2))
+
+
+def test_record_result_requires_the_open_reservation(tmp_path: Path) -> None:
+    path = _ledger(tmp_path)
+    with open_ledger(path) as ledger, pytest.raises(LedgerRefused, match="reservation"):
+        ledger.record_result(
+            ResultRecord(
+                call=1,
+                status="ACCEPTED",
+                verdict="APPROVED",
+                exit_code=0,
+                duration_s=1.0,
+                tokens=None,
+                run_dir="/tmp/x",
+                finished_at=NOW,
+            )
+        )
