@@ -1,7 +1,7 @@
 # Integracao de revisao Claude Code + Codex
 
-- Status: `APPROVED` (Missao 13B, chamada 8); a Missao 13 terminou `BLOCKED`
-  com o orcamento de 6 chamadas esgotado
+- Status: `DONE` (aprovado na chamada 8 da Missao 13B, publicado com CI
+  verde); a Missao 13 terminou `BLOCKED` com o orcamento de 6 chamadas esgotado
 - Branch: `agent/saas-mvp`
 - Base: `e48c47dc20df0b351c1458f67d212124c45fc120`
 - Candidato aprovado: `bda2aa23547ae17316d18ed02d412b51bcedda92`
@@ -175,9 +175,20 @@ Nao executados:
   comandos; a evidencia confiavel de negacao vem do log de violacoes do kernel
   do macOS. Destino: limitacao em `docs/CODEX_REVIEW.md`.
 
+## Publicacao e CI
+
+Derivado pela secao 11 do workflow em 2026-11-30 (Missao 15):
+
+- `git ls-remote --exit-code origin refs/heads/agent/saas-mvp`: codigo 0,
+  `P = 791397e687c9f801f601bbb9ee4059cd7a236bae`; `FETCH_HEAD` igual a `P`;
+- `C = bda2aa23547ae17316d18ed02d412b51bcedda92` e ancestral estrito de `P`;
+  `C..P` linear com 2 commits (`f7ecdb6`, `791397e`), cada um alterando
+  somente este registro com parecer, status e disposicao de findings;
+- CI relevante: workflow `Quality`, execucao `46406806246`, tentativa 1,
+  `completed`/`success`.
+
 ## Proxima acao
 
-Aguardar autorizacao do Product Owner para publicar (push) o candidato
-aprovado com este commit somente de evidencias; depois, derivar a conclusao pela
-secao 11 do workflow. DOC-001 `DEFERRED` com destino definido. Orcamento de
-chamadas da Missao 13B esgotado (8 de 8).
+Nenhuma. Incremento concluido (publicado com CI verde) e encerrado como `DONE`.
+DOC-001 permanece `DEFERRED` com destino definido e consta da "Execucao atual"
+do `ROADMAP.md`.

@@ -29,17 +29,21 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
   concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
 - Registro ativo:
-  [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md).
-- Proxima acao autorizada: integracao de revisao Claude Code + Codex
-  (ferramenta de engenharia autorizada em 2026-11-30, sem efeito no produto).
-  Depois dela, a proxima acao depende de autorizacao do Product Owner entre as
-  acoes planejadas abaixo.
+  [work/2026-11-30-scoring-retrospective-review.md](work/2026-11-30-scoring-retrospective-review.md).
+- Proxima acao autorizada: revisao retrospectiva do scoring da 10A pelo Codex
+  (Missao 15, autorizada em 2026-11-30, sem alteracao do scoring). Depois dela,
+  a proxima acao depende de autorizacao do Product Owner entre as acoes
+  planejadas abaixo.
+- Pendencia menor: DOC-001 (`DEFERRED`) do incremento
+  [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
+  a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
+  plano, com revisao propria.
 
 Proximas acoes planejadas de engenharia. Elas nao alteram a sequencia do
 produto e cada uma inicia por autorizacao do Product Owner:
 
 1. revisao retrospectiva do scoring da 10A pelo Codex, com alvo principal
-   `6aeb6f6..7eae9f1`;
+   `6aeb6f6..7eae9f1` (em execucao);
 2. correcao dos problemas confirmados, se houver;
 3. validacao funcional do matching;
 4. reconciliacao formal de
