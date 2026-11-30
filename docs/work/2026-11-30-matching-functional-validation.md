@@ -1,6 +1,6 @@
 # Validacao funcional do matching (19A)
 
-- Status: `APPROVED` (Missao 19, lote 19A e 19B; chamada 2)
+- Status: `DONE` (publicado com CI verde); `APPROVED` na chamada 2 (Missao 19, lote 19A e 19B)
 - Branch: `agent/saas-mvp`
 - Base: `accf654b934246a7b7926368ee158957f2c17377` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -155,7 +155,18 @@ do Claude: indisponiveis no ambiente.
   quando a 10E exigir repeticao com dados reais. Destino: backlog da
   reconciliacao (19B).
 
+## Publicacao e CI
+
+Derivado pela secao 11 do workflow (Missao 19):
+
+- `git ls-remote --exit-code origin refs/heads/agent/saas-mvp`: codigo 0,
+  `P = 4cfe97943ac0d1c964863bc9670cb8102dd0a14b`; `FETCH_HEAD` igual a `P`;
+- `C = 4a07ee8bc385643eebd448edd472b38463d35638` e ancestral estrito de `P`;
+  `C..P` linear com 1 commit (`4cfe979`), que altera somente este registro;
+- CI relevante: workflow `Quality`, execucao `46468721277`, tentativa 1,
+  `completed`/`success`.
+- Banco descartavel `job_hunter_validation_19a` removido apos a aprovacao.
+
 ## Proxima acao
 
-Publicar (push autorizado pelo lote) e verificar o CI `Quality`; com CI verde,
-seguir para 19B. O `DONE` entra no primeiro commit de 19B.
+Nenhuma. Incremento concluido e encerrado como `DONE`; o lote segue para 19B.
