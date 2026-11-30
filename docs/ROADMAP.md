@@ -29,19 +29,16 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
   concluida; a proxima etapa da sequencia e a 10B, ainda nao iniciada.
 - Registro ativo:
-  [work/2026-11-30-v2-reconciliation-proposal.md](work/2026-11-30-v2-reconciliation-proposal.md).
+  [work/2026-11-30-normative-reconciliation.md](work/2026-11-30-normative-reconciliation.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
-  2026-11-30 (Missao 19), com push e CI autorizados para cada incremento
-  aprovado e orcamento total de 5 chamadas ao Codex:
-  1. 19A, validacao funcional do `deterministic-scorer-4` com dados ficticios
-     (ate 2 chamadas), sem aceite comercial nem piloto;
-  2. 19B, somente apos 19A concluido: proposta de reconciliacao de
-     [JOB_HUNTER_ARCHITECTURE_V2_PLAN.md](JOB_HUNTER_ARCHITECTURE_V2_PLAN.md)
-     com a arquitetura vigente e roadmap consolidado proposto (ate 3
-     chamadas), sem substituir ADRs nem alterar a sequencia normativa.
-  O lote termina com aprovacao estrategica pendente do Product Owner; nao
-  autoriza merge, deploy, servicos, despesas nem candidaturas reais.
-- Proxima acao autorizada: 19B (19A concluido com CI verde).
+  2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
+  aprovado, ate 4 chamadas por incremento e 24 no total, em ordem: 20A
+  reconciliacao normativa; 20B API JSON e SPA (10B); 20C upload de curriculo;
+  20D calibracao do matching; 20E feed automatico (10C); 20F Lever, Ashby e
+  registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
+  deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
+  de candidaturas.
+- Proxima acao autorizada: 20A.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu

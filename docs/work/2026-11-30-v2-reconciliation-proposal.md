@@ -1,7 +1,7 @@
 # Proposta de reconciliacao da arquitetura V2 (19B)
 
-- Status: `APPROVED` (Missao 19D, chamada 5); proposta nao normativa aguardando
-  a aprovacao estrategica do Product Owner
+- Status: `DONE` (publicado com CI verde); `APPROVED` na Missao 19D, chamada 5;
+  decisoes D1 a D12 aprovadas pelo Product Owner na Missao 20
 - Branch: `agent/saas-mvp`
 - Base: `4cfe97943ac0d1c964863bc9670cb8102dd0a14b` (19A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -114,9 +114,13 @@ Claude: indisponiveis no ambiente.
   chamada 4 a validacao cobria somente o titulo e a afirmacao valia para a
   linha inteira. Destino: mesma recomendacao.
 
+## Publicacao e CI
+
+- `P = 7650084cce9c5bd68bb982b6550bfba14fbf8337` (`git ls-remote` codigo 0;
+  `FETCH_HEAD` igual a `P`); `C = 9fe0d2a95f9011c4536dd055c6a7a335a79b9cc4`
+  ancestral estrito de `P` com 1 commit somente deste registro;
+- CI `Quality`, execucao `46509384453`, tentativa 1, `completed`/`success`.
+
 ## Proxima acao
 
-Publicar (push autorizado na Missao 19D) e verificar o CI `Quality`; o `DONE`
-entra no primeiro commit do incremento seguinte. A proposta permanece nao
-normativa: as decisoes D1 a D12 aguardam a aprovacao estrategica do Product
-Owner e a reconciliacao formal.
+Nenhuma. Incremento concluido e encerrado como `DONE`.
