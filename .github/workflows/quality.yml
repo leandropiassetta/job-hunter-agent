@@ -32,6 +32,10 @@ jobs:
         working-directory: frontend
         run: npm run typecheck
 
+      - name: Test frontend
+        working-directory: frontend
+        run: npm test
+
       - name: Verify the versioned dashboard bundle
         working-directory: frontend
         run: |

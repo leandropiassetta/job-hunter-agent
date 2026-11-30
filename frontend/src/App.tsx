@@ -4,6 +4,7 @@ import { AuthScreen } from "./components/AuthScreen";
 import { JobForm } from "./components/JobForm";
 import { Opportunities } from "./components/Opportunities";
 import { ProfileForm } from "./components/ProfileForm";
+import { consumeAuthError, revokeSession } from "./flows";
 import type { AuthMode, Session } from "./types";
 
 type View = "opportunities" | "profile" | "import";
@@ -36,14 +37,15 @@ export function App() {
 
   const connect = useCallback(async (candidate: ApiClient) => {
     setConnecting(true);
-    setAuthError(null);
     try {
       const current = await candidate.session();
+      setAuthError(null);
       setSession(current);
       setClient(candidate);
       if (current.active_resume_version === null) setView("profile");
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
+        setAuthError(null);
         setSession(null);
         setClient(candidate);
         setView("profile");
@@ -59,6 +61,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const callback = consumeAuthError(window.location.search);
+    if (callback.message) {
+      setAuthError(callback.message);
+      window.history.replaceState(null, "", `${window.location.pathname}${callback.search}`);
+    }
     authMode()
       .then((resolved) => {
         setMode(resolved);
@@ -92,12 +99,9 @@ export function App() {
   );
 
   const signOut = async () => {
-    if (client?.mode === "oidc") {
-      try {
-        await client.logout();
-      } catch {
-        // The server session may already be gone; the local state is cleared anyway.
-      }
+    if (client?.mode === "oidc" && (await revokeSession(client)) === "failed") {
+      notify("Nao foi possivel encerrar a sessao no servidor. Tente novamente.", "error");
+      return;
     }
     setClient(null);
     setSession(null);

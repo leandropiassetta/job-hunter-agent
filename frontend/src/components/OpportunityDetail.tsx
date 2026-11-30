@@ -52,13 +52,14 @@ export function OpportunityDetailPane({
     if (detail) heading.current?.focus();
   }, [detail?.opportunity.opportunity_id]);
 
-  const run = async (action: () => Promise<unknown>, success: string) => {
+  const run = async (action: () => Promise<unknown>, success: string): Promise<boolean> => {
     setBusy(true);
     try {
       await action();
       notify(success);
       await reload();
       onChanged();
+      return true;
     } catch (actionError) {
       if (actionError instanceof ApiError && actionError.status === 409) {
         notify("A oportunidade mudou em outra aba; os dados foram recarregados.", "error");
@@ -66,6 +67,7 @@ export function OpportunityDetailPane({
       } else {
         onError(actionError);
       }
+      return false;
     } finally {
       setBusy(false);
     }
@@ -110,7 +112,9 @@ export function OpportunityDetailPane({
           note.trim() || null,
         ),
       "Candidatura manual registrada.",
-    ).then(() => setNote(""));
+    ).then((recorded) => {
+      if (recorded) setNote("");
+    });
   };
 
   return (

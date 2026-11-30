@@ -1,6 +1,6 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `REVIEW` (Missao 20, lote 20A a 20F; plano aprovado na chamada 2)
+- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; delta da chamada 3)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -39,7 +39,7 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   `POST /api/v1/opportunities/manual`, middleware de limite e assets em
   `static/assets`.
 - `frontend/`: SPA React 19, TypeScript 5.9 e Vite 7 com versoes exatas e
-  `package-lock.json`; telas de acesso (token local em memoria ou login OIDC),
+  `package-lock.json`, e Vitest 5 somente para testes; telas de acesso (token local em memoria ou login OIDC),
   perfil e preferencias, importar vaga (com avaliacao imediata quando ha
   perfil), lista com filtros, paginacao e estados de carregamento, erro e
   vazio, e detalhe com aderencia ("nao e probabilidade de entrevista"),
@@ -49,8 +49,11 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
 - `src/job_hunter/api/static/`: bundle versionado (`index.html`,
   `assets/app.js`, `assets/app.css`), sem script ou estilo inline; o
   JavaScript legado foi removido.
-- CI: job `frontend` com Node 24 (`npm ci`, `npm run typecheck`, `npm run build`
-  e `git diff --exit-code` do bundle); `.dockerignore` exclui `frontend`, entao a
+- `frontend/src/flows.ts` e `frontend/src/profileDraft.ts`: decisoes de logout,
+  importacao com avaliacao, erro do callback OIDC e mapeamento do perfil, sem
+  React, testadas por Vitest (F20B-006 a F20B-010).
+- CI: job `frontend` com Node 24 (`npm ci`, `npm run typecheck`, `npm test`,
+  `npm run build` e `git diff --exit-code` do bundle); `.dockerignore` exclui `frontend`, entao a
   imagem nao contem Node nem fontes da SPA.
 - `README`: dashboard, build do frontend e verificacao no CI.
 
@@ -67,8 +70,9 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   `tests/integration/postgresql/test_api_json_endpoints.py` (fluxo JSON
   idempotente e isolado entre dois usuarios, `user_id` no corpo recusado,
   sessao OIDC com Origin e CSRF, limites nas rotas reais, SPA e CSP).
-- `npm run typecheck` e `npm run build`: sem erros; rebuild identico ao bundle
-  versionado.
+- `npm run typecheck`: sem erros; `npm test`: 13 testes em 2 arquivos
+  (`flows.test.ts`, `profileDraft.test.ts`); `npm ci` limpo seguido de
+  `npm run build`: bundle identico ao indexado.
 
 ## Validacao ponta a ponta
 
@@ -80,9 +84,13 @@ salvo (v1) e repeticao sem nova versao, duas vagas coladas e avaliadas (77
 `recommended`; 43 `review_required` para outra stack com ingles avancado),
 decisao "Tenho interesse", candidatura manual registrada, filtro sem
 resultados, filtro por decisao, foco do primeiro Tab no link de salto e layout
-em 390 px. Nenhum erro de JavaScript; os registros de console foram as
-respostas HTTP esperadas (401 do token invalido, 404 antes do perfil). Nove
-screenshots locais, fora do repositorio.
+em 390 px. Na chamada 3 a validacao foi repetida em banco novo, acrescentando:
+regiao preservada apos recarregar e salvar sem nova versao; avaliacao com
+resposta 503 simulada informando resultado parcial e repetida com sucesso por
+"Avaliar agora"; candidatura com resposta 503 simulada mantendo a observacao
+digitada. Nenhum erro de JavaScript; os registros de console foram as respostas
+HTTP esperadas (401 do token invalido, 404 antes do perfil, 503 simulados). Dez
+screenshots locais, fora do repositorio; banco removido ao final.
 
 A validacao revelou um defeito de acessibilidade: um `select` dentro do
 `label` recebia como nome acessivel o rotulo seguido de todas as opcoes.
@@ -106,7 +114,8 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 |---|---|---|---|
 | 1 (plano) | `db84ca0830d7f540e97f84a8320666f911e2ead4..b107b549d1bde0d60e2c85a9ba273c19e37e0e11` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-001 a F20B-004 `IMPORTANT`, F20B-005 `MINOR`; 367 s; 143.942 tokens; 14 comandos; resposta revalidada |
 | 2 (plano, delta) | `b107b549d1bde0d60e2c85a9ba273c19e37e0e11..e3c4b2e57f2af4fe38d0e5275c4d2c1430566fd8` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `APPROVED`: F20B-001 a F20B-005 resolvidos no plano; 138 s; 66.431 tokens; 11 comandos; resposta revalidada |
-| 3 (candidato) | `e3c4b2e57f2af4fe38d0e5275c4d2c1430566fd8..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 3 (candidato) | `e3c4b2e57f2af4fe38d0e5275c4d2c1430566fd8..2a4cc21d1856164d3c8953e79274db5258a7af22` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: contratos do backend confirmados; F20B-006 a F20B-008 `IMPORTANT`, F20B-009 a F20B-011 `MINOR`; 355 s; 138.228 tokens; 61 comandos; resposta revalidada |
+| 4 (delta) | `2a4cc21d1856164d3c8953e79274db5258a7af22..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
@@ -117,8 +126,17 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | F20B-003 | `IMPORTANT` | Identidade e idempotencia da vaga colada indefinidas | corrigido no plano: chave pelo JSON canonico de usuario, URL e conteudo, com testes |
 | F20B-004 | `IMPORTANT` | Handoff sem secao de gates | corrigido: secao "Gates" |
 | F20B-005 | `MINOR` | Registro de 20A contava 10 findings validos; sao 8 identificadores | corrigido no registro de 20A |
+| F20B-006 | `IMPORTANT` | Salvar perfil existente apagava `resume.location.region` | corrigido: campo Regiao e preservacao dos campos nao editados do curriculo; teste de ida e volta |
+| F20B-007 | `IMPORTANT` | Logout OIDC limpava o estado mesmo com a sessao valida no servidor | corrigido: estado limpo somente com sucesso ou 401; demais falhas mantem a sessao e informam; testes 403, 503 e rede |
+| F20B-008 | `IMPORTANT` | Falha da avaliacao imediata era descartada | corrigido: resultado parcial explicito com orientacao de nova tentativa; teste e E2E com 503 |
+| F20B-009 | `MINOR` | Falha ao registrar candidatura apagava a observacao | corrigido: limpa somente apos sucesso; E2E com 503 |
+| F20B-010 | `MINOR` | SPA ignorava `auth_error` do callback OIDC | corrigido: mensagem acessivel na tela de acesso e remocao da query; testes |
+| F20B-011 | `MINOR` | Status `REVIEW` inexistente na secao 10 | corrigido: `READY_FOR_REVIEW` |
+
+Causa estrutural de F20B-006 a F20B-010: a SPA nao tinha testes automatizados e
+o E2E cobria somente o caminho feliz. Destino: testes Vitest das decisoes de
+fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 
 ## Proxima acao
 
-Chamada 3: revisao do candidato de implementacao (esforco `high`: endpoints
-privados, limite de corpo, dependencias novas e CI).
+Chamada 4: revisao do delta F20B-006 a F20B-011 (esforco `medium`).

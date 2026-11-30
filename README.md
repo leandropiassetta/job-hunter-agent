@@ -113,6 +113,7 @@ a SPA, com Node 22 ou superior:
 cd frontend
 npm ci
 npm run typecheck
+npm test
 npm run build   # regrava src/job_hunter/api/static/
 ```
 
@@ -128,7 +129,7 @@ Durante o desenvolvimento, `npx vite` serve a SPA com proxy para a API em
 .venv/bin/pytest
 ```
 
-O CI tambem executa `npm run typecheck` e confere que `npm run build` reproduz
+O CI tambem executa `npm run typecheck` e `npm test` e confere que `npm run build` reproduz
 exatamente o bundle versionado.
 
 Os testes PostgreSQL usam `JOB_HUNTER_TEST_DATABASE_URL` apontando para um

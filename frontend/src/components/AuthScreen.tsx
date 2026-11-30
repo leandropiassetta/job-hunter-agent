@@ -18,6 +18,11 @@ export function AuthScreen({ mode, busy, error, onToken }: Props) {
         {mode === "oidc" ? (
           <>
             <p>Entre com o provedor de identidade configurado.</p>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
             <a className="button button-primary" href="/auth/login">
               Entrar
             </a>

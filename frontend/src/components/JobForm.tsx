@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
-import { ApiError, type ApiClient } from "../api";
+import type { ApiClient } from "../api";
+import { importAndEvaluate, importMessage } from "../flows";
 import type { Notify } from "../App";
 import { Field } from "./Field";
 import {
@@ -52,39 +53,31 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
     }
     setBusy(true);
     try {
-      const result = await client.importJob({
-        original_url: blankToNull(form.url),
-        job: {
-          title: form.title.trim(),
-          company: form.company.trim(),
-          country_code: blankToNull(form.countryCode),
-          state_code: blankToNull(form.stateCode),
-          city: blankToNull(form.city),
-          work_mode: form.workMode,
-          contract_type: form.contractType,
-          seniority: form.seniority,
-          availability: form.availability,
-          job_language: blankToNull(form.jobLanguage),
-          description: form.description.trim(),
-          requirements: splitLines(form.requirements),
+      const outcome = await importAndEvaluate(
+        client,
+        {
+          original_url: blankToNull(form.url),
+          job: {
+            title: form.title.trim(),
+            company: form.company.trim(),
+            country_code: blankToNull(form.countryCode),
+            state_code: blankToNull(form.stateCode),
+            city: blankToNull(form.city),
+            work_mode: form.workMode,
+            contract_type: form.contractType,
+            seniority: form.seniority,
+            availability: form.availability,
+            job_language: blankToNull(form.jobLanguage),
+            description: form.description.trim(),
+            requirements: splitLines(form.requirements),
+          },
         },
-      });
-      let evaluated = false;
-      if (profileReady) {
-        try {
-          await client.evaluate(result.opportunity_id);
-          evaluated = true;
-        } catch (evaluationError) {
-          if (!(evaluationError instanceof ApiError)) throw evaluationError;
-        }
-      }
-      notify(
-        `${result.created ? "Vaga importada" : "Vaga ja importada com este conteudo"}${
-          evaluated ? " e avaliada." : ". Avalie quando o perfil estiver pronto."
-        }`,
+        profileReady,
       );
+      const message = importMessage(outcome);
+      notify(message.text, message.tone);
       setForm(EMPTY);
-      onImported(result.opportunity_id);
+      onImported(outcome.job.opportunity_id);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Falha ao importar.");
       onError(submitError);
