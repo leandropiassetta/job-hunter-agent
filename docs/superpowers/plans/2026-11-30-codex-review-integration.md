@@ -50,9 +50,14 @@ em `docs/CODEX_REVIEW.md`.
    de `default_permissions`.
 3. **Preflight do sandbox sem modelo.** Antes de cada chamada, a ferramenta
    executa `codex sandbox --permission-profile codex-review` com o mesmo perfil
-   e exige: leitura de um arquivo do clone permitida; leitura de um sentinela
-   fora do clone, dentro do diretorio da execucao, negada; escrita no clone
-   negada. Qualquer divergencia recusa a chamada. Verificado manualmente em
+   e exige: leitura de um arquivo do clone permitida; leitura de sentinelas
+   ficticios fora do clone (no diretorio da execucao e no `TMPDIR`) negada;
+   escrita no clone e no `HOME` dedicado negada; conexao TCP a um socket local
+   aberto pelo proprio runner negada (rede bloqueada, sem trafego externo).
+   Qualquer divergencia ou falha ao aplicar o perfil recusa a chamada. Um teste
+   opcional (`CODEX_REVIEW_SANDBOX_TESTS=1`) executa esse preflight com o
+   `codex sandbox` real e arquivos ficticios; ele nao chama o modelo e fica
+   fora da execucao normal da suite. Verificado manualmente em
    2026-11-30 com `codex-cli 0.172.0`: arquivos do repositorio do executor
    (`config/local/`), `~/.codex/config.toml`, `~/.zshrc` e sentinelas
    temporarios negados; clone legivel; escrita e rede negadas.
@@ -87,21 +92,44 @@ em `docs/CODEX_REVIEW.md`.
 10. **Integridade.** Snapshot da worktree do executor (`HEAD`, `git status
     --porcelain --ignored`, refs, stash) antes e depois; divergencia
     interrompe. O clone tambem precisa continuar limpo e no candidato.
-11. **Ledger.** Arquivo JSONL append-only por missao, informado pelo operador
-    e fora do repositorio. A primeira linha registra a missao e a politica; uma
-    invocacao com missao ou politica diferentes e recusada. Toda linha e
-    validada; ledger malformado ou truncado recusa a chamada. A ferramenta
-    obtem `flock` exclusivo nao bloqueante sobre o ledger e o mantem ate o fim
-    da invocacao; uma segunda invocacao concorrente e recusada. Antes do
-    subprocesso, uma reserva e gravada com `fsync`; o resultado e gravado ao
-    final. Reserva sem resultado conta como chamada e bloqueia novas chamadas.
-    A ferramenta recusa: reservas no limite (padrao 4, configuravel); nova
-    chamada depois de resultado nao aceito ou reserva incompleta; mais de 2
-    rodadas de correcao (3 pareceres `CHANGES_REQUESTED`); reavaliar o mesmo
-    candidato apos `CHANGES_REQUESTED`. Ela nunca repete chamadas.
-    Retomada depois de uma recusa exige decisao humana e novo ledger.
-    Nao existe limite rigido de tokens ou custo: o CLI nao oferece esse
-    mecanismo; tokens e duracao sao registrados quando o CLI os informa.
+11. **Ledger.** Arquivo JSONL append-only por missao, fora do repositorio,
+    criado somente pelo comando explicito `init`; `review` recusa ledger
+    inexistente e nunca o cria. A primeira linha e o cabecalho canonico:
+
+    | Campo | Conteudo |
+    |---|---|
+    | `type` | `"mission"` |
+    | `ledger_version` | `1` |
+    | `mission_id` | identificador informado no `init` (`[a-z0-9][a-z0-9-]{0,63}`) |
+    | `work_record` | caminho relativo do registro do incremento em `docs/work/` |
+    | `repository` | caminho canonico (`realpath`) da raiz Git do executor |
+    | `base_sha` | SHA completo da base do incremento |
+    | `authorization` | referencia textual nao vazia a autorizacao do Product Owner |
+    | `prior_calls` | inteiro maior ou igual a 0: chamadas reais ja consumidas fora da ferramenta nesta missao |
+    | `policy` | `policy_version` (`1`), `max_calls`, `max_correction_rounds`, `timeout_s`, `kill_grace_s` |
+    | `created_at` | instante UTC ISO 8601 |
+
+    Cada invocacao de `review` informa `mission_id` e politica e e recusada
+    se divergirem do cabecalho, se o repositorio atual for outro ou se a base
+    informada nao tiver o `base_sha` do cabecalho como ancestral ou igual.
+    Toda linha e validada com o mesmo parse estrito do contrato; ledger
+    malformado, truncado ou com linha desconhecida recusa a chamada. A
+    ferramenta obtem `flock` exclusivo nao bloqueante sobre o ledger e o mantem
+    ate o fim da invocacao; uma segunda invocacao concorrente e recusada. Antes
+    do subprocesso, uma reserva e gravada com `fsync`; o resultado e gravado ao
+    final. Chamadas consumidas = `prior_calls` + reservas. Reserva sem
+    resultado conta como chamada e bloqueia novas chamadas.
+    A ferramenta recusa: chamadas consumidas no limite (padrao 4,
+    configuravel no `init`); nova chamada depois de resultado nao aceito ou
+    reserva incompleta; mais de `max_correction_rounds` rodadas de correcao
+    (padrao 2, ou seja, recusa depois do 3o parecer `CHANGES_REQUESTED`
+    registrado); reavaliar o mesmo candidato apos `CHANGES_REQUESTED`. Ela
+    nunca repete chamadas. Retomada depois de uma recusa exige decisao humana
+    registrada e novo `init` com nova `authorization`; `init` recusa
+    sobrescrever ledger existente. Nesta missao o ledger sera iniciado com
+    `max_calls = 6` e `prior_calls` igual as chamadas ja feitas pelo mecanismo
+    anterior. Nao existe limite rigido de tokens ou custo: o CLI nao oferece
+    esse mecanismo; tokens e duracao sao registrados quando o CLI os informa.
 12. **Validacao.** Apendice B. Resposta valida nao comprova a correcao tecnica
     do parecer.
 
@@ -121,15 +149,21 @@ em `docs/CODEX_REVIEW.md`.
    falha sem nova tentativa.
 8. Alteracao da worktree do executor ou do clone durante a chamada interrompe o
    fluxo.
-9. Ledger: a 4a chamada e aceita e a 5a recusada com o limite padrao; invocacao
-   concorrente recusada; ledger malformado, truncado ou de outra missao
-   recusado; reserva sem resultado bloqueia; resultado nao aceito bloqueia;
-   rodadas de correcao e reavaliacao do mesmo candidato limitadas.
+9. Ledger: `review` sem ledger e recusado; `init` grava o cabecalho canonico e
+   recusa ledger existente, campos invalidos e `authorization` vazia; a 4a
+   chamada e aceita e a 5a recusada com o limite padrao; com `max_calls = 6` e
+   `prior_calls = 3`, a 3a chamada da ferramenta e aceita e a 4a recusada;
+   `mission_id`, politica, repositorio ou base divergentes sao recusados;
+   invocacao concorrente recusada; ledger malformado, truncado ou com linha
+   desconhecida recusado; reserva sem resultado bloqueia; resultado nao aceito
+   bloqueia; o 4o parecer `CHANGES_REQUESTED` e reavaliacao do mesmo candidato
+   apos `CHANGES_REQUESTED` sao recusados.
 10. Duracao, exit code e tokens (quando presentes no log) sao registrados.
 11. `codex_review` nao importa `job_hunter` e `job_hunter` nao importa
     `codex_review`.
 12. Gates: `ruff check`, `ruff format --check`, `mypy` e `pytest` completo com
-    PostgreSQL, sem chamada real ao modelo.
+    PostgreSQL, sem chamada real ao modelo; e o teste opcional do sandbox real
+    executado localmente com resultado registrado.
 
 ## Revisao
 
@@ -193,7 +227,7 @@ Limite da missao: 6 chamadas reais ao Codex (ampliado pelo Product Owner em
 | `schema_version`, `verdict` e `severity` dentro dos enums | valores do apendice A | `2.0`, `LGTM`, `CRITICAL` |
 | `base_sha` e `candidate_sha` com 40 hexadecimais minusculos e iguais aos esperados | SHAs exatos | SHA abreviado ou diferente |
 | `id` nao vazio e unico entre findings | `F-1`, `F-2` | `F-1` repetido; `id` vazio |
-| `APPROVED` se e somente se nenhum finding `BLOCKING` ou `IMPORTANT` | findings vazios ou somente `MINOR` | `APPROVED` com `BLOCKING` ou `IMPORTANT` |
-| `CHANGES_REQUESTED` se e somente se ao menos um finding `BLOCKING` ou `IMPORTANT` | um `IMPORTANT`; `BLOCKING` com `MINOR` | findings vazios; somente `MINOR` |
-| `BLOCKED` exige ao menos uma limitacao nao vazia; findings sao livres | uma limitacao com texto | limitacoes vazias ou so com espacos |
+| `BLOCKED`: exige ao menos uma limitacao nao vazia e admite findings de qualquer severidade | limitacao com texto sem findings; limitacao com texto e finding `BLOCKING` | limitacoes vazias; limitacoes so com espacos |
+| `APPROVED`: nenhum finding `BLOCKING` ou `IMPORTANT` | findings vazios; somente `MINOR` | `APPROVED` com `BLOCKING`; `APPROVED` com `IMPORTANT` |
+| `CHANGES_REQUESTED`: ao menos um finding `BLOCKING` ou `IMPORTANT` | um `IMPORTANT`; `BLOCKING` com `MINOR` | findings vazios; somente `MINOR` |
 | Processo com exit code 0, sem timeout, resposta fresca e nao vazia | execucao normal | timeout; exit code 1; arquivo ausente, vazio ou antigo |
