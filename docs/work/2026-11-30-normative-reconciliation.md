@@ -70,8 +70,7 @@ e lancamento e verificacoes negativas (Live View sem dependencia da Etapa 14,
 ## Consumo
 
 4 chamadas (plano `high`, delta `medium`, candidato `high`, delta `medium`):
-275.277 tokens, 664 s medidos; 10 findings validos (F20A-001 a F20A-008 mais
-os dois do plano encerrados na chamada 2). Metricas do Claude indisponiveis.
+275.277 tokens, 664 s medidos; 8 findings validos (F20A-001 a F20A-008). Metricas do Claude indisponiveis.
 
 ## Retrospectiva
 
