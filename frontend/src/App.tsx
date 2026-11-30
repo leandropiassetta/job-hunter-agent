@@ -114,6 +114,13 @@ export function App() {
         <div className="panel" role="alert">
           <h1>Job Hunter indisponivel</h1>
           <p>{bootError}</p>
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => window.location.reload()}
+          >
+            Tentar novamente
+          </button>
         </div>
       </main>
     );

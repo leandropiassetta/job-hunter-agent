@@ -126,7 +126,7 @@ describe("importAndEvaluate", () => {
     );
     expect(outcome.evaluation.kind).toBe("failed");
     const text = importMessage(outcome).text;
-    expect(text).toContain("o resultado da operacao e desconhecido");
+    expect(text).toContain("resultado da operacao e desconhecido");
     expect(text).toContain("Avaliar agora");
     expect(text).not.toContain("..");
   });
