@@ -151,7 +151,7 @@ Nao executados:
 | PLAN-005 | `MINOR` | Criterio 9 recusava o 4o parecer, desconhecido antes da chamada | `FIXED 63a78c1a0461e9d29858e32e29166c4181261a88`; encerrado pelo Codex na chamada 5 |
 | CAND-001 | `IMPORTANT` | Ledger aceito dentro do repositorio (ex.: `config/local/`), contrariando a decisao 11 | `FIXED 862f78e`: `ensure_ledger_location` no `init` e no `review`, inclusive symlinks; encerrado pelo Codex na chamada 6 |
 | CAND-002 | `IMPORTANT` | Snapshot nao detectava conteudo alterado de arquivo ignorado existente nem refs, remotes e config do clone | rodada 1 em `862f78e` (metadados; refs, remotes e config do clone); na chamada 6, sobrescrita com mesmo tamanho e mtime restaurado nao era detectada; arbitrado pelo Product Owner na Missao 13B: `FIXED dd20add` (`st_ctime_ns` e inode, teste de regressao, documentacao como protecao complementar); encerrado pelo Codex na chamada 8 |
-| DOC-001 | `MINOR` | Tabela normativa do plano descreve `duration_s` sem o limite finito de 86400 s aplicado pelo ledger e documentado em `docs/CODEX_REVIEW.md` | `PENDING`: correcao altera a especificacao e exige revisao propria; nao ha chamada autorizada; decisao do Product Owner |
+| DOC-001 | `MINOR` | Tabela normativa do plano descreve `duration_s` sem o limite finito de 86400 s aplicado pelo ledger e documentado em `docs/CODEX_REVIEW.md` | `DEFERRED` (Product Owner, 2026-11-30): pendencia menor; destino: corrigir a tabela normativa no proximo incremento que alterar `src/codex_review/` ou seu plano, com revisao propria; entra na "Execucao atual" do `ROADMAP.md` no primeiro commit do proximo incremento |
 | CAND-003 | `IMPORTANT` | Resposta nao UTF-8 gerava excecao nao tratada | `FIXED 862f78e`; encerrado pelo Codex na chamada 6 |
 | CAND-004 | `MINOR` | Testes sem resposta ausente e preexistente | `FIXED 862f78e`; encerrado pelo Codex na chamada 6 |
 
@@ -179,5 +179,5 @@ Nao executados:
 
 Aguardar autorizacao do Product Owner para publicar (push) o candidato
 aprovado com este commit somente de evidencias; depois, derivar a conclusao pela
-secao 11 do workflow. DOC-001 aguarda decisao do Product Owner. Orcamento de
+secao 11 do workflow. DOC-001 `DEFERRED` com destino definido. Orcamento de
 chamadas da Missao 13B esgotado (8 de 8).
