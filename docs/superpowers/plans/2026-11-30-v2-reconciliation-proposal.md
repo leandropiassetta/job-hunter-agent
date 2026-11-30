@@ -80,28 +80,29 @@ roadmap vigente; **V2** somente no plano V2 ou nos requisitos da Missao 19.
 
 Mantem a sequencia vigente e encaixa os requisitos novos onde ha dependencia
 satisfeita. Itens marcados com uma decisao so iniciam depois dela. A coluna
-"Depende de" usa os numeros da coluna "Ordem".
+"Depende de" contem somente numeros da coluna "Ordem" (ou `-`); ADRs, decisoes e
+outros gates ficam na coluna "Pre-condicao".
 
-| Ordem | Incremento | Depende de | Valor | Risco | Criterio de aceite observavel |
-|---|---|---|---|---|---|
-| 1 | 10B API JSON e SPA, onboarding por texto colado e "colar vaga" | identidade (I) | alto | medio | usuario cria perfil e cola vaga pela SPA; `user_id` sempre do principal; sem Node em producao |
-| 2 | Calibracao F19A-001 e F19A-002 e restante de V2-01 (nova revisao da politica) | 19A | medio | baixo | aderencia direta distingue evidencia profissional de estudo; recomendacao de modalidade desabilitada coerente; campos da projecao preenchidos somente com valor confirmado, sem fabricar ausencias; campos consolidados por evidencia entre publicacoes, com conflitos sinalizados; heuristica de entrevista rotulada ou separada do score; testes de sensibilidade variando um campo por vez |
-| 3 | 10C feed e matching inicial automatico | 1 | alto | medio | vagas novas avaliadas no feed sem comando manual; isolamento entre usuarios |
-| 4 | 10D Lever, Ashby e registro curado | 3 | alto | medio | conectores sem mudar regras de matching; testes de contrato; duplicidades preservam canais |
-| 5 | Upload PDF/DOCX (D6) | 1, ADR | alto | medio | upload seguro com limites; extracao local; confirmacao antes de criar versao; nenhum fato inventado |
-| 6 | 10E aceite local e piloto de duas semanas, com pesquisa comercial em paralelo (D10) | 3, 4 | decisivo | baixo | aceite explicito do usuario; vagas uteis e tempo de busca e triagem por metodo (`LOCAL_MVP_ACCEPTANCE.md`); entrevistas com usuarios registradas com relevancia percebida e disposicao de pagamento |
-| 7 | 10F endurecimento para cadastro aberto | 6 | alto | alto | cotas, retencao, expurgo, observabilidade sem dados pessoais |
-| 8 | 10G infraestrutura e lancamento | 7, ADR | alto | alto | aprovacao explicita de alternativa e custo; backup exercitado no ambiente; navegador remoto explicitamente nao escolhido (D3) |
-| 9 | Descoberta real e governanca de fontes (D11) | 4, ADR | alto | medio | descoberta nunca aprova fonte; propostas persistidas e revisadas; consultas sem dados de usuarios |
-| 10 | Etapa 11 IA em shadow mode, com orcamento e cache versionado (D7) | 6, ADR | medio | medio | IA nao altera ranking; fallback deterministico; custo e qualidade medidos |
-| 11 | Etapa 12 Playwright local somente leitura, recipes versionadas, Knowledge Registry e roteador de estrategias por custo, qualidade e risco, com orcamento de sessoes e medicao de estabilidade e custo (D2) | 10, ADR | medio | alto | recipe validada por replay executa sem IA; reutilizacao medida; pagina nao altera politica; rollback |
-| 12 | ADR do navegador remoto no backend (D3), com base nas medicoes da Etapa 12 | 11, ADR | medio | alto | alternativa, custo e isolamento por usuario aprovados explicitamente; nenhum provedor antes da aprovacao |
-| 13 | Etapa 13 preparacao assistida: personalizacao de curriculo, interpretacao de formularios desconhecidos com revisao, dashboard de conferencia e edicao das respostas, screenshots | 11 | alto | alto | respostas so com fatos confirmados; campo novo exige revisao; pre-visualizacao completa; nenhum envio |
-| 14 | Etapa 14 envio controlado: autorizacao por payload, confirmacao, prevencao de duplicidade, parada em login, CAPTCHA e MFA (D8, D9) | 13, revisao de seguranca | alto | muito alto | nenhum envio sem autorizacao especifica; envio incerto nunca e repetido |
-| 15 | Acompanhamento manual de processos (D5) | 6 | medio | baixo | eventos registrados pelo usuario, sem inferencia automatica; maquina detalhada fora |
-| 16 | Live View e navegador remoto interativo (D4) | 12, 14 | medio | alto | sessao isolada por usuario; sem credenciais persistidas pelo produto |
-| 17 | Estimativa de mercado salarial (D12) | 4, fontes permitidas | medio | medio | proveniencia, moeda, periodo, regime, localidade, data e confianca por estimativa; pretensao, estimativa e salario anunciado preservados de forma independente; sem coleta protegida |
-| 18 | Monetizacao (V2-12) apos evidencia de valor (D10) | 6, pesquisa comercial | alto | alto | preco decidido com custo real e entrevistas; pagamentos e cobranca somente com aprovacao especifica |
+| Ordem | Incremento | Depende de | Pre-condicao | Valor | Risco | Criterio de aceite observavel |
+|---|---|---|---|---|---|---|
+| 1 | 10B API JSON e SPA, onboarding por texto colado e "colar vaga" | - | identidade OIDC e sessoes ja implementadas | alto | medio | usuario cria perfil e cola vaga pela SPA; `user_id` sempre do principal; sem Node em producao |
+| 2 | Calibracao F19A-001 e F19A-002 e restante de V2-01 (nova revisao da politica) | - | 19A concluido | medio | baixo | aderencia direta distingue evidencia profissional de estudo; recomendacao de modalidade desabilitada coerente; campos da projecao preenchidos somente com valor confirmado, sem fabricar ausencias; campos consolidados por evidencia entre publicacoes, com conflitos sinalizados; heuristica de entrevista rotulada ou separada do score; testes de sensibilidade variando um campo por vez |
+| 3 | 10C feed e matching inicial automatico | 1 | - | alto | medio | vagas novas avaliadas no feed sem comando manual; isolamento entre usuarios |
+| 4 | 10D Lever, Ashby e registro curado | 3 | - | alto | medio | conectores sem mudar regras de matching; testes de contrato; duplicidades preservam canais |
+| 5 | Upload PDF/DOCX (D6) | 1 | ADR de upload (D6) | alto | medio | upload seguro com limites; extracao local; confirmacao antes de criar versao; nenhum fato inventado |
+| 6 | 10E aceite local e piloto de duas semanas, com pesquisa comercial em paralelo (D10) | 3, 4 | - | decisivo | baixo | aceite explicito do usuario; vagas uteis e tempo de busca e triagem por metodo (`LOCAL_MVP_ACCEPTANCE.md`); entrevistas com usuarios registradas com relevancia percebida e disposicao de pagamento |
+| 7 | 10F endurecimento para cadastro aberto | 6 | - | alto | alto | cotas, retencao, expurgo, observabilidade sem dados pessoais |
+| 8 | 10G infraestrutura e lancamento | 7 | ADR de infraestrutura | alto | alto | aprovacao explicita de alternativa e custo; backup exercitado no ambiente; navegador remoto explicitamente nao escolhido (D3) |
+| 9 | Descoberta real e governanca de fontes (D11) | 4 | ADR de descoberta e provedor de busca (D11) | alto | medio | descoberta nunca aprova fonte; propostas persistidas e revisadas; consultas sem dados de usuarios |
+| 10 | Etapa 11 IA em shadow mode, com orcamento e cache versionado (D7) | 6 | ADR da porta de IA (D7) | medio | medio | IA nao altera ranking; fallback deterministico; custo e qualidade medidos |
+| 11 | Etapa 12 Playwright local somente leitura, recipes versionadas, Knowledge Registry e roteador de estrategias por custo, qualidade e risco, com orcamento de sessoes e medicao de estabilidade e custo (D2) | 10 | ADR da ordem de estrategias (D2) | medio | alto | recipe validada por replay executa sem IA; reutilizacao medida; pagina nao altera politica; rollback |
+| 12 | ADR do navegador remoto no backend (D3), com base nas medicoes da Etapa 12 | 11 | ADR do navegador remoto (D3) | medio | alto | alternativa, custo e isolamento por usuario aprovados explicitamente; nenhum provedor antes da aprovacao |
+| 13 | Etapa 13 preparacao assistida: personalizacao de curriculo, interpretacao de formularios desconhecidos com revisao, dashboard de conferencia e edicao das respostas, screenshots | 11 | - | alto | alto | respostas so com fatos confirmados; campo novo exige revisao; pre-visualizacao completa; nenhum envio |
+| 14 | Etapa 14 envio controlado: autorizacao por payload, confirmacao, prevencao de duplicidade, parada em login, CAPTCHA e MFA (D8, D9) | 13 | revisao de seguranca e autorizacao especifica (D8) | alto | muito alto | nenhum envio sem autorizacao especifica; envio incerto nunca e repetido |
+| 15 | Acompanhamento manual de processos (D5) | 6 | decisao D5 | medio | baixo | eventos registrados pelo usuario, sem inferencia automatica; maquina detalhada fora |
+| 16 | Live View e navegador remoto interativo (D4) | 12, 14 | decisao D4 | medio | alto | sessao isolada por usuario; sem credenciais persistidas pelo produto |
+| 17 | Estimativa de mercado salarial (D12) | 4 | fontes permitidas (D12) | medio | medio | proveniencia, moeda, periodo, regime, localidade, data e confianca por estimativa; pretensao, estimativa e salario anunciado preservados de forma independente; sem coleta protegida |
+| 18 | Monetizacao (V2-12) apos evidencia de valor (D10) | 6 | pesquisa comercial e aprovacao especifica (D10) | alto | alto | preco decidido com custo real e entrevistas; pagamentos e cobranca somente com aprovacao especifica |
 
 ## 5. Inteligencia economica e experiencia comercial
 
