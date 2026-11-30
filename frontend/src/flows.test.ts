@@ -94,6 +94,40 @@ describe("importAndEvaluate", () => {
     expect(message.text).toContain("Avaliar agora");
   });
 
+  it("reports a transport failure of the evaluation as a partial result", async () => {
+    const outcome = await importAndEvaluate(
+      {
+        importJob: async () => imported,
+        evaluate: async () => {
+          throw new TypeError("Failed to fetch");
+        },
+      },
+      { original_url: null, job },
+      true,
+    );
+    expect(outcome.job).toEqual(imported);
+    expect(outcome.evaluation).toEqual({
+      kind: "failed",
+      message: "falha de comunicacao com o servidor",
+    });
+    expect(importMessage(outcome).text).toContain("Avaliar agora");
+  });
+
+  it("propagates an import failure because nothing was imported", async () => {
+    await expect(
+      importAndEvaluate(
+        {
+          importJob: async () => {
+            throw new TypeError("Failed to fetch");
+          },
+          evaluate: async () => null,
+        },
+        { original_url: null, job },
+        true,
+      ),
+    ).rejects.toBeInstanceOf(TypeError);
+  });
+
   it("propagates an expired session during the evaluation", async () => {
     await expect(
       importAndEvaluate(

@@ -1,6 +1,7 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; delta da chamada 3)
+- Status: `BLOCKED`: orcamento de 4 chamadas esgotado com F20B-008 (`IMPORTANT`)
+  corrigido apos a chamada 4 e ainda nao revisado; sem push (secao 14)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -70,7 +71,7 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   `tests/integration/postgresql/test_api_json_endpoints.py` (fluxo JSON
   idempotente e isolado entre dois usuarios, `user_id` no corpo recusado,
   sessao OIDC com Origin e CSRF, limites nas rotas reais, SPA e CSP).
-- `npm run typecheck`: sem erros; `npm test`: 13 testes em 2 arquivos
+- `npm run typecheck`: sem erros; `npm test`: 15 testes em 2 arquivos
   (`flows.test.ts`, `profileDraft.test.ts`); `npm ci` limpo seguido de
   `npm run build`: bundle identico ao indexado.
 
@@ -115,7 +116,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 1 (plano) | `db84ca0830d7f540e97f84a8320666f911e2ead4..b107b549d1bde0d60e2c85a9ba273c19e37e0e11` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-001 a F20B-004 `IMPORTANT`, F20B-005 `MINOR`; 367 s; 143.942 tokens; 14 comandos; resposta revalidada |
 | 2 (plano, delta) | `b107b549d1bde0d60e2c85a9ba273c19e37e0e11..e3c4b2e57f2af4fe38d0e5275c4d2c1430566fd8` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `APPROVED`: F20B-001 a F20B-005 resolvidos no plano; 138 s; 66.431 tokens; 11 comandos; resposta revalidada |
 | 3 (candidato) | `e3c4b2e57f2af4fe38d0e5275c4d2c1430566fd8..2a4cc21d1856164d3c8953e79274db5258a7af22` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: contratos do backend confirmados; F20B-006 a F20B-008 `IMPORTANT`, F20B-009 a F20B-011 `MINOR`; 355 s; 138.228 tokens; 61 comandos; resposta revalidada |
-| 4 (delta) | `2a4cc21d1856164d3c8953e79274db5258a7af22..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+| 4 (delta) | `2a4cc21d1856164d3c8953e79274db5258a7af22..98e9c913425bdd0ae2a1e77f86fec3e253960dc9` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-006, F20B-007 e F20B-009 a F20B-011 resolvidos; F20B-008 parcial (falha de rede na avaliacao); 117 s; 85.689 tokens; 8 comandos; resposta revalidada |
 
 ## Findings
 
@@ -128,7 +129,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | F20B-005 | `MINOR` | Registro de 20A contava 10 findings validos; sao 8 identificadores | corrigido no registro de 20A |
 | F20B-006 | `IMPORTANT` | Salvar perfil existente apagava `resume.location.region` | corrigido: campo Regiao e preservacao dos campos nao editados do curriculo; teste de ida e volta |
 | F20B-007 | `IMPORTANT` | Logout OIDC limpava o estado mesmo com a sessao valida no servidor | corrigido: estado limpo somente com sucesso ou 401; demais falhas mantem a sessao e informam; testes 403, 503 e rede |
-| F20B-008 | `IMPORTANT` | Falha da avaliacao imediata era descartada | corrigido: resultado parcial explicito com orientacao de nova tentativa; teste e E2E com 503 |
+| F20B-008 | `IMPORTANT` | Falha da avaliacao imediata era descartada; na chamada 4, ainda descartada para falha de rede (`TypeError`) | corrigido no commit seguinte a `98e9c91`: apos a importacao confirmada so a sessao expirada propaga; HTTP e transporte viram resultado parcial; testes de `TypeError` na avaliacao e na importacao; pendente de revisao |
 | F20B-009 | `MINOR` | Falha ao registrar candidatura apagava a observacao | corrigido: limpa somente apos sucesso; E2E com 503 |
 | F20B-010 | `MINOR` | SPA ignorava `auth_error` do callback OIDC | corrigido: mensagem acessivel na tela de acesso e remocao da query; testes |
 | F20B-011 | `MINOR` | Status `REVIEW` inexistente na secao 10 | corrigido: `READY_FOR_REVIEW` |
@@ -137,6 +138,18 @@ Causa estrutural de F20B-006 a F20B-010: a SPA nao tinha testes automatizados e
 o E2E cobria somente o caminho feliz. Destino: testes Vitest das decisoes de
 fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 
+## Consumo
+
+| Chamada | Escopo | Esforco | Tokens | Duracao | Comandos | Findings validos |
+|---|---|---|---|---|---|---|
+| 1 | plano | `high` | 143.942 | 367 s | 14 | 5 (F20B-001 a F20B-005) |
+| 2 | delta do plano | `medium` | 66.431 | 138 s | 11 | 0 |
+| 3 | candidato | `high` | 138.228 | 355 s | 61 | 6 (F20B-006 a F20B-011) |
+| 4 | delta | `medium` | 85.689 | 117 s | 8 | 0 novos; F20B-008 reaberto |
+| Total | 4 chamadas | | 434.290 | 977 s | 94 | 11 |
+
 ## Proxima acao
 
-Chamada 4: revisao do delta F20B-006 a F20B-011 (esforco `medium`).
+Decisao do Product Owner: autorizar uma chamada adicional (delta, esforco
+`low`) para revisar a correcao de F20B-008 neste incremento, ou outra
+disposicao. Sem essa decisao nao ha push nem inicio de 20C.

@@ -29,8 +29,10 @@ export interface ImportOutcome {
 }
 
 /**
- * Import a pasted job and, when the profile exists, evaluate it. A failed
- * evaluation is a partial result reported to the caller, never hidden.
+ * Import a pasted job and, when the profile exists, evaluate it. Once the
+ * import is confirmed, a failed evaluation (HTTP or transport) is a partial
+ * result reported to the caller, never hidden; only an expired session
+ * propagates.
  */
 export async function importAndEvaluate(
   client: Pick<ApiClient, "importJob" | "evaluate">,
@@ -43,8 +45,10 @@ export async function importAndEvaluate(
     await client.evaluate(job.opportunity_id);
     return { job, evaluation: { kind: "evaluated" } };
   } catch (error) {
-    if (error instanceof UnauthorizedError || !(error instanceof ApiError)) throw error;
-    return { job, evaluation: { kind: "failed", message: error.message } };
+    if (error instanceof UnauthorizedError) throw error;
+    const message =
+      error instanceof ApiError ? error.message : "falha de comunicacao com o servidor";
+    return { job, evaluation: { kind: "failed", message } };
   }
 }
 
