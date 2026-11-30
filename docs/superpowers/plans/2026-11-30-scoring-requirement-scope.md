@@ -21,13 +21,18 @@ imediatamente antes e depois dela. Consequencias confirmadas:
 
 ## Decisoes
 
+Missao 16E (alternativa 1 escolhida pelo Product Owner): as decisoes 2, 4 e 10
+foram reescritas e a decisao 11 substitui os dois mecanismos paralelos (alcance
+por expressoes e contagem de transbordo) por um analisador estrutural unico,
+sem limite de alcance.
+
 1. **Classificador unico.** Uma funcao publica do modulo classifica as
    ocorrencias de um conjunto de termos em uma sequencia de textos e e usada
    por `technology_evidence`, `has_job_fundamental` e
    `requests_advanced_english`. Nenhum consumidor reimplementa escopo.
 2. **Classes de ocorrencia.** `EXCLUDED` (proibicao explicita), `NOT_REQUIRED`
-   (ausencia de obrigatoriedade), `UNDETERMINED` (lista alem do alcance
-   analisado, decisao 4), `OPTIONAL`, `MENTIONED` e `REQUIRED`.
+   (ausencia de obrigatoriedade), `OPTIONAL`, `MENTIONED` e `REQUIRED`. A classe
+   `UNDETERMINED` deixa de existir com o alcance ilimitado (decisao 4).
    Precedencia dentro da ocorrencia: proibicao, ausencia de obrigatoriedade,
    opcional, obrigatorio, mencao.
 3. **Ausencia de obrigatoriedade versus proibicao.** Ambas retiram a
@@ -69,29 +74,20 @@ imediatamente antes e depois dela. Consequencias confirmadas:
      `No experience with Java or Python is required` e na forma partida, o
      `required` de fechamento e o predicado da propria negacao e nunca conta
      como qualificador obrigatorio.
-   - **Alcance e transbordo (PLAN-003).** Por desempenho, cada ocorrencia
-     inspeciona no maximo 600 caracteres antes e depois, e um qualificador
-     alcanca no maximo 12 itens intermediarios (itens entre o qualificador e a
-     ocorrencia, ou entre a ocorrencia e o qualificador de fechamento, contando
-     o item que divide a parte com o qualificador). Unidade de contagem: o
-     contexto e dividido linearmente pelos separadores de lista; uma parte
-     simples e um item de ate 3 palavras sem conector, verbo ou negacao, e
-     nenhuma parte que contenha um qualificador reconhecido (por exemplo
-     `Requires tool0` ou `tool9 e obrigatorio`, em que `e` e verbo) e simples.
-     A partir da ocorrencia, contam-se as partes simples contiguas para tras e
-     para frente, cada lado ate o qualificador mais proximo, a primeira parte
-     nao simples ou a borda da oracao, e os dois lados sao somados. Ha transbordo quando a soma chega a
-     12 ou quando a sequencia de um lado chega a borda da janela de 600
-     caracteres. Fronteira: um prefixo seguido de 12 itens intermediarios (11
-     partes simples mais o item junto ao qualificador) ainda e herdado; com 13
-     itens intermediarios (12 partes simples) ha transbordo. Uma lista sem
-     qualificador com 12 ou mais partes simples tambem transborda, pois a
-     primeira parte pode conter um qualificador curto (`Optional Kotlin`). Sob
-     transbordo, a ocorrencia sem qualificador local e `UNDETERMINED`: nao conta
-     como requisito, indicio de stack, aderencia, fundamento ou ingles, e o
-     padrao estruturado nunca a promove; um `required` de fechamento tambem nao
-     e considerado, pois pode ser o predicado de uma negacao fora do alcance.
-     Qualificadores de abertura locais continuam valendo.
+   - **Alcance ilimitado (PLAN-003, Missao 16E).** O qualificador alcanca a
+     lista coordenada inteira, de qualquer comprimento: nao ha limite de itens
+     nem janela de caracteres, e portanto nao ha transbordo. O limite de 3
+     palavras define o que e um item de lista (os itens atravessados entre o
+     qualificador e o termo), nao o alcance.
+   - **Termo dentro do proprio segmento.** O termo herda pelo lado esquerdo
+     somente se for a primeira palavra do seu segmento e pelo lado direito
+     somente se for a ultima (ou seguida apenas do substantivo da forma
+     partida); palavras coladas ao termo sem separador bloqueiam a heranca
+     daquele lado, como antes.
+   - **Qualificador apos virgula.** `Kotlin, a plus` e `Python, not required`
+     aplicam o qualificador restritivo (opcional ou sem obrigatoriedade) a
+     lista que o precede; `..., required` apos virgula e ambiguo e e ignorado,
+     para que ambiguidade nunca se torne obrigatoriedade.
 5. **Cabecalhos em requisitos estruturados.** Em `job.requirements`, um item
    sem termo reconhecido que seja somente um cabecalho conhecido (com ou sem
    `:`) define o modo dos itens seguintes ate o proximo cabecalho:
@@ -130,9 +126,25 @@ imediatamente antes e depois dela. Consequencias confirmadas:
    `deterministic-scorer-4`. A invalidacao existente
    (`ALGORITHM_CHANGED`, ADR-0012) reavalia os matches em novas avaliacoes
    append-only, preservando o historico. Adendo na ADR-0022.
-10. **Seguranca de desempenho.** As expressoes de lista sao limitadas por
-    item e ancoradas; um teste com oracao longa sem pontuacao garante tempo
-    linear pratico.
+10. **Desempenho linear.** Cada oracao e lida uma vez por padrao de termos;
+    as passagens sobre a estrutura sao lineares no numero de elementos e o
+    filtro de sobreposicao usa busca binaria. Os limites operacionais de
+    entrada existentes (por exemplo, `max_response_bytes` do Greenhouse)
+    permanecem; o analisador nao precisa de limite proprio.
+11. **Analisador estrutural unico.** `_structure` le a oracao uma unica vez:
+    localiza as ocorrencias do termo e os qualificadores (um vocabulario de
+    abertura e um de fechamento, unica definicao do que abre ou fecha uma
+    lista, sobreposicoes fundidas) e divide o restante em separadores (com o
+    conector registrado; `e` seguido de qualificador e verbo, ja absorvido no
+    qualificador), palavras e quebras (verbos e negacoes soltos, pontuacao).
+    Palavras consecutivas formam segmentos. `_classify` percorre essa estrutura
+    duas vezes: da esquerda para a direita, o qualificador de abertura que
+    alcanca o inicio de cada segmento (local se adjacente, herdado se chega
+    atraves de segmentos de ate 3 palavras ligados por separadores); da direita
+    para a esquerda, o qualificador de fechamento que alcanca o fim de cada
+    segmento, os conectores atravessados e se um substantivo encerra a lista
+    (forma partida `No <lista> experience`). Nao existe outro mecanismo que
+    interprete a lista.
 
 ## Criterios de aceite
 
@@ -161,14 +173,13 @@ imediatamente antes e depois dela. Consequencias confirmadas:
 | `We do not use Java, Python required` | Java excluido; Python obrigatorio |
 | `Nao utilizamos Java, Python obrigatorio` (acentuado no texto real) | Java excluido; Python obrigatorio |
 | `Nice to have: Java, Python is required, Go` | Go nao herda o opcional (somente mencao) |
-| `Nice to have:`, `No experience with` ou `We do not use` + 12 itens + `Python` | Python opcional, sem obrigatoriedade ou excluido |
-| os mesmos prefixos + 13 ou 30 itens + `Python` (estruturado) | Python `UNDETERMINED`; nunca requisito nem indicio |
-| `tool0, ... tool11` (12 itens, sem qualificador) + `Python` (estruturado) | Python `UNDETERMINED` |
-| 6 itens + `Python` + 5 itens, sem qualificador (estruturado) | Python obrigatorio (11 partes) |
-| 6 itens + `Python` + 6 itens, sem qualificador (estruturado) | Python `UNDETERMINED` (12 partes), para tecnologias, fundamentos e ingles |
-| `Nice to have:` + itens que somam mais de 600 caracteres + `Python` | Python `UNDETERMINED` |
-| `Python, <13 itens> are not required` (estruturado) | Python `UNDETERMINED` |
-| `No experience with <13 itens> or Python is required.` | Python `UNDETERMINED`, nao obrigatorio |
+| `Nice to have:`, `No experience with` ou `We do not use` + 12, 13, 30 ou 60 itens + `Python` | Python opcional, sem obrigatoriedade ou excluido, em qualquer comprimento |
+| `Requirements:` + 60 itens + `Python` | Python obrigatorio |
+| `Python, <60 itens> are not required` | Python sem obrigatoriedade |
+| `No experience with <60 itens> or Python is required.` | Python sem obrigatoriedade |
+| `Nice to have: <60 itens>, Python is required` | Python obrigatorio (local prevalece) |
+| `Kotlin, a plus`; `Python, not required` | opcional; sem obrigatoriedade |
+| `Python, <12 itens>, required` | o `required` apos virgula e ignorado: mencao (padrao estruturado obrigatorio) |
 | `Nice to have:` na descricao seguido de linha `Kotlin` | Kotlin somente mencao, nunca obrigatorio |
 | `Required: Java`; `Requisitos obrigatorios: Python, Django`; `Python is a must` | obrigatorios |
 | `Nice to have: Kotlin, advanced English.` | sem risco de ingles nem revisao |
@@ -179,8 +190,17 @@ imediatamente antes e depois dela. Consequencias confirmadas:
    humana; lacunas obrigatorias falsas e `recommended_despite_stack_difference`
    falso nao ocorrem.
 3. Todos os testes existentes continuam validos, exceto a assercao da versao do
-   algoritmo, atualizada para `deterministic-scorer-4`.
-4. Teste de desempenho com oracao longa sem pontuacao (abaixo de 2 s).
+   algoritmo, atualizada para `deterministic-scorer-4`, e os casos que
+   codificavam os limites de alcance, substituidos pela semantica ilimitada.
+4. Desempenho: oracao com 8.000 ocorrencias (64 mil caracteres) abaixo de
+   0,5 s e crescimento linear (dobrar a entrada no maximo triplica o tempo).
+7. Modelo de referencia independente versionado, derivado do texto deste
+   plano, verificado em teste combinatorio (contagens 0 a 13 e 60 em cada
+   lado) e em teste aleatorio com sementes fixas (separador sorteado por
+   intervalo, itens de 1 a 3 palavras, qualificador ligado por espaco,
+   virgula ou verbo, listas de ate 60 itens).
+8. Simplicidade estrutural demonstrada no registro: um unico mecanismo de
+   interpretacao da lista, sem limites de alcance.
 5. Gates completos: `ruff check`, `ruff format --check`, `mypy`, `pytest` com
    PostgreSQL obrigatorio. Sem migration.
 6. Documentacao: adendo na ADR-0022, limitacoes da 10A atualizadas no
