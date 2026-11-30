@@ -1,10 +1,10 @@
 # Escopo de requisitos no scoring
 
-- Status: `BLOCKED` (Missao 16E): orcamento de 10 chamadas esgotado; a chamada
-  10 confirmou o comportamento do analisador unico e manteve PLAN-003 aberto
-  por fidelidade ao texto do plano (custo `O(n log n)`, tres passagens e teste
-  de escala divergente do criterio 4); a correcao foi implementada e verificada
-  localmente, sem revisao independente; a Missao 16 terminou `BLOCKED` com
+- Status: `CHANGES_REQUESTED` (Missao 16F, chamada 11): codigo aprovado
+  estruturalmente, sem regressao material; PLAN-003 aberto somente pelo texto
+  das decisoes 10 e 11 do plano, que ainda descrevem busca binaria e a ordem
+  anterior das passagens; orcamento de 11 chamadas esgotado; nenhuma rodada
+  automatica iniciada (instrucao do Product Owner); a Missao 16 terminou `BLOCKED` com
   o orcamento de 3 chamadas esgotado e o plano em `CHANGES_REQUESTED`
 - Branch: `agent/saas-mvp`
 - Base: `afe7da4a13b780544ba7e0cea79c8fbf45014fb0`
@@ -146,6 +146,7 @@ autorizado).
 | 1 (plano) | `afe7da4a13b780544ba7e0cea79c8fbf45014fb0..46f776aee3de517572203886b98f2c991acd773f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 `IMPORTANT`; versionamento (algoritmo 4, politica na revisao 3) aceito; 242 s; 76.226 tokens; 9 comandos |
 | 2 (plano, delta) | `46f776aee3de517572203886b98f2c991acd773f..550b68a5ad5665ec00f63fe9588a7c883a009b82` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 encerrados; PLAN-003 `IMPORTANT` novo; 94 s; 36.680 tokens; 2 comandos |
 | 4 (candidato, Missao 16B) | `5d11b3e189ff34f057b293868b4ec99726f1ba1f..1b09f47948c064e300358c53cbb7c4cb50919a67` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: SCORE-001 e SCORE-002 confirmados como corrigidos; versionamento aceito; PLAN-003 aberto (contagem por lado); CAND-001 `IMPORTANT` novo; 275 s; 71.648 tokens; 11 comandos |
+| 11 (delta, Missao 16F) | `d22c996756d85f95b4eb459d9eb6255531771a7f..412367fa6270c87fe5b110ca97102778e9a76c87` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: fusao linear, cursores monotonicos, duas passagens e teste 2x/3x aceitos; nenhuma regressao material; `ed70362` e `afe7da4` inspecionados sem erro que exija correcao (`ed70362` nao e estritamente somente de evidencias pela secao 11.2, por alterar o estado oficial no roadmap); PLAN-003 aberto pelo texto das decisoes 10 e 11; 140 s; 70.754 tokens; 8 comandos; runner PID 25514 e `codex` PID 25567, relogio de parede 147 s; resposta revalidada |
 | 10 (candidato, Missao 16E) | `b96af91b13a69f1636a8336eacbdd5bfbd01fdf5..d22c996756d85f95b4eb459d9eb6255531771a7f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: SCORE-001/002, PLAN-001/002 e EXEC-001 preservados; `AMBIGUOUS` nunca promovida; matriz de 28.512 casos e 4.000 amostras aleatorias reproduzidas pelo revisor sem divergencias; PLAN-003 aberto por linearidade e numero de passagens; 431 s; 99.935 tokens; 17 comandos; runner PID 20632 e `codex` PID 20688, relogio de parede 439 s; resposta revalidada |
 | 9 (plano, delta, Missao 16E) | `e6a76558a07b6cfcf3d5eb6db22d0f88a7341f3b..b96af91b13a69f1636a8336eacbdd5bfbd01fdf5` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `APPROVED`: plano de simplificacao aprovado; PLAN-003 resolvido no plano; 85 s; 62.192 tokens; 5 comandos; runner PID 12585 e `codex` PID 12635, relogio de parede 90 s; resposta revalidada |
 | 8 (plano, Missao 16E) | `ed703624b188dea0e5c0a2f025d4289446a2500e..e6a76558a07b6cfcf3d5eb6db22d0f88a7341f3b` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: analisador unico e requisito de execucao prolongada aceitos; PLAN-003 aberto (`, required` ignorado era promovido pelo padrao estruturado); 179 s; 89.775 tokens; 8 comandos; runner PID 11027 e `codex` PID 11074, relogio de parede 186 s; resposta revalidada |
@@ -169,7 +170,7 @@ recusa novas chamadas (3 de 3).
 | CAND-001 | `IMPORTANT` | `docs/ROADMAP.md` ainda registrava a Missao 16 bloqueada e nenhuma acao autorizada, divergindo do registro ativo | `FIXED 1c7d6d9345385f56035146f67bbd0e2a4b848e54`; encerrado pelo Codex na chamada 5 |
 | PLAN-001 | `IMPORTANT` | Prefixo herdado pela lista dominava qualificador local posterior (`Nice to have: Java, Python is required` deixava Python opcional); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
 | PLAN-002 | `IMPORTANT` | Modo de cabecalho atravessava secao sem `:` (`Responsibilities`); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
-| PLAN-003 | `IMPORTANT` | Chamada 2: limites de 600 caracteres e 12 itens faziam o 13o item de lista opcional virar requisito estruturado (reproduzido: `Nice to have: <13 itens>, Python` resultava `REQUIRED`). Chamada 3: unidade e fronteira da contagem ambiguas entre a decisao 4 e a matriz | rodada 1 em `5d11b3e189ff34f057b293868b4ec99726f1ba1f` (transbordo conservador `UNDETERMINED`); rodada 2, somente textual, em `ccab31b48495e380593310bf2cde5d8e463b203d` (unidade, fronteira 12/13 e lista sem qualificador definidas); arbitrado pelo Product Owner na Missao 16B. Chamada 4: listas sem qualificador eram contadas por lado (6 partes antes e 6 depois resultavam `REQUIRED`), reproduzido pelo executor; rodada 3 em `1c7d6d9345385f56035146f67bbd0e2a4b848e54` (soma dos dois lados, testes para os tres consumidores). Chamada 5: sob transbordo bilateral um qualificador herdado ainda prevalecia (`Requirements: <7 itens>, Python, <6 itens>` resultava `REQUIRED`), reproduzido pelo executor; rodada 4 em `2c315a47bfc523ae2f45f9b6a2f9ec29b1d6dcf0` (sob transbordo somente qualificador local conta). Missao 16C: causa raiz identificada e rodada 5 em `1b0e82bc595b93718031897f48f4e74ce586ba42` (secao "Causa raiz de PLAN-003"). Chamada 6: a rodada 5 descontava um item para qualquer parte formada somente por qualificador, inclusive apos virgula; reproduzido pelo executor nas fronteiras 11/12/13; rodada 6 em `ab57bbeed547cd52cd0bbae06968a95b22c5b744` (desconto somente apos o conector `e` usado como verbo), aceita pelo Codex na chamada 7 como correcao pontual. Chamada 7: aberto pela causa estrutural (alcance e transbordo analisados por dois mecanismos); simplificacao estrutural escolhida pelo Product Owner (Missao 16E) e planejada em `e6a76558a07b6cfcf3d5eb6db22d0f88a7341f3b`. Chamada 8: o qualificador positivo apos virgula era ignorado e o padrao estruturado o promovia; reproduzido no prototipo para `required`, `mandatory`, `essential`, `obrigatorio`, `exigido`, `/ required` e `, and required`; corrigido no plano com a classe `AMBIGUOUS` (decisoes 2, 4 e 5) em `b96af91b13a69f1636a8336eacbdd5bfbd01fdf5`; plano aprovado na chamada 9; implementado em `05d2a3a7dad71e63373ec48d3da7bf5c41d4b841`. Chamada 10: `_structure` ordenava as fronteiras e fazia busca binaria por token (`O(n log n)`), `_classify` fazia tres passagens e o teste de escala usava 4x a entrada com limite de 8x, divergindo das decisoes 10 e 11 e do criterio 4; confirmado pelo executor; corrigido no commit que registra este bloqueio (fusao linear dos fluxos ordenados com cursores monotonicos, duas passagens, teste com 2x a entrada e limite de 3x); `PENDING` de revisao |
+| PLAN-003 | `IMPORTANT` | Chamada 2: limites de 600 caracteres e 12 itens faziam o 13o item de lista opcional virar requisito estruturado (reproduzido: `Nice to have: <13 itens>, Python` resultava `REQUIRED`). Chamada 3: unidade e fronteira da contagem ambiguas entre a decisao 4 e a matriz | rodada 1 em `5d11b3e189ff34f057b293868b4ec99726f1ba1f` (transbordo conservador `UNDETERMINED`); rodada 2, somente textual, em `ccab31b48495e380593310bf2cde5d8e463b203d` (unidade, fronteira 12/13 e lista sem qualificador definidas); arbitrado pelo Product Owner na Missao 16B. Chamada 4: listas sem qualificador eram contadas por lado (6 partes antes e 6 depois resultavam `REQUIRED`), reproduzido pelo executor; rodada 3 em `1c7d6d9345385f56035146f67bbd0e2a4b848e54` (soma dos dois lados, testes para os tres consumidores). Chamada 5: sob transbordo bilateral um qualificador herdado ainda prevalecia (`Requirements: <7 itens>, Python, <6 itens>` resultava `REQUIRED`), reproduzido pelo executor; rodada 4 em `2c315a47bfc523ae2f45f9b6a2f9ec29b1d6dcf0` (sob transbordo somente qualificador local conta). Missao 16C: causa raiz identificada e rodada 5 em `1b0e82bc595b93718031897f48f4e74ce586ba42` (secao "Causa raiz de PLAN-003"). Chamada 6: a rodada 5 descontava um item para qualquer parte formada somente por qualificador, inclusive apos virgula; reproduzido pelo executor nas fronteiras 11/12/13; rodada 6 em `ab57bbeed547cd52cd0bbae06968a95b22c5b744` (desconto somente apos o conector `e` usado como verbo), aceita pelo Codex na chamada 7 como correcao pontual. Chamada 7: aberto pela causa estrutural (alcance e transbordo analisados por dois mecanismos); simplificacao estrutural escolhida pelo Product Owner (Missao 16E) e planejada em `e6a76558a07b6cfcf3d5eb6db22d0f88a7341f3b`. Chamada 8: o qualificador positivo apos virgula era ignorado e o padrao estruturado o promovia; reproduzido no prototipo para `required`, `mandatory`, `essential`, `obrigatorio`, `exigido`, `/ required` e `, and required`; corrigido no plano com a classe `AMBIGUOUS` (decisoes 2, 4 e 5) em `b96af91b13a69f1636a8336eacbdd5bfbd01fdf5`; plano aprovado na chamada 9; implementado em `05d2a3a7dad71e63373ec48d3da7bf5c41d4b841`. Chamada 10: `_structure` ordenava as fronteiras e fazia busca binaria por token (`O(n log n)`), `_classify` fazia tres passagens e o teste de escala usava 4x a entrada com limite de 8x, divergindo das decisoes 10 e 11 e do criterio 4; confirmado pelo executor; corrigido em `412367fa6270c87fe5b110ca97102778e9a76c87` (fusao linear dos fluxos ordenados com cursores monotonicos, duas passagens, teste com 2x a entrada e limite de 3x), aceito pelo Codex na chamada 11. Chamada 11: as decisoes 10 e 11 do plano ainda citam busca binaria e a ordem esquerda-direita seguida de direita-esquerda, oposta a implementacao; confirmado pelo executor; `PENDING`: correcao somente textual do plano, sem rodada automatica |
 | DOC-002 | `MINOR` | Chamada 7: o registro declararia 14.210 e 17.052 combinacoes, e o Codex calculou 11.760 e 14.112 | `DISPUTED`: `len(_cases())` retorna 14.210 em `1b0e82b` e 17.052 em `ab57bbe`; o calculo do Codex usou 2 conectores na familia portuguesa, que tem 3 (`, `, ` e `, ` ou `). Arbitrado pelo Product Owner na Missao 16E: contestacao aceita pela comprovacao deterministica; encerrado sem chamada exclusiva |
 | EXEC-001 | `IMPORTANT` | Identificado pelo executor ao validar o rascunho contra a matriz: com qualificador local prevalecendo, `No experience with Java or Python is required.` tornaria Python obrigatorio | `FIXED 5d11b3e189ff34f057b293868b4ec99726f1ba1f`; encerrado pelo Codex na chamada 3 |
 
@@ -193,7 +194,8 @@ Baseline (Missao 15, revisao retrospectiva sem plano previo): 140.190 tokens,
 | 9 | delta do plano, esforco `medium` | 62.192 | 85 s | 5 | `APPROVED` |
 | 10 | candidato, esforco `high` | 99.935 | 431 s | 17 | reproduziu matriz e aleatorios; achou divergencias de complexidade em relacao ao texto do plano |
 | Total Missao 16E | 3 chamadas | 251.902 | 694 s | 30 | |
-| Total do incremento | 10 chamadas | 663.337 | 2.109 s | 78 | todas as chamadas, exceto a 9, encontraram findings; DOC-002 contestado e arbitrado |
+| 11 | delta final, esforco `medium` | 70.754 | 140 s | 8 | aprovou o codigo; achou divergencia textual do plano |
+| Total do incremento | 11 chamadas | 734.091 | 2.249 s | 86 | todas as chamadas, exceto a 9, encontraram findings; DOC-002 contestado e arbitrado |
 
 ## Causa raiz de PLAN-003 (Missao 16C)
 
@@ -495,9 +497,33 @@ fica em `~/.local/state/job-hunter-agent/missions/missao-16e.jsonl`. As
 duracoes medidas pela ferramenta coincidiram com o relogio de parede (179/186,
 85/90 e 431/439 s), sem suspensao.
 
+## Aprendizados do incremento (Missao 16F)
+
+Recomendacoes para reduzir rodadas; nenhuma altera o protocolo sem aprovacao
+especifica do Product Owner.
+
+- Comecar pela estrutura: a heuristica de alcance nasceu como dois mecanismos
+  (expressoes e contagem) e consumiu 7 rodadas de PLAN-003 antes da
+  simplificacao; desenhar primeiro uma representacao unica do dado teria
+  evitado a classe inteira.
+- Prototipo e modelo de referencia antes do plano: na Missao 16E, o prototipo
+  validado contra o modelo levou o plano a aprovacao em uma correcao.
+- Especificar o resultado, nao o mecanismo: decisoes que descrevem detalhes de
+  implementacao (busca binaria, ordem das passagens) envelhecem a cada
+  correcao e geram findings puramente textuais; criterios observaveis
+  (custo linear medido, numero de passagens, testes) bastam.
+- Atualizar plano e codigo no mesmo commit sempre que uma correcao mudar algo
+  que o plano descreve.
+- Testar complexidade pelo criterio declarado (n contra 2n, limite 3x) desde o
+  inicio, nao por uma variante.
+- Commits que alteram `ROADMAP.md` nunca sao somente de evidencias: incluir
+  esses commits no intervalo da proxima revisao.
+- Orcamento observado: 11 chamadas e 734.091 tokens; com estrutura unica desde
+  o inicio, a estimativa e de 3 a 4 chamadas (plano, candidato e um delta).
+
 ## Proxima acao
 
-Decisao do Product Owner. A correcao de linearidade e passagens esta no commit
-que registra este bloqueio, com gates verdes, e precisa de 1 chamada de
-revisao do delta `d22c996756d85f95b4eb459d9eb6255531771a7f..<commit deste
-registro>` (esforco `medium`) para o parecer final. Sem push, merge ou deploy.
+Decisao do Product Owner. O codigo do candidato
+`412367fa6270c87fe5b110ca97102778e9a76c87` foi aprovado estruturalmente; resta
+alinhar o texto das decisoes 10 e 11 do plano a implementacao, com revisao
+propria. Sem push, merge ou deploy.
