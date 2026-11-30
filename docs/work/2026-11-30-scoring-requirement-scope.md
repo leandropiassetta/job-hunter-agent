@@ -1,11 +1,11 @@
 # Escopo de requisitos no scoring
 
-- Status: `BLOCKED` (Missao 16): orcamento de 3 chamadas esgotado com o plano
-  ainda em `CHANGES_REQUESTED` (PLAN-003, ambiguidade de especificacao ja
-  corrigida no texto e nao revisada); implementacao nao iniciada no repositorio
+- Status: `READY_FOR_REVIEW` (Missao 16B); a Missao 16 terminou `BLOCKED` com
+  o orcamento de 3 chamadas esgotado e o plano em `CHANGES_REQUESTED`
 - Branch: `agent/saas-mvp`
 - Base: `afe7da4a13b780544ba7e0cea79c8fbf45014fb0`
-- Candidato atual: informado no handoff
+- Implementacao: `6458d5842940ee80cc3959d5bcdd1ef49dae9658`
+- Candidato atual: informado no handoff (commit que registra este handoff)
 - Ultimo SHA aprovado: nenhum neste incremento
 
 ## Objetivo e autorizacao
@@ -20,6 +20,15 @@ Corrigir SCORE-001 e SCORE-002, confirmados na Missao 15
   e recuperavel apos reiniciar a sessao. Nao autorizou alterar a ferramenta,
   novas camadas de orquestracao, reconciliar o plano V2, iniciar a 10B, push,
   merge ou deploy.
+- 2026-11-30 (Missao 16B): o Product Owner arbitrou PLAN-003 (secao 7 do
+  workflow) e autorizou implementar o plano atualizado em
+  `ccab31b48495e380593310bf2cde5d8e463b203d`, condicionado a confirmacao da
+  redacao e do comportamento na revisao independente do candidato; a
+  arbitragem nao equivale a aprovacao do Codex. Autorizou exatamente 2
+  chamadas adicionais (revisao do candidato, incluindo a redacao final de
+  PLAN-003 e o delta desde o ultimo plano revisado, e revisao das correcoes),
+  novo ledger preservando o historico das 3 chamadas anteriores, sem push,
+  merge ou deploy.
 - Os commits da Missao 15 (`ae29cc1`, `afe7da4`) nao foram publicados; a
   autorizacao da Missao 16 cobre a continuidade sobre eles, e a publicacao de
   ambos depende de autorizacao posterior.
@@ -27,6 +36,25 @@ Corrigir SCORE-001 e SCORE-002, confirmados na Missao 15
 ## Especificacao
 
 [Plano e criterios de aceite](../superpowers/plans/2026-11-30-scoring-requirement-scope.md).
+
+## Foco da revisao do candidato (chamada 4)
+
+Intervalo `5d11b3e189ff34f057b293868b4ec99726f1ba1f..<candidato>`: a redacao
+final de PLAN-003 (`ccab31b48495e380593310bf2cde5d8e463b203d`, arbitrada pelo
+Product Owner e ainda nao revisada) e a implementacao.
+
+1. Redacao de PLAN-003 (decisao 4 do plano): unidade, fronteira 12/13 e lista
+   sem qualificador; coerencia com a matriz e com `_overflows` em
+   `src/job_hunter/scoring/job_requirements.py`.
+2. Comportamento: `mention_strengths` e seus tres consumidores contra as
+   decisoes 2 a 9 e a matriz; testes em
+   `tests/unit/scoring/test_requirement_scope.py` (fronteiras com 11, 12 e 13
+   itens).
+3. Opcional nunca vira obrigatorio; negacoes e proibicoes nunca viram
+   evidencia; nenhuma propagacao entre oracoes ou secoes.
+4. Versionamento: `deterministic-scorer-4` em
+   `src/job_hunter/application/matching.py`, politica mantida na revisao 3,
+   invalidacao `ALGORITHM_CHANGED` (ADR-0012) e adendo na ADR-0022.
 
 ## Foco da revisao do plano (chamada 1)
 
@@ -41,8 +69,28 @@ Arquivos afetados: `src/job_hunter/scoring/job_requirements.py`,
 
 ## Gates
 
-Plano: `git diff --check`, ASCII e links relativos. Gates de codigo no
-candidato.
+Plano: `git diff --check`, ASCII e links relativos.
+
+Candidato (`6458d5842940ee80cc3959d5bcdd1ef49dae9658`, `.venv`, Python 3.12):
+
+- TDD: com os testes novos e o codigo anterior, 27 testes da API publica
+  falharam (matriz, ingles, fundamentos, impacto no scorer e versao do
+  algoritmo); `MentionStrength` ainda nao existia. Depois da implementacao,
+  todos passam.
+- `ruff check src tests`: sem ocorrencias;
+- `ruff format --check src tests`: 214 arquivos formatados;
+- `mypy src tests`: sem erros em 214 arquivos;
+- `pytest` com `JOB_HUNTER_REQUIRE_POSTGRES_TESTS=1` e o banco
+  `job_hunter_test`: 633 aprovados, 3 pulados (teste opcional do sandbox real
+  do Codex);
+- sonda de impacto da Missao 15 (dados ficticios): ingles em lista opcional
+  volta de 74 para 80 e `high_priority`, sem revisao humana, sem lacunas
+  obrigatorias falsas e com `recommended_despite_stack_difference` falso;
+- desempenho: oracao de 8.800 caracteres sem pontuacao abaixo de 0,4 s.
+
+Nao executados: `alembic upgrade head` e `alembic check` (sem migration nem
+modelo persistido); `sh -n` (nenhum script alterado); CI (depende do push, nao
+autorizado).
 
 ## Candidatos e pareceres
 
@@ -50,6 +98,7 @@ candidato.
 |---|---|---|---|
 | 1 (plano) | `afe7da4a13b780544ba7e0cea79c8fbf45014fb0..46f776aee3de517572203886b98f2c991acd773f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 `IMPORTANT`; versionamento (algoritmo 4, politica na revisao 3) aceito; 242 s; 76.226 tokens; 9 comandos |
 | 2 (plano, delta) | `46f776aee3de517572203886b98f2c991acd773f..550b68a5ad5665ec00f63fe9588a7c883a009b82` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 encerrados; PLAN-003 `IMPORTANT` novo; 94 s; 36.680 tokens; 2 comandos |
+| 4 (candidato, Missao 16B) | `5d11b3e189ff34f057b293868b4ec99726f1ba1f..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
 | 3 (plano, delta) | `550b68a5ad5665ec00f63fe9588a7c883a009b82..5d11b3e189ff34f057b293868b4ec99726f1ba1f` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: EXEC-001 encerrado; PLAN-003 aberto (unidade e fronteira da contagem ambiguas entre decisao e matriz); 57 s; 26.727 tokens; 3 comandos |
 
 Todas as respostas foram validadas pela ferramenta (`ACCEPTED`); `ACCEPTED`
@@ -62,11 +111,11 @@ recusa novas chamadas (3 de 3).
 
 | Id | Severidade | Evidencia | Disposicao |
 |---|---|---|---|
-| SCORE-001 | `IMPORTANT` | ver registro da Missao 15 | `PENDING` |
-| SCORE-002 | `MINOR` | ver registro da Missao 15 | `PENDING` |
+| SCORE-001 | `IMPORTANT` | ver registro da Missao 15 | corrigido em `6458d5842940ee80cc3959d5bcdd1ef49dae9658`; aguarda revisao do candidato |
+| SCORE-002 | `MINOR` | ver registro da Missao 15 | corrigido em `6458d5842940ee80cc3959d5bcdd1ef49dae9658`; aguarda revisao do candidato |
 | PLAN-001 | `IMPORTANT` | Prefixo herdado pela lista dominava qualificador local posterior (`Nice to have: Java, Python is required` deixava Python opcional); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
 | PLAN-002 | `IMPORTANT` | Modo de cabecalho atravessava secao sem `:` (`Responsibilities`); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
-| PLAN-003 | `IMPORTANT` | Chamada 2: limites de 600 caracteres e 12 itens faziam o 13o item de lista opcional virar requisito estruturado (reproduzido: `Nice to have: <13 itens>, Python` resultava `REQUIRED`). Chamada 3: unidade e fronteira da contagem ambiguas entre a decisao 4 e a matriz | rodada 1 em `5d11b3e189ff34f057b293868b4ec99726f1ba1f` (transbordo conservador `UNDETERMINED`); rodada 2, somente textual, no commit que registra este bloqueio (unidade, fronteira 12/13 e lista sem qualificador definidas); `PENDING` de revisao |
+| PLAN-003 | `IMPORTANT` | Chamada 2: limites de 600 caracteres e 12 itens faziam o 13o item de lista opcional virar requisito estruturado (reproduzido: `Nice to have: <13 itens>, Python` resultava `REQUIRED`). Chamada 3: unidade e fronteira da contagem ambiguas entre a decisao 4 e a matriz | rodada 1 em `5d11b3e189ff34f057b293868b4ec99726f1ba1f` (transbordo conservador `UNDETERMINED`); rodada 2, somente textual, em `ccab31b48495e380593310bf2cde5d8e463b203d` (unidade, fronteira 12/13 e lista sem qualificador definidas); arbitrado pelo Product Owner na Missao 16B; verificacao da redacao e do comportamento na chamada 4 |
 | EXEC-001 | `IMPORTANT` | Identificado pelo executor ao validar o rascunho contra a matriz: com qualificador local prevalecendo, `No experience with Java or Python is required.` tornaria Python obrigatorio | `FIXED 5d11b3e189ff34f057b293868b4ec99726f1ba1f`; encerrado pelo Codex na chamada 3 |
 
 ## Consumo
@@ -112,12 +161,21 @@ Baseline (Missao 15, revisao retrospectiva sem plano previo): 140.190 tokens,
   materiais; esforco `high` ficou reservado a primeira revisao do plano.
   Destino: `docs/CODEX_REVIEW.md` com DOC-001.
 - A validacao deterministica do `init` recusou um SHA completo digitado
-  incorretamente no registro antes de qualquer custo de modelo. Destino: este
-  registro (caso pontual).
+  incorretamente no registro antes de qualquer custo de modelo. Na Missao 16B
+  o mesmo erro se repetiu e foi corrigido conferindo todo SHA completo dos
+  registros com `git cat-file` antes do commit. Destino: este registro; a
+  conferencia pode virar gate documental se o Product Owner aprovar.
+- Uma chamada somente documental pode ser evitada quando a questao for
+  validavel com seguranca na revisao do candidato: a redacao final de PLAN-003
+  foi arbitrada e verificada junto com a implementacao. Destino: este registro;
+  mudancas gerais no protocolo dependem de aprovacao especifica.
 
 ## Proxima acao
 
-Decisao do Product Owner. Opcoes tecnicas, em ordem de recomendacao:
+Chamada 4: revisao do candidato (esforco `high`, codigo de scoring). Com
+`CHANGES_REQUESTED`, corrigir os findings confirmados e usar a chamada 5 para o
+delta (esforco `medium`). Opcoes apresentadas ao Product Owner ao fim da
+Missao 16 (escolhida a 2):
 
 1. Autorizar novo ledger com 3 chamadas: delta do plano (PLAN-003, somente
    texto), candidato e delta do candidato.
