@@ -26,7 +26,8 @@ imediatamente antes e depois dela. Consequencias confirmadas:
    por `technology_evidence`, `has_job_fundamental` e
    `requests_advanced_english`. Nenhum consumidor reimplementa escopo.
 2. **Classes de ocorrencia.** `EXCLUDED` (proibicao explicita), `NOT_REQUIRED`
-   (ausencia de obrigatoriedade), `OPTIONAL`, `MENTIONED` e `REQUIRED`.
+   (ausencia de obrigatoriedade), `UNDETERMINED` (lista alem do alcance
+   analisado, decisao 4), `OPTIONAL`, `MENTIONED` e `REQUIRED`.
    Precedencia dentro da ocorrencia: proibicao, ausencia de obrigatoriedade,
    opcional, obrigatorio, mencao.
 3. **Ausencia de obrigatoriedade versus proibicao.** Ambas retiram a
@@ -64,9 +65,21 @@ imediatamente antes e depois dela. Consequencias confirmadas:
      o prefixo anterior. Exemplos: `Nice to have: Java, Python is required`
      torna Java opcional e Python obrigatorio; `We do not use Java, Python
      required` exclui Java e torna Python obrigatorio.
-   - Cada ocorrencia inspeciona no maximo 600 caracteres antes e depois e
-     listas de ate 12 itens, o que basta para um qualificador com lista e
-     mantem o custo linear.
+   - **`No <noun> ... is required` (forma de negacao por determinante).** Em
+     `No experience with Java or Python is required` e na forma partida, o
+     `required` de fechamento e o predicado da propria negacao e nunca conta
+     como qualificador obrigatorio.
+   - **Alcance e transbordo (PLAN-003).** Por desempenho, cada ocorrencia
+     inspeciona no maximo 600 caracteres antes e depois e listas de ate 12
+     itens; os limites nao mudam a semantica de lista em listas menores. Quando
+     a lista ao redor do termo pode ultrapassar esse alcance (12 ou mais itens
+     simples contados por divisao linear nos separadores, ou lista que chega a
+     borda da janela), a ocorrencia sem qualificador local e `UNDETERMINED`:
+     nao conta como requisito, indicio de stack, aderencia, fundamento ou
+     ingles, e o padrao estruturado nunca a promove. Nesse caso um `required`
+     de fechamento tambem nao e considerado, pois pode ser o predicado de uma
+     negacao fora do alcance. Qualificadores de abertura locais continuam
+     valendo.
 5. **Cabecalhos em requisitos estruturados.** Em `job.requirements`, um item
    sem termo reconhecido que seja somente um cabecalho conhecido (com ou sem
    `:`) define o modo dos itens seguintes ate o proximo cabecalho:
@@ -136,6 +149,11 @@ imediatamente antes e depois dela. Consequencias confirmadas:
 | `We do not use Java, Python required` | Java excluido; Python obrigatorio |
 | `Nao utilizamos Java, Python obrigatorio` (acentuado no texto real) | Java excluido; Python obrigatorio |
 | `Nice to have: Java, Python is required, Go` | Go nao herda o opcional (somente mencao) |
+| `Nice to have:`, `No experience with` ou `We do not use` + 12 itens + `Python` | Python opcional, sem obrigatoriedade ou excluido |
+| os mesmos prefixos + 13 ou 30 itens + `Python` (estruturado) | Python `UNDETERMINED`; nunca requisito nem indicio |
+| `Nice to have:` + itens que somam mais de 600 caracteres + `Python` | Python `UNDETERMINED` |
+| `Python, <13 itens> are not required` (estruturado) | Python `UNDETERMINED` |
+| `No experience with <13 itens> or Python is required.` | Python `UNDETERMINED`, nao obrigatorio |
 | `Nice to have:` na descricao seguido de linha `Kotlin` | Kotlin somente mencao, nunca obrigatorio |
 | `Required: Java`; `Requisitos obrigatorios: Python, Django`; `Python is a must` | obrigatorios |
 | `Nice to have: Kotlin, advanced English.` | sem risco de ingles nem revisao |
@@ -147,7 +165,7 @@ imediatamente antes e depois dela. Consequencias confirmadas:
    falso nao ocorrem.
 3. Todos os testes existentes continuam validos, exceto a assercao da versao do
    algoritmo, atualizada para `deterministic-scorer-4`.
-4. Teste de desempenho com oracao longa.
+4. Teste de desempenho com oracao longa sem pontuacao (abaixo de 2 s).
 5. Gates completos: `ruff check`, `ruff format --check`, `mypy`, `pytest` com
    PostgreSQL obrigatorio. Sem migration.
 6. Documentacao: adendo na ADR-0022, limitacoes da 10A atualizadas no

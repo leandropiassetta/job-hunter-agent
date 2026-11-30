@@ -1,6 +1,6 @@
 # Escopo de requisitos no scoring
 
-- Status: `PLAN_REVIEW` (Missao 16)
+- Status: `PLAN_REVIEW` (Missao 16, rodada 3 do plano)
 - Branch: `agent/saas-mvp`
 - Base: `afe7da4a13b780544ba7e0cea79c8fbf45014fb0`
 - Candidato atual: informado no handoff
@@ -47,7 +47,8 @@ candidato.
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
 | 1 (plano) | `afe7da4a13b780544ba7e0cea79c8fbf45014fb0..46f776aee3de517572203886b98f2c991acd773f` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 `IMPORTANT`; versionamento (algoritmo 4, politica na revisao 3) aceito; 242 s; 76.226 tokens; 9 comandos |
-| 2 (plano, delta) | `46f776aee3de517572203886b98f2c991acd773f..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+| 2 (plano, delta) | `46f776aee3de517572203886b98f2c991acd773f..550b68a5ad5665ec00f63fe9588a7c883a009b82` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: PLAN-001 e PLAN-002 encerrados; PLAN-003 `IMPORTANT` novo; 94 s; 36.680 tokens; 2 comandos |
+| 3 (plano, delta) | `550b68a5ad5665ec00f63fe9588a7c883a009b82..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
@@ -55,8 +56,10 @@ candidato.
 |---|---|---|---|
 | SCORE-001 | `IMPORTANT` | ver registro da Missao 15 | `PENDING` |
 | SCORE-002 | `MINOR` | ver registro da Missao 15 | `PENDING` |
-| PLAN-001 | `IMPORTANT` | Prefixo herdado pela lista dominava qualificador local posterior (`Nice to have: Java, Python is required` deixava Python opcional); reproduzido pelo executor no rascunho | corrigido no plano (decisao 4, qualificador local prevalece) e na matriz; revisao do delta na chamada 2 |
-| PLAN-002 | `IMPORTANT` | Modo de cabecalho atravessava secao sem `:` (`Responsibilities`); reproduzido pelo executor no rascunho | corrigido no plano (decisao 5, cabecalhos neutros com e sem `:` em ingles e portugues) e na matriz; revisao do delta na chamada 2 |
+| PLAN-001 | `IMPORTANT` | Prefixo herdado pela lista dominava qualificador local posterior (`Nice to have: Java, Python is required` deixava Python opcional); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
+| PLAN-002 | `IMPORTANT` | Modo de cabecalho atravessava secao sem `:` (`Responsibilities`); reproduzido pelo executor no rascunho | `FIXED 550b68a5ad5665ec00f63fe9588a7c883a009b82`; encerrado pelo Codex na chamada 2 |
+| PLAN-003 | `IMPORTANT` | Limites de 600 caracteres e 12 itens faziam o 13o item de lista opcional virar requisito estruturado; reproduzido pelo executor (`Nice to have: <13 itens>, Python` resultava `REQUIRED`) | corrigido no plano (decisao 4: transbordo conservador `UNDETERMINED`, contagem linear) e na matriz; revisao do delta na chamada 3 |
+| EXEC-001 | `IMPORTANT` | Identificado pelo executor ao validar o rascunho contra a matriz: com qualificador local prevalecendo, `No experience with Java or Python is required.` tornaria Python obrigatorio | corrigido no plano (decisao 4: `required` de fechamento e predicado da negacao `No <noun>`); revisao do delta na chamada 3 |
 
 ## Consumo
 
@@ -66,9 +69,12 @@ Baseline (Missao 15, revisao retrospectiva sem plano previo): 140.190 tokens,
 | Chamada | Escopo | Tokens | Duracao | Comandos | Economia observada |
 |---|---|---|---|---|---|
 | 1 | plano (documento) com foco nos arquivos afetados | 76.226 | 242 s | 9 | foco dirigido evitou exploracao ampla; nao equivalente ao baseline (plano versus codigo historico) |
+| 2 | delta do plano, esforco `medium` | 36.680 | 94 s | 2 | revisao incremental do delta custou 48% dos tokens da chamada 1 e ainda encontrou finding material |
 
 ## Proxima acao
 
-Chamada 2: revisao do delta do plano (PLAN-001 e PLAN-002). Esforco `medium`:
-delta pequeno e localizado, com a chamada 3 reservada para o candidato em
-esforco `high`. Sem `APPROVED` do plano, a implementacao nao e submetida.
+Chamada 3, ultima do orcamento: revisao do delta do plano (PLAN-003 e
+EXEC-001), esforco `medium`, conforme a autorizacao que permite usar a terceira
+chamada para correcao do plano. Com `APPROVED`, implementar por TDD e executar os
+gates; a revisao do candidato exigira nova autorizacao de chamadas. Sem
+`APPROVED`, a missao para em `BLOCKED`.
