@@ -188,6 +188,16 @@ def _items(count: int) -> str:
         (f"{_items(6)}, Python, {_items(5)}", MentionStrength.REQUIRED),
         (f"{_items(6)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
         (f"{_items(12)}, Python, tool99", MentionStrength.UNDETERMINED),
+        # Under overflow only a local qualifier counts; inherited ones may be incomplete.
+        (f"Nice to have: {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
+        (f"Requirements: {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
+        (f"No experience with {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
+        (f"We do not use {_items(7)}, Python, {_items(6)}", MentionStrength.UNDETERMINED),
+        # 5 plain parts before (the first item shares the qualifier part) and 6 after.
+        (f"Nice to have: {_items(6)}, Python, {_items(6)}", MentionStrength.OPTIONAL),
+        (f"Requirements: {_items(6)}, Python, {_items(6)}", MentionStrength.REQUIRED),
+        (f"Nice to have: Python, {_items(12)}", MentionStrength.OPTIONAL),
+        (f"We do not use Python, {_items(12)}", MentionStrength.EXCLUDED),
         # Under overflow a closing "required" may belong to an unseen negation.
         (f"Nice to have: {_items(13)}, Python is required", MentionStrength.UNDETERMINED),
         (f"No experience with {_items(12)} or Python is required.", MentionStrength.NOT_REQUIRED),

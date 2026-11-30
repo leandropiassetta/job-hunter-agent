@@ -312,10 +312,11 @@ def _classify(clause: str, pattern: re.Pattern[str]) -> Iterator[MentionStrength
                 continue
             if (reach := _closing_reach(closing, after)) is not None:
                 found[reach].add(strength)
-        qualifiers = found[_Reach.LOCAL] or found[_Reach.INHERITED]
-        if not qualifiers and overflow:
+        # Under overflow an inherited qualifier may be incomplete: only a local one counts.
+        if overflow and not found[_Reach.LOCAL]:
             yield MentionStrength.UNDETERMINED
             continue
+        qualifiers = found[_Reach.LOCAL] or found[_Reach.INHERITED]
         yield next((item for item in _PRECEDENCE if item in qualifiers), MentionStrength.MENTIONED)
 
 
