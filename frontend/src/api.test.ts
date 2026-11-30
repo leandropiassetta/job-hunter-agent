@@ -47,6 +47,7 @@ describe("unknown outcomes keep the request id for a safe retry", () => {
     ["503 around the commit", () => Promise.resolve(status(503, "operational store is unavailable"))],
     ["2xx with a malformed body", () => Promise.resolve(new Response('{"created":', { status: 200 }))],
     ["2xx with an empty body", () => Promise.resolve(new Response("", { status: 200 }))],
+    ["unexpected 204", () => Promise.resolve(new Response(null, { status: 204 }))],
   ])("evaluation after %s", async (_name, first) => {
     const fetchMock = vi.fn().mockImplementationOnce(first).mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
     vi.stubGlobal("fetch", fetchMock);
@@ -88,6 +89,57 @@ describe("unknown outcomes keep the request id for a safe retry", () => {
     await api.recordApplication("opportunity-1", "posting-1", "2026-11-30T12:00:00Z", "Outra nota");
 
     expect(requestIds(fetchMock)).toEqual(["request-1", "request-1", "request-2"]);
+  });
+});
+
+describe("response contract per operation", () => {
+  it.each([
+    ["decision", (api: ApiClient) => api.setDecision("opportunity-1", "saved", 0)],
+    ["application", (api: ApiClient) => api.recordApplication("opportunity-1", "posting-1", "2026-11-30T12:00:00Z", null)],
+    ["profile", (api: ApiClient) =>
+      api.saveProfile({
+        display_name: null,
+        resume: {
+          candidate_name: "Pessoa Ficticia",
+          location: {},
+          experiences: [],
+          education: [],
+          skills: [],
+          languages: [],
+        },
+        preferences: {} as never,
+      })],
+    ["pasted job", (api: ApiClient) =>
+      api.importJob({
+        original_url: null,
+        job: {
+          availability: "open",
+          title: "Vaga Ficticia",
+          company: "Empresa Ficticia",
+          work_mode: "unknown",
+          contract_type: "unknown",
+          seniority: "unknown",
+          description: "Descricao ficticia.",
+          requirements: [],
+        },
+      })],
+  ])("treats an unexpected 204 to the %s mutation as an unknown outcome", async (_name, call) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const failure = await call(client()).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(TransportError);
+    expect(isOutcomeUnknown(failure)).toBe(true);
+  });
+
+  it("treats an unexpected 204 to a read as a communication failure", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const failure = await client().session().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(TransportError);
+    expect(isOutcomeUnknown(failure)).toBe(false);
+  });
+
+  it("accepts the 204 of the logout", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    await expect(client().logout()).resolves.toBeNull();
   });
 });
 

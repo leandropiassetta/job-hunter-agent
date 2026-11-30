@@ -68,8 +68,13 @@ interface Answer {
   status: number;
   ok: boolean;
   payload: unknown;
+  // No body at all, or a body that is not JSON.
+  empty: boolean;
   malformed: boolean;
 }
+
+/** What a successful answer must carry: a JSON document, or nothing (logout). */
+type Expected = "json" | "empty";
 
 /**
  * The only network primitive of the SPA: every request, including the
@@ -85,9 +90,9 @@ async function send(path: string, init: RequestInit, timeoutMs: number): Promise
       credentials: "same-origin",
       signal: AbortSignal.timeout(timeoutMs),
     });
-    const text = response.status === 204 ? "" : await response.text();
+    const text = await response.text();
     let payload: unknown = null;
-    let malformed = response.status !== 204 && !text;
+    let malformed = false;
     if (text) {
       try {
         payload = JSON.parse(text);
@@ -95,7 +100,7 @@ async function send(path: string, init: RequestInit, timeoutMs: number): Promise
         malformed = true;
       }
     }
-    return { status: response.status, ok: response.ok, payload, malformed };
+    return { status: response.status, ok: response.ok, payload, empty: !text, malformed };
   } catch {
     throw new TransportError(!SAFE_METHODS.has(method));
   }
@@ -134,7 +139,11 @@ export class ApiClient {
     private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
   ) {}
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    expected: Expected = "json",
+  ): Promise<T> {
     const method = (init.method ?? "GET").toUpperCase();
     const headers = new Headers(init.headers);
     if (this.mode === "local" && this.token) {
@@ -158,7 +167,11 @@ export class ApiClient {
         mutation && answer.status >= 500,
       );
     }
-    if (answer.malformed) throw new TransportError(mutation);
+    // A success without the contracted JSON (204, empty or malformed body) is
+    // not a confirmation: for a mutation its outcome is unknown.
+    if (expected === "json" && (answer.empty || answer.malformed)) {
+      throw new TransportError(mutation);
+    }
     return answer.payload as T;
   }
 
@@ -254,7 +267,7 @@ export class ApiClient {
   }
 
   logout(): Promise<unknown> {
-    return this.request("/api/v1/auth/logout", { method: "POST" });
+    return this.request("/api/v1/auth/logout", { method: "POST" }, "empty");
   }
 }
 

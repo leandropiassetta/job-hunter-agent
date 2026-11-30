@@ -39,8 +39,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: concluir a 20B (chamada 6, autorizada com 20B ate 6 chamadas
-  e lote ate 26, dirigida a F20B-012). Apos
+- Proxima acao: 20B bloqueada com orcamento de 6 chamadas esgotado e o caso
+  do 204 de F20B-012 corrigido sem revisao; aguarda decisao do Product Owner.
+  Apos
   `APPROVED`, push e CI verde, seguir para 20C, 20D, 20E e 20F sem nova
   autorizacao entre incrementos concluidos.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
