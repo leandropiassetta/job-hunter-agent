@@ -9,11 +9,11 @@ items that follow it.
 """
 
 import re
-from bisect import bisect_left, bisect_right
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from functools import lru_cache
+from heapq import merge
 
 from job_hunter.config.models import SignalRule, TechnologyScoring
 from job_hunter.domain.models import JobPosting
@@ -219,15 +219,16 @@ def _qualifier_spans(
 ) -> dict[int, tuple[int, _Opening | None, _Closing | None]]:
     """Qualifier spans by start, merging overlapping opening and closing matches."""
 
-    found: list[tuple[int, int, _Opening | None, _Closing | None]] = []
+    openings: list[tuple[int, int, _Opening | None, _Closing | None]] = []
+    closings: list[tuple[int, int, _Opening | None, _Closing | None]] = []
     for match in _OPENING.finditer(clause):
         family = next(name[2:] for name, value in match.groupdict().items() if value)
-        found.append((match.start(), match.end(), _Opening(_STRENGTHS[family], family), None))
+        openings.append((match.start(), match.end(), _Opening(_STRENGTHS[family], family), None))
     for match in _CLOSING.finditer(clause):
         family = next(
             name[2:] for name, value in match.groupdict().items() if value and name[:2] == "c_"
         )
-        found.append(
+        closings.append(
             (
                 match.start(),
                 match.end(),
@@ -239,19 +240,17 @@ def _qualifier_spans(
                 ),
             )
         )
-    term_starts = [start for start, _ in terms]
-    term_ends = [end for _, end in terms]
-
-    def overlaps_term(start: int, end: int) -> bool:
-        # Terms do not overlap each other, so their starts and ends are both sorted.
-        first = bisect_right(term_ends, start)
-        return first < len(term_starts) and term_starts[first] < end
-
-    found = [item for item in found if not overlaps_term(item[0], item[1])]
-    found.sort(key=lambda item: (item[0], -item[1]))
     merged: dict[int, tuple[int, _Opening | None, _Closing | None]] = {}
     last_start = -1
-    for start, end, opening, closing in found:
+    term = 0
+    # Both match streams and the terms are already ordered: one linear merge.
+    for start, end, opening, closing in merge(
+        openings, closings, key=lambda item: (item[0], -item[1])
+    ):
+        while term < len(terms) and terms[term][1] <= start:
+            term += 1
+        if term < len(terms) and terms[term][0] < end:
+            continue  # a qualifier never overlaps a term occurrence
         if last_start >= 0 and start < merged[last_start][0]:
             previous_end, previous_opening, previous_closing = merged[last_start]
             merged[last_start] = (
@@ -271,7 +270,9 @@ def _structure(clause: str, pattern: re.Pattern[str]) -> list[_Element]:
     term_spans = [(match.start(), match.end()) for match in pattern.finditer(clause)]
     term_ends = dict(term_spans)
     qualifiers = _qualifier_spans(clause, term_spans)
-    boundaries = sorted({*term_ends, *qualifiers})
+    # Terms and qualifiers are disjoint and ordered: their starts merge linearly.
+    boundaries = list(merge(term_ends, qualifiers))
+    cursor = 0
     elements: list[_Element] = []
 
     def segment() -> _Element:
@@ -293,8 +294,9 @@ def _structure(clause: str, pattern: re.Pattern[str]) -> list[_Element]:
             position = end
             continue
         # A token never crosses the start of a term or qualifier.
-        index = bisect_left(boundaries, position + 1)
-        limit = boundaries[index] if index < len(boundaries) else len(clause)
+        while cursor < len(boundaries) and boundaries[cursor] <= position:
+            cursor += 1
+        limit = boundaries[cursor] if cursor < len(boundaries) else len(clause)
         token = _TOKEN.match(clause, position, limit)
         assert token is not None and token.end() > position
         text = token[0]
@@ -323,23 +325,7 @@ def _classify(clause: str, pattern: re.Pattern[str]) -> Iterator[MentionStrength
     elements = _structure(clause, pattern)
     count = len(elements)
 
-    # Left to right: the opening qualifier reaching the start of each segment.
-    openings: dict[int, tuple[_Opening, bool]] = {}
-    for index, element in enumerate(elements):
-        if element.kind is not _Kind.SEGMENT or index == 0:
-            continue
-        previous = elements[index - 1]
-        if previous.kind is _Kind.QUALIFIER and previous.opening is not None:
-            openings[index] = (previous.opening, True)
-        elif (
-            previous.kind is _Kind.SEPARATOR
-            and index >= 2
-            and _is_item(elements[index - 2])
-            and index - 2 in openings
-        ):
-            openings[index] = (openings[index - 2][0], False)
-
-    # Right to left: the closing qualifier reaching the end of each segment, the
+    # Pass 1, right to left: the closing qualifier reaching the end of each segment, the
     # connectors crossed on the way, and whether a noun ends the list.
     closings: dict[int, tuple[_Closing, bool, tuple[str, ...]]] = {}
     noun_end: dict[int, bool] = {}
@@ -373,9 +359,23 @@ def _classify(clause: str, pattern: re.Pattern[str]) -> Iterator[MentionStrength
                     closings[index] = (reached, False, connector + crossed)
                 noun_end[index] = noun_end[index] or noun_end.get(index + 2, False)
 
+    # Pass 2, left to right: the opening qualifier reaching the start of each
+    # segment (it depends only on segments already visited), then classification.
+    openings: dict[int, tuple[_Opening, bool]] = {}
     for index, element in enumerate(elements):
         if element.kind is not _Kind.SEGMENT:
             continue
+        previous = elements[index - 1] if index else None
+        if previous is not None and previous.kind is _Kind.QUALIFIER and previous.opening:
+            openings[index] = (previous.opening, True)
+        elif (
+            previous is not None
+            and previous.kind is _Kind.SEPARATOR
+            and index >= 2
+            and _is_item(elements[index - 2])
+            and index - 2 in openings
+        ):
+            openings[index] = (openings[index - 2][0], False)
         last = len(element.words) - 1
         for position in element.terms:
             local: set[MentionStrength] = set()

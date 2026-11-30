@@ -376,15 +376,15 @@ def test_cost_grows_linearly_with_the_clause() -> None:
     def elapsed(repeats: int) -> float:
         clause = "Nice to have: " + "kotlin, " * repeats + "python"
         best = float("inf")
-        for _ in range(3):
+        for _ in range(5):
             started = time.perf_counter()
             list(mention_strengths([clause], pattern, structured=True))
             best = min(best, time.perf_counter() - started)
         return best
 
     elapsed(100)
-    small, large = elapsed(2000), elapsed(8000)
+    small, large = elapsed(4000), elapsed(8000)
 
-    # Four times the input: linear cost grows about 4x, quadratic about 16x.
+    # Plan criterion 4: doubling the input at most triples the time.
     assert large < 0.5
-    assert large < 8 * small + 0.02
+    assert large < 3 * small
