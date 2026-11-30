@@ -82,3 +82,28 @@ reais:
   e aplica as preferencias de remoto e revisao de localidade por usuario.
 - A revisao 2 permanece no historico. A configuracao local deve adotar uma
   revisao inedita ao incorporar as regras novas.
+
+## Algoritmo 4 (escopo de requisitos)
+
+Corrige SCORE-001 e SCORE-002 da revisao retrospectiva
+([registro](../work/2026-11-30-scoring-retrospective-review.md)), conforme o
+[plano](../superpowers/plans/2026-11-30-scoring-requirement-scope.md).
+
+- Um classificador unico interpreta tecnologias, fundamentos e exigencia de
+  ingles. Cada ocorrencia e excluida (proibicao explicita), sem
+  obrigatoriedade, indeterminada, opcional, mencionada ou obrigatoria; somente
+  as tres ultimas sao evidencia, e somente mencao e obrigatoriedade indicam a
+  stack.
+- Qualificadores alcancam a lista coordenada que abrem ou fecham, nunca outra
+  oracao; o qualificador junto ao termo prevalece sobre o herdado. Em
+  requisitos estruturados, um item de cabecalho define o padrao dos itens
+  seguintes, e cabecalhos neutros conhecidos restauram o padrao obrigatorio.
+- O alcance e limitado a 12 itens intermediarios e 600 caracteres por
+  desempenho; listas que podem exceder esse alcance ficam indeterminadas e
+  nunca viram requisito.
+- O vocabulario de qualificadores e parte do algoritmo, nao regra configuravel:
+  o algoritmo passa a `deterministic-scorer-4` e a politica permanece na
+  revisao 3. A invalidacao por `ALGORITHM_CHANGED` (ADR-0012) reavalia os
+  matches em avaliacoes novas, preservando o historico.
+- Penalizar quem possui uma tecnologia proibida exigiria regra de politica nova
+  e nao faz parte desta decisao.

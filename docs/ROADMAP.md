@@ -693,7 +693,11 @@ Limitacoes conhecidas:
 - "go" em minuscula nao e detectado como tecnologia; requisitos em texto livre
   fora dos formatos reconhecidos precisam de revisao;
 - `default_country_code` por fonte esta adiado, por falta de proveniencia por campo;
-- a lista de cidades cobre regioes selecionadas, nao todo o Brasil.
+- a lista de cidades cobre regioes selecionadas, nao todo o Brasil;
+- (algoritmo 4) cabecalhos da descricao nao se propagam entre linhas, porque a
+  conversao HTML do Greenhouse separa cada elemento, inclusive negrito inline;
+  um cabecalho desconhecido sem `:` em requisitos estruturados mantem o modo
+  anterior; listas com mais de 12 itens intermediarios ficam indeterminadas.
 
 #### Etapa 10B - API JSON e SPA
 

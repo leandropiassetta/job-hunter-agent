@@ -39,9 +39,9 @@ def _score(
     return DeterministicScorer().score(job, candidate, rules, evaluated_at=reference_time)
 
 
-def test_example_policy_is_revision_three_and_algorithm_three(rules: BusinessRules) -> None:
+def test_example_policy_is_revision_three_and_algorithm_four(rules: BusinessRules) -> None:
     assert rules.revision == 3
-    assert ALGORITHM_VERSION == "deterministic-scorer-3"
+    assert ALGORITHM_VERSION == "deterministic-scorer-4"
 
 
 def test_florianopolis_hybrid_without_state_uses_accepted_region(
