@@ -676,7 +676,7 @@ as Etapas 10E e 10G como gates humanos. Nenhuma conta externa e criada antes da
 aprovacao da 10G.
 
 Sequencia (ADR-0023, D1): 10A, 10B, 10B2, 10B3, 10C, 10D, 10E, acompanhamento
-manual (D5), 10F, 10G. A descoberta real de fontes (D11) segue 10D e depende de
+manual (D5), 10F, 10G; validacao manual autorizada pode ser antecipada. A descoberta real de fontes (D11) segue 10D e depende de
 ADR propria.
 
 Entregas de valor (ADR-0023): rotulos sobre estas etapas, cada uma em um unico
@@ -691,7 +691,8 @@ rotulo, sem criar etapas novas.
 
 Beta e lancamento (ADR-0023): beta experimental local apos 10E, somente em
 loopback e sem cobranca; beta hospedado com convidados somente apos 10F e ADR de
-infraestrutura com aprovacao especifica de alternativa, provedor e custos;
+infraestrutura com aprovacao especifica de alternativa, provedor e custos, sem
+cobranca;
 lancamento comercial amplo apos 10G, acompanhamento manual, decisao de preco
 apoiada na pesquisa comercial (D10) e aprovacao especifica de pagamentos.
 
@@ -830,8 +831,9 @@ Criterios de aceite:
 **Status:** planejada (ADR-0023, D5), apos 10E e antes do lancamento comercial
 amplo.
 
-Escopo: registro manual simplificado de retornos e entrevistas pelo usuario, sem
-inferencia automatica e sem maquina detalhada de etapas seletivas.
+Escopo: acompanhamento manual simplificado, com registro de retornos e
+entrevistas pelo usuario, sem inferencia automatica e sem maquina detalhada de
+etapas seletivas; entregue antes do lancamento comercial amplo.
 
 #### Etapa 10F - Endurecimento para cadastro aberto
 
@@ -938,17 +940,18 @@ So sera considerado depois de evidencias operacionais, revisao de seguranca e au
 
 Escopo: estimativas de fontes permitidas com proveniencia, moeda, periodo,
 regime, localidade, data, confianca e incerteza; independentes da pretensao e
-do salario anunciado.
+do salario anunciado; nunca coleta protegida.
 
 ### Live View
 
 **Status:** evolucao posterior ao MVP (ADR-0023, D4), dependente do navegador
-remoto e da Etapa 14.
+remoto.
 
 ### Monetizacao
 
-**Status:** planejada (ADR-0023, D10), apos evidencia de valor; pagamentos e
-cobranca exigem aprovacao especifica.
+**Status:** planejada (ADR-0023, D10), apos evidencia de valor. A pesquisa
+comercial esta autorizada desde ja, sem cobranca e sem contato externo nao
+autorizado; pagamentos, contratacao e cobranca exigem aprovacao especifica.
 
 ## Evolucao posterior
 

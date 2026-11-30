@@ -1,6 +1,6 @@
 # Reconciliacao normativa da V2 (20A)
 
-- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; plano aprovado na chamada 2)
+- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; delta da chamada 3)
 - Branch: `agent/saas-mvp`
 - Base: `7650084cce9c5bd68bb982b6550bfba14fbf8337` (publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -38,13 +38,21 @@ secao no roadmap; `README` sem estado, runbooks nem versao obsoleta; nenhuma
 versao de scoring anterior ao algoritmo 4 como vigente; `AGENTS.md` com 2 regras
 reformuladas e 1 acrescentada, nenhuma removida. Somente documentos alterados.
 
+Causa estrutural de F20A-004 a F20A-008 (recorrente desde F19B-008): a
+validacao conferia a presenca do identificador da decisao (`D5`), nao o seu
+conteudo. Para a chamada 4, um verificador de conteudo confere as frases
+obrigatorias de cada decisao em cada destino exigido pelo plano, os gates de beta
+e lancamento e verificacoes negativas (Live View sem dependencia da Etapa 14,
+`README` sem reavaliacao automatica): sem erros.
+
 ## Candidatos e pareceres
 
 | Chamada | Intervalo | Modelo e esforco | Parecer |
 |---|---|---|---|
 | 1 (plano) | `7650084cce9c5bd68bb982b6550bfba14fbf8337..03d4ab0aee619961d2ee8707902b82d15839093c` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20A-001 a F20A-003 `IMPORTANT`; 199 s; 74.786 tokens; 32 comandos; resposta revalidada |
 | 2 (plano, delta) | `03d4ab0aee619961d2ee8707902b82d15839093c..f90c9aad699470a1246a4815ffe962b45d11330a` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `APPROVED`: F20A-001 a F20A-003 resolvidos; 77 s; 45.883 tokens; 4 comandos; resposta revalidada |
-| 3 (candidato) | `f90c9aad699470a1246a4815ffe962b45d11330a..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 3 (candidato) | `f90c9aad699470a1246a4815ffe962b45d11330a..2fd158a28adcc014911c1e7d30a845c331798a0c` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: gates mecanicos reproduzidos; F20A-004 a F20A-008 `IMPORTANT`; 292 s; 111.867 tokens; 14 comandos; resposta revalidada |
+| 4 (candidato, delta) | `2fd158a28adcc014911c1e7d30a845c331798a0c..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
 
 ## Findings
 
@@ -52,8 +60,13 @@ reformuladas e 1 acrescentada, nenhuma removida. Somente documentos alterados.
 |---|---|---|---|
 | F20A-001 | `IMPORTANT` | Entregas de valor sem alocacao unica (descoberta real e acompanhamento dentro e fora de 10B a 10E) | `FIXED f90c9aad699470a1246a4815ffe962b45d11330a` (tabela de rotulos com cada etapa canonica uma unica vez); encerrado pelo Codex na chamada 2 |
 | F20A-002 | `IMPORTANT` | Beta sem gates operacionais | `FIXED f90c9aad699470a1246a4815ffe962b45d11330a` (beta local, beta hospedado (10F e ADR de infraestrutura aprovada) e lancamento comercial amplo); encerrado pelo Codex na chamada 2 |
+| F20A-004 | `IMPORTANT` | Live View recebeu dependencia da Etapa 14 nao autorizada | corrigido: dependencia removida do ADR-0023 e do roadmap |
+| F20A-005 | `IMPORTANT` | Roadmap sem condicoes de D1, beta hospedado, D10 e D12 | corrigido: antecipacao da validacao manual, beta hospedado sem cobranca, pesquisa comercial e aprovacoes de D10, proibicao de coleta protegida |
+| F20A-006 | `IMPORTANT` | `PRODUCT_SPEC` com D8 e D9 incompletos | corrigido: revalidacao antes do envio, envio incerto nao repetido, parada em CAPTCHA, MFA e login |
+| F20A-007 | `IMPORTANT` | `PRODUCT_SPEC` sem o limite de D5 antes do lancamento comercial amplo | corrigido |
+| F20A-008 | `IMPORTANT` | `README` afirmava reavaliacao automatica | corrigido: invalidacao e reavaliacao por comandos one-shot; feed continuo planejado |
 | F20A-003 | `IMPORTANT` | D1 a D12 formalizadas de forma generica | `FIXED f90c9aad699470a1246a4815ffe962b45d11330a` (tabela com o conteudo normativo e o destino de cada decisao); encerrado pelo Codex na chamada 2 |
 
 ## Proxima acao
 
-Chamada 3: revisao do candidato (esforco `high`: ADR e regras normativas).
+Chamada 4, ultima de 20A: revisao do delta (esforco `medium`).

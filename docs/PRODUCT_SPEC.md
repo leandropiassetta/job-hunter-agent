@@ -102,7 +102,7 @@ novo incremento.
 12. Monitorar fontes com agenda, estado de sincronizacao e cache configuraveis.
 13. Aprender com sucessos e falhas de navegacao sem autoalterar politicas persistentes.
 14. Coletar feedback para calibrar futuramente a probabilidade de entrevista.
-15. Apoiar candidaturas de forma controlada somente em fases posteriores, com submissao apenas por autorizacao especifica vinculada ao payload exato (ADR-0023, D8 e D9).
+15. Apoiar candidaturas de forma controlada somente em fases posteriores: submissao apenas por autorizacao especifica vinculada ao payload exato e revalidada imediatamente antes do envio; envio incerto nunca e repetido; a execucao para e devolve ao usuario diante de CAPTCHA, MFA, login ou outro controle de acesso, que nunca e contornado (ADR-0023, D8 e D9).
 16. Receber curriculo em PDF ou DOCX com extracao local e confirmacao pelo usuario antes de criar uma versao (ADR-0023, D6).
 
 ### 3.1 Modelo SaaS central e multiusuario
@@ -432,7 +432,7 @@ O produto deve manter tres referencias independentes:
 
 Nenhuma dessas referencias substitui outra. Divergencia ou ausencia salarial nao elimina automaticamente uma vaga.
 
-Estimativas de mercado vem somente de fontes permitidas, com proveniencia, moeda, periodo, regime, localidade, data, confianca e incerteza explicitas, e nao bloqueiam o MVP (ADR-0023, D12). O sistema nao deve raspar areas protegidas nem apresentar estimativas como valores oferecidos pela empresa.
+Estimativas de mercado vem somente de fontes permitidas, com proveniencia, moeda, periodo, regime, localidade, data, confianca e incerteza explicitas, e nao bloqueiam o MVP (ADR-0023, D12). O sistema nunca usa coleta protegida, nao deve raspar areas protegidas nem apresentar estimativas como valores oferecidos pela empresa.
 
 Antes de usar pretensoes em formularios, a regra local deve definir pelo menos senioridade, moeda, periodicidade, regime de contratacao e se o valor e bruto ou liquido. Uma resposta sem contexto equivalente exige revisao humana.
 
@@ -476,7 +476,7 @@ O relacionamento inicial entre usuario e oportunidade usara:
 - `INTERESTED`;
 - `IGNORED`.
 
-Uma candidatura manual registrada criara uma `Application` minima com usuario, oportunidade, publicacao utilizada, canal e instante. A interface podera apresentar `APPLIED` como projecao derivada. Nao sera criada uma maquina de entrevistas, rejeicoes, propostas ou etapas seletivas; o acompanhamento manual simplificado de processos entra apos o aceite local (ADR-0023, D5).
+Uma candidatura manual registrada criara uma `Application` minima com usuario, oportunidade, publicacao utilizada, canal e instante. A interface podera apresentar `APPLIED` como projecao derivada. Nao sera criada uma maquina de entrevistas, rejeicoes, propostas ou etapas seletivas; o acompanhamento manual simplificado de processos e entregue apos o aceite local (10E) e antes do lancamento comercial amplo (ADR-0023, D5).
 
 Todas as mudancas persistentes devem ser auditaveis e nunca apagar o historico anterior.
 

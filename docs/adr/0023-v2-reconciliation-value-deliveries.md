@@ -59,7 +59,7 @@ Etapa 12 (Playwright local, somente leitura) mede estabilidade e custo; a ADR
 do navegador remoto vem depois dessas medicoes; a Etapa 13 (preparacao
 assistida) usa o navegador local e nunca envia; a Etapa 14 (submissao) depende
 da Etapa 13, de revisao de seguranca e de D8 e D9; Live View depende do
-navegador remoto e da Etapa 14.
+navegador remoto.
 
 ## Consequencias
 

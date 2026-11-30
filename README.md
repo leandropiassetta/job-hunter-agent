@@ -18,8 +18,9 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
 - Matching deterministico e explicavel (`deterministic-scorer-4`): requisitos
   obrigatorios, opcionais, negados e ambiguos; stack ou idioma diferente nunca
   elimina a vaga; dados ausentes permanecem desconhecidos.
-- Avaliacoes append-only e reproduziveis, com reavaliacao automatica quando
-  perfil, vaga, politica ou algoritmo mudam.
+- Avaliacoes append-only e reproduziveis; mudancas de perfil, vaga, politica
+  ou algoritmo invalidam a avaliacao, e a reavaliacao e executada por comandos
+  one-shot de agendamento e worker (o feed continuo esta planejado).
 - Dashboard autenticado com estados pessoais (salva, interessado, ignorada) e
   registro de candidaturas manuais.
 - Identidade OIDC com sessoes server-side e CSRF, isolamento por usuario,
