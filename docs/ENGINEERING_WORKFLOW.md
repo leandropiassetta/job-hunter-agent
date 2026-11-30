@@ -82,7 +82,8 @@ continuar.
 11. Publicar (push) apos parecer `APPROVED`.
 12. Verificar o CI no GitHub Actions para o SHA publicado (secao 11).
 13. Consolidar o aprendizado nos destinos da secao 2.
-14. Avancar para a proxima acao autorizada.
+14. Avancar para a proxima acao autorizada, somente com o incremento concluido
+    (secao 11.4).
 
 O Codex revisa incrementos integrados e nao repete as revisoes internas de cada
 tarefa do Superpowers.
@@ -121,7 +122,7 @@ O parecer do Codex declara o intervalo `base..candidato` revisado e um veredito:
 Validade do parecer:
 
 - um commit posterior somente de registro de evidencias em `docs/work/` nao
-  invalida o parecer, desde que seu diff confirme esse escopo;
+  invalida o parecer, desde que seu conteudo atenda a secao 11.2;
 - alteracoes de codigo, configuracao, especificacao, criterios de aceite ou
   gates exigem revisao do delta `candidato..novo-candidato`;
 - o registro nunca precisa conter o SHA do commit que o introduz: o SHA do
@@ -204,41 +205,89 @@ primeiro do incremento seguinte, junto com a atualizacao da "Execucao atual".
 
 ## 11. Publicacao, CI e conclusao
 
-O CI obrigatorio e o workflow `Quality` (`.github/workflows/quality.yml`). Ele
-deve estar verde no SHA publicado para concluir qualquer incremento, inclusive
-documental.
+Um incremento, inclusive documental, so esta concluido quando o candidato
+aprovado esta publicado na branch remota e a execucao relevante do workflow
+`Quality` (`.github/workflows/quality.yml`) para o SHA publicado esta verde.
+Sem evidencia suficiente, o estado e nao verificado; nunca presumir publicacao
+ou conclusao.
 
-Para derivar o estado efetivo, inclusive em sessao nova:
+### 11.1 Estado remoto
 
-1. Identificar o SHA publicado com `git fetch origin` e
-   `git rev-parse origin/<branch>`.
-2. Confirmar que ele e o candidato aprovado ou que
-   `git diff --name-only <candidato>..<publicado>` lista somente o registro em
-   `docs/work/`.
-3. Consultar o CI desse SHA com `gh run list --commit <sha> --workflow Quality`.
+1. Consultar a referencia exata no remoto com
+   `git ls-remote --exit-code origin refs/heads/<branch>`. A referencia local
+   `origin/<branch>` pode estar obsoleta e nao e evidencia.
+   - codigo 0: o SHA impresso e o SHA publicado `P`;
+   - codigo 2: a branch nao existe no remoto;
+   - qualquer outro codigo: consulta indisponivel.
+2. Obter `P` com `git fetch origin refs/heads/<branch>` e confirmar que
+   `FETCH_HEAD` e igual a `P`.
+3. Comparar `P` com o candidato aprovado `C`:
+
+| Evidencia | Estado remoto |
+|---|---|
+| Consulta ou fetch falhou, ou `FETCH_HEAD` difere de `P` | nao verificado |
+| Branch inexistente no remoto | nao publicado |
+| `P` e ancestral estrito de `C` (`git merge-base --is-ancestor P C`) | nao publicado |
+| `P` igual a `C` | publicado |
+| `C` e ancestral estrito de `P` e todos os commits de `C..P` sao somente de evidencias (secao 11.2) | publicado |
+| `C` e ancestral estrito de `P` com qualquer outra mudanca | nao verificado; revisar o delta |
+| Nenhum e ancestral do outro | divergente |
+
+### 11.2 Commits somente de evidencias
+
+Inspecionar `git log --stat C..P` e o conteudo de `git diff C..P`, nao apenas
+os nomes dos arquivos. Um commit preserva o parecer somente se alterar
+exclusivamente o registro do incremento, e apenas para registrar parecer,
+status, resultados de gates e CI, disposicao de findings ou destino de
+aprendizados. Mudanca em objetivo, escopo, criterios de aceite, especificacao,
+regra, configuracao, codigo, teste ou gate, inclusive dentro do registro, exige
+revisao do delta.
+
+### 11.3 CI relevante
+
+A execucao relevante e a mais recente, por `createdAt`, entre as execucoes do
+workflow `Quality` com evento `push`, a branch publicada e `headSha` igual a
+`P`, sem filtrar por resultado:
+
+```text
+gh run list --workflow Quality --branch <branch> --event push --commit <P> \
+  --json databaseId,attempt,status,conclusion,createdAt
+```
+
+`status` e `conclusion` refletem a tentativa atual (`attempt`) dessa execucao.
+Uma execucao verde anterior nao compensa uma execucao relevante mais recente
+pendente ou com falha.
+
+| Execucao relevante | CI |
+|---|---|
+| Consulta falhou ou nenhuma execucao encontrada | nao verificado |
+| `status` diferente de `completed` | pendente |
+| `completed` com `conclusion` igual a `success` | verde |
+| `completed` com qualquer outra `conclusion` | vermelho |
+
+### 11.4 Estado efetivo e proxima acao
 
 | Situacao | Estado efetivo | Proxima acao |
 |---|---|---|
-| `APPROVED`, ainda nao publicado | aprovado | registrar o parecer, se faltar, e publicar |
-| Publicado, CI pendente | aberto | aguardar o CI |
+| Aprovado e nao publicado | aprovado | registrar o parecer, se faltar, e publicar; se houver `origin/<branch>` local ou registro de publicacao anterior, a branch pode ter sido removida: consultar o Product Owner antes |
+| Publicado, CI pendente | aberto | aguardar e consultar de novo |
 | Publicado, CI verde | concluido | aguardar autorizacao do Product Owner para o proximo incremento |
-| Publicado, CI vermelho | aberto e bloqueado | investigar a falha |
-| CI impossivel de consultar | nao verificado | nao presumir sucesso; informar o Product Owner |
-| Publicado difere do aprovado alem do registro | nao verificado | parar e informar o Product Owner |
+| Publicado, CI vermelho | aberto e bloqueado | investigar a causa antes de qualquer correcao |
+| Remoto ou CI nao verificado | nao verificado | nao presumir sucesso; informar o Product Owner |
+| Divergente ou com mudanca nao revisada | nao verificado | parar e informar o Product Owner |
 
 Regras:
 
 - CI verde conclui o incremento sem exigir commit; o `DONE` formal segue a
   secao 10.
-- CI vermelho impede a conclusao e exige investigacao da causa antes de
-  qualquer correcao.
 - Falha transitoria de infraestrutura, sem relacao com o diff, pode justificar
-  nova execucao no mesmo SHA (`gh run rerun <run-id>`), com evidencia: run
-  original, passo que falhou, motivo da classificacao e run da nova execucao.
+  `gh run rerun <databaseId>` no mesmo SHA, com evidencia: execucao, tentativa
+  e passo que falhou, motivo da classificacao e resultado da nova tentativa. A
+  nova tentativa passa a ser a atual da mesma execucao.
 - Correcao material exige novo commit, gates locais aplicaveis e revisao do
-  delta pelo Codex antes de novo push.
+  delta pelo Codex antes de novo push; o CI e avaliado de novo para o novo `P`.
 - Evidencias de falha ou nova execucao entram no registro no proximo commit que
   o altere, sem commit criado somente para isso.
-- Enquanto o CI de um incremento publicado estiver pendente, vermelho ou nao
-  verificado, nenhum incremento posterior inicia sem autorizacao especifica do
-  Product Owner.
+- O proximo incremento so inicia quando o anterior esta concluido, com CI
+  verde, e existe autorizacao aplicavel do Product Owner. A autorizacao isolada
+  nao substitui os quality gates.
