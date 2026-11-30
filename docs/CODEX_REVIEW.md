@@ -75,9 +75,12 @@ decisao humana registrada e um novo `init`.
   do usuario nao sao carregadas; candidato com `.codex/` e recusado.
 - Processo do Codex com ambiente minimo para autenticar; comandos do agente sem
   variaveis herdadas.
-- Snapshot da worktree do executor e do clone antes e depois da chamada.
-- Ledger JSONL append-only com lock exclusivo e reserva gravada com `fsync`
-  antes da chamada.
+- Snapshot da worktree do executor (inclusive metadados dos arquivos
+  ignorados, sem ler conteudo) e do clone (refs, remotes e config) antes e
+  depois da chamada.
+- Ledger JSONL append-only fora do repositorio (caminho ou symlink dentro dele
+  e recusado), com lock exclusivo e reserva gravada com `fsync` antes da
+  chamada; ledger malformado recusa a execucao.
 
 ## Evidencias de cada execucao
 
