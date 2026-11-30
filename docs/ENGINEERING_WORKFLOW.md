@@ -70,7 +70,8 @@ continuar.
 1. Recuperar contexto (secao 3).
 2. Selecionar o incremento autorizado no `ROADMAP.md`.
 3. Elaborar plano e criterios de aceite em `docs/superpowers/` e abrir o
-   registro com o SHA base.
+   registro com o SHA base. Quando a complexidade justificar (secao 12),
+   validar prototipo e modelo de referencia antes de submeter o plano.
 4. Submeter o plano ao Codex quando houver gatilho obrigatorio (secao 5).
 5. Implementar e testar. O Superpowers continua disponivel para as tarefas
    internas do Claude, incluindo TDD e revisoes por tarefa.
@@ -81,9 +82,10 @@ continuar.
 10. Submeter o delta a revisao.
 11. Publicar (push) apos parecer `APPROVED`.
 12. Verificar o CI no GitHub Actions para o SHA publicado (secao 11).
-13. Consolidar o aprendizado nos destinos da secao 2.
+13. Consolidar o aprendizado nos destinos da secao 2 e registrar a
+    retrospectiva (secao 16).
 14. Avancar para a proxima acao autorizada, somente com o incremento concluido
-    (secao 11.4).
+    (secao 11.4); dentro de um lote autorizado, seguir a secao 14.
 
 O Codex revisa incrementos integrados e nao repete as revisoes internas de cada
 tarefa do Superpowers.
@@ -199,7 +201,8 @@ houver. Deve ser curto e conter:
 - SHA base, candidatos e pareceres com intervalo e veredito;
 - gates executados e nao executados;
 - findings e disposicoes;
-- aprendizados com o destino de cada um;
+- consumo por chamada de revisao (secao 13);
+- aprendizados com o destino de cada um e retrospectiva (secao 16);
 - proxima acao.
 
 O parecer `APPROVED` entra no registro em commit somente de evidencias, antes
@@ -300,3 +303,115 @@ Regras:
 - O proximo incremento so inicia quando o anterior esta concluido, com CI
   verde, e existe autorizacao aplicavel do Product Owner. A autorizacao isolada
   nao substitui os quality gates.
+
+## 12. Eficiencia e qualidade de engenharia
+
+- Simplicidade antes de heuristica: preferir uma representacao estrutural unica
+  do dado a combinacoes de regras locais; uma regra e uma unica definicao
+  (Single Source of Truth), da qual derivam os mecanismos que a usam.
+- Finding recorrente: na segunda reabertura do mesmo id, registrar a causa
+  estrutural e investigar a classe inteira do defeito (eixos que o produzem,
+  inclusive sintaticos) antes de corrigir; nao corrigir somente o exemplo.
+- Prototipo e modelo de referencia independente, escrito a partir da
+  especificacao e nunca do codigo, quando a regra for heuristica, combinatoria
+  ou tiver fronteiras numericas; o modelo e os testes com sementes fixas sao
+  versionados.
+- Testes combinatorios, adversariais e de desempenho proporcionais ao risco;
+  fronteiras com unidade, direcao e casos adjacentes (n e n+1).
+- Especificacoes declaram resultados, invariantes e criterios observaveis
+  (por exemplo, custo linear medido), nao detalhes de implementacao que
+  envelhecem a cada correcao.
+- Codigo e documentacao afetada mudam no mesmo commit; um commit que altere
+  `ROADMAP.md` ou outra fonte normativa nunca e somente de evidencias.
+- Validacao deterministica antes de usar IA: gates, testes, sondas e
+  conferencias reproduziveis primeiro; a revisao pelo modelo julga o que eles
+  nao cobrem.
+- Context engineering: o handoff aponta os arquivos, decisoes e pareceres
+  relevantes, sem impedir que o revisor investigue contexto adicional.
+- Revisoes incrementais: cada revisao cobre o delta desde o ultimo parecer e
+  nao repete analises encerradas sem evidencia concreta de regressao.
+
+## 13. Esforco, modelo e metricas
+
+O modelo de revisao e o validado em [CODEX_REVIEW.md](CODEX_REVIEW.md); trocar
+modelo ou versao do CLI exige repetir as verificacoes ali descritas. O esforco
+segue o risco do delta, nunca o desejo de economia:
+
+| Esforco | Uso |
+|---|---|
+| `high` | primeira revisao de plano ou candidato que altere scoring, schema, autenticacao, isolamento entre usuarios, segredos, seguranca, conectores, arquitetura ou regras de autorizacao, gates e revisao |
+| `medium` | delta localizado depois de uma revisao `high` do mesmo tema; correcao de findings confirmados; documentacao normativa que nao altere regras de autorizacao, gates, revisao ou invariantes |
+| `low` | delta somente documental que alinha texto a comportamento ja revisado, com codigo comprovadamente identico |
+
+Um delta que toque seguranca, isolamento, segredos ou integridade de dados
+nunca usa `low`. Na duvida entre dois niveis, usar o maior.
+
+Metricas por chamada, registradas no registro do incremento quando
+disponiveis: modelo, esforco, tokens informados pelo CLI (a ferramenta registra
+o total; entrada e saida separadas nao estao disponiveis hoje), duracao medida
+e de relogio de parede, comandos executados, veredito, findings validos
+(confirmados pelo executor), contestados, rodadas por finding, intervencoes do
+Product Owner (autorizacoes e arbitragens) e consumo total por incremento
+aprovado. Metricas do Claude ficam separadas e sao registradas somente quando o
+ambiente as expuser; metrica indisponivel e registrada como indisponivel, nunca
+estimada. Reducao de tokens nao e reducao comprovada de custo financeiro.
+
+## 14. Autonomia por lotes
+
+O Product Owner pode autorizar antecipadamente um lote delimitado de
+incrementos, registrado na "Execucao atual" do `ROADMAP.md` e no registro de
+cada incremento, com: incrementos e ordem, escopo de cada um, orcamento de
+chamadas por incremento e total, e autorizacao de push apos `APPROVED`.
+
+Dentro do lote, os agentes executam em sequencia o ciclo da secao 4
+(planejamento, implementacao, testes, revisao, correcao, aprovacao, push, CI) e
+iniciam o incremento seguinte somente com o anterior concluido (secao 11.4).
+Cada incremento continua sujeito aos gatilhos da secao 5 e aos quality gates.
+
+A execucao para e informa o Product Owner diante de: orcamento esgotado,
+impedimento tecnico relevante, falha de seguranca, mudanca estrategica ou de
+escopo nao autorizada, CI vermelho nao resolvido ou finding `BLOCKING` ou
+`IMPORTANT` sem resolucao no orcamento.
+
+O lote nunca autoriza merge, deploy, contratacao de servicos, despesas
+externas, mudancas estrategicas, alteracao da sequencia do roadmap nem a
+remocao de restricoes de seguranca ou deste protocolo; esses itens exigem
+autorizacao especifica. Sem lote vigente, cada incremento exige autorizacao
+propria.
+
+## 15. Continuidade operacional e recuperacao
+
+Durante a missao vale a regra de suspensao de `AGENTS.md`; o log da missao
+(inicio, fim, PIDs e eventos) e os ledgers ficam em
+`~/.local/state/job-hunter-agent/`, fora do repositorio.
+
+Recuperacao apos interrupcao da sessao, antes de qualquer nova acao:
+
+1. Recuperar o contexto pela secao 3 (Git, registro ativo, `ROADMAP.md`).
+2. Ler a ultima linha do ledger da missao. Reserva sem resultado significa
+   chamada em estado desconhecido: consultar `outcome.json` e `response.json`
+   no `run_dir`; a ferramenta recusa novas chamadas e a retomada exige decisao
+   do Product Owner e novo `init`. Nunca repetir a chamada automaticamente.
+3. Verificar processos vivos (`codex_review`, `codex exec`, `caffeinate`) e o
+   log da missao; havendo execucao ativa, aguardar o seu termino em vez de
+   iniciar outra.
+4. Reconsultar resultados de tarefas em segundo plano; estado remoto e CI pela
+   secao 11.
+5. Restabelecer a protecao contra suspensao e registrar a retomada no log.
+
+Nunca presumir que uma execucao interrompida terminou com sucesso.
+
+Evolucoes registradas para o incremento que alterar a ferramenta, junto com
+DOC-001: timeout e duracao tambem por relogio de parede (o relogio monotonico
+do macOS nao avanca com o sistema em repouso), registro automatico de PIDs,
+recuperacao operacional persistente, verificacao automatica de SHAs completos
+e execucao remota independente do Mac (sujeita ao ADR-0020).
+
+## 16. Aprendizado continuo
+
+Ao final de cada incremento, o registro traz uma retrospectiva curta: o que
+teria reduzido custo, complexidade e retrabalho, com evidencia. Aprendizado
+comprovado vira recomendacao reutilizavel no destino da secao 2. Mudanca
+material em regra normativa segue a revisao e a autorizacao aplicaveis; os
+agentes nunca removem nem relaxam por conta propria as suas restricoes de
+seguranca, os gatilhos da secao 5 ou os quality gates.

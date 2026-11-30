@@ -1,0 +1,102 @@
+# Politica de eficiencia e autonomia da engenharia
+
+- Status: `READY_FOR_REVIEW` (Missao 18)
+- Branch: `agent/saas-mvp`
+- Base: `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5` (publicada com CI verde)
+- Candidato atual: informado no handoff
+- Ultimo SHA aprovado: nenhum neste incremento
+
+## Objetivo e autorizacao
+
+Consolidar os aprendizados das Missoes 13 a 17 em politica permanente de
+engenharia, tornando o desenvolvimento mais economico, autonomo e confiavel,
+sem reduzir garantias de seguranca e qualidade. Incremento somente documental.
+
+- 2026-11-30 (Missao 18): o Product Owner autorizou incorporar ao workflow a
+  politica de eficiencia, criterios de esforco e metricas, autonomia por lotes,
+  continuidade operacional e aprendizado continuo; ate 3 chamadas ao Codex,
+  timeout de 600 s; push e verificacao do CI apos `APPROVED`. Nao autorizou
+  alterar codigo do produto ou a ferramenta `codex_review`, criar frameworks de
+  orquestracao, reconciliar o plano V2, iniciar o roadmap, merge ou deploy.
+
+## Especificacao e criterios de aceite
+
+Sem plano separado: a mudanca e somente documental e nao aciona gatilho da
+secao 5 do workflow (nao altera a sequencia do produto, ADR, schema ou
+politica de scoring); o Codex avalia a especificacao junto com o candidato.
+
+1. `docs/ENGINEERING_WORKFLOW.md` ganha as secoes 12 (eficiencia e qualidade),
+   13 (esforco, modelo e metricas), 14 (autonomia por lotes), 15 (continuidade
+   e recuperacao) e 16 (aprendizado continuo), e as secoes 4 e 10 apontam para
+   elas.
+2. Garantias preservadas: gatilhos da secao 5, quality gates, push somente apos
+   `APPROVED`, merge, deploy, servicos, despesas e mudancas estrategicas sob
+   autorizacao especifica; agentes nao removem as proprias restricoes.
+3. Criterios de esforco objetivos; `low` nunca em seguranca, isolamento,
+   segredos ou integridade; metricas indisponiveis nao sao estimadas; tokens
+   nao equivalem a custo.
+4. Lotes delimitados com condicoes de parada explicitas; sem lote vigente, cada
+   incremento exige autorizacao propria.
+5. Recuperacao sem duplicar chamadas nem presumir sucesso; evolucoes da
+   ferramenta registradas para o incremento que a alterar, com DOC-001
+   preservado.
+6. `DONE` formal do incremento anterior e "Execucao atual" atualizada.
+7. Nenhum arquivo de codigo, teste, configuracao ou da ferramenta alterado.
+
+## Aprendizados consolidados e destino
+
+| Aprendizado (evidencia) | Destino |
+|---|---|
+| Duas implementacoes da mesma regra geraram 7 rodadas de PLAN-003; o analisador unico resolveu a classe ([registro](2026-11-30-scoring-requirement-scope.md)) | secao 12: simplicidade e fonte unica |
+| Prototipo e modelo independente revelaram EXEC-001 e levaram o plano da Missao 16E a aprovacao em uma correcao | secao 12 e passo 3 da secao 4 |
+| Findings recorrentes so terminaram com causa raiz (Missao 16C) | secao 12 |
+| Decisoes com detalhe de mecanismo geraram findings textuais (chamadas 10 e 11) | secao 12: especificacao por resultados |
+| Commits que alteram `ROADMAP.md` ficaram fora de revisao (`ed70362`) | secao 12 |
+| Deltas em `medium` e `low` custaram 26.727 a 70.754 tokens e acharam findings reais | secao 13 |
+| Repouso do macOS estendeu a chamada 6 para 63 min de parede com 476 s medidos | secao 15, `docs/CODEX_REVIEW.md` e acao 5 do roadmap |
+| SHAs digitados de memoria foram recusados ou corrigidos | secao 15 (evolucao) |
+
+## Linha de base de consumo do Codex
+
+Somente metricas disponiveis, extraidas dos ledgers (chamadas executadas pela
+ferramenta; as chamadas 1 a 5 da Missao 13 sao anteriores a ela e estao no seu
+registro). Tokens totais informados pelo CLI; entrada e saida separadas e
+metricas do Claude nao estao disponiveis.
+
+| Missao | Chamadas | Tokens | Duracao medida | Vereditos |
+|---|---|---|---|---|
+| 13 (chamada 6) e 13B | 3 | 192.379 | 604 s | `CHANGES_REQUESTED`, `BLOCKED`, `APPROVED` |
+| 15 | 1 | 140.190 | 343 s | `CHANGES_REQUESTED` |
+| 16 a 16G | 12 | 789.931 | 2.299 s | 10 `CHANGES_REQUESTED`, 2 `APPROVED` |
+| Total | 16 | 1.122.500 | 3.246 s | |
+
+Incremento de scoring: 12 chamadas, 9 intervencoes do Product Owner
+(autorizacoes de missao e arbitragens), 7 rodadas de PLAN-003.
+
+## Gates
+
+Somente documental (secao 9): `git diff --check`, ASCII, links relativos,
+lista de arquivos restrita ao escopo, preservacao das regras de `AGENTS.md`
+(nao alterado) e consistencia entre os documentos. Resultados: `git diff
+--check` sem ocorrencias; ASCII em todos os arquivos alterados; links relativos
+e SHAs completos conferidos (`git cat-file`); arquivos alterados somente em
+`docs/`.
+
+Nao executados: `ruff`, `mypy`, `pytest` e alembic (nenhum codigo, teste ou
+modelo alterado); CI depende do push apos `APPROVED`.
+
+## Candidatos e pareceres
+
+| Chamada | Intervalo | Modelo e esforco | Parecer |
+|---|---|---|---|
+| 1 | `4500f71dd549dc9b2dea5f51d45ab70f6fdfedf5..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+
+## Findings
+
+Nenhum ate a chamada 1.
+
+## Proxima acao
+
+Chamada 1: revisao do candidato (esforco `high`: altera regras de autorizacao e
+revisao do workflow, secao 13). Com `APPROVED`, registrar o parecer, publicar e
+verificar o CI.

@@ -116,3 +116,8 @@ CODEX_REVIEW_SANDBOX_TESTS=1 .venv/bin/pytest tests/unit/codex_review/test_codex
   e o log de violacoes do sandbox do macOS (`log show`, remetente `Sandbox`).
 - A confianca `/` em `~/.codex/config.toml` continua afetando o uso interativo
   do Codex fora desta ferramenta.
+- Duracao e timeout usam o relogio monotonico, que no macOS nao avanca com o
+  sistema em repouso: o timeout limita o tempo acordado, nao o de parede
+  (diagnosticado na Missao 16D). Executar as missoes sob a regra de suspensao de
+  `AGENTS.md`; esforco e metricas seguem a secao 13 de
+  [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
