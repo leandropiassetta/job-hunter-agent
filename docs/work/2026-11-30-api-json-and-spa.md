@@ -1,6 +1,7 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `READY_FOR_REVIEW` (Missao 20, lote 20A a 20F; chamada 5 autorizada)
+- Status: `BLOCKED`: orcamento de 5 chamadas esgotado com F20B-012 (`IMPORTANT`)
+  corrigido apos a chamada 5 e ainda nao revisado; sem push (secao 14)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -61,9 +62,12 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
 - Tratamento de falhas do cliente (chamada 5), conferido antes da revisao:
   - HTTP: toda resposta HTTP tem resultado conhecido (transacao atomica no
     servidor) e e exibida; 409 de decisao recarrega o detalhe;
-  - rede, interrupcao e timeout: toda requisicao tem timeout de 30 s; sem
-    resposta, `TransportError` informa, para mutacoes, que o resultado e
-    desconhecido e que repetir e seguro;
+  - rede, interrupcao e timeout: na chamada 5, o timeout de 30 s cobria somente
+    `ApiClient.request()`, nao a requisicao inicial `authMode()` (F20B-012);
+    depois da chamada 5, todas as requisicoes passam pela primitiva unica
+    `send()` de `frontend/src/api.ts`, o unico `fetch` da SPA, com timeout que
+    tambem cobre a leitura do corpo; sem resposta, `TransportError` informa,
+    para mutacoes, que o resultado e desconhecido e que repetir e seguro;
   - recuperacao sem duplicacao: perfil e vaga colada sao idempotentes pelo
     conteudo, a decisao usa `expected_revision`, a candidatura e unica por canal
     e a avaliacao reutiliza o mesmo `request_id` ate o servidor responder;
@@ -91,7 +95,7 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   `tests/integration/postgresql/test_api_json_endpoints.py` (fluxo JSON
   idempotente e isolado entre dois usuarios, `user_id` no corpo recusado,
   sessao OIDC com Origin e CSRF, limites nas rotas reais, SPA e CSP).
-- `npm run typecheck`: sem erros; `npm test`: 20 testes em 3 arquivos
+- `npm run typecheck`: sem erros; `npm test`: 22 testes em 3 arquivos
   (`api.test.ts`, `flows.test.ts`, `profileDraft.test.ts`); `npm ci` limpo seguido de
   `npm run build`: bundle identico ao indexado.
 
@@ -140,7 +144,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 2 (plano, delta) | `b107b549d1bde0d60e2c85a9ba273c19e37e0e11..e3c4b2e57f2af4fe38d0e5275c4d2c1430566fd8` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `APPROVED`: F20B-001 a F20B-005 resolvidos no plano; 138 s; 66.431 tokens; 11 comandos; resposta revalidada |
 | 3 (candidato) | `e3c4b2e57f2af4fe38d0e5275c4d2c1430566fd8..2a4cc21d1856164d3c8953e79274db5258a7af22` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: contratos do backend confirmados; F20B-006 a F20B-008 `IMPORTANT`, F20B-009 a F20B-011 `MINOR`; 355 s; 138.228 tokens; 61 comandos; resposta revalidada |
 | 4 (delta) | `2a4cc21d1856164d3c8953e79274db5258a7af22..98e9c913425bdd0ae2a1e77f86fec3e253960dc9` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-006, F20B-007 e F20B-009 a F20B-011 resolvidos; F20B-008 parcial (falha de rede na avaliacao); 117 s; 85.689 tokens; 8 comandos; resposta revalidada |
-| 5 (delta, autorizada) | `98e9c913425bdd0ae2a1e77f86fec3e253960dc9..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+| 5 (delta, autorizada) | `98e9c913425bdd0ae2a1e77f86fec3e253960dc9..38bd3de5655b1e8266c4e2d11076926a98e22605` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-008 resolvido; F20B-012 `IMPORTANT`; 124 s; 84.658 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c5` com `prior_calls` 4 |
 
 ## Findings
 
@@ -157,6 +161,11 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | F20B-009 | `MINOR` | Falha ao registrar candidatura apagava a observacao | corrigido: limpa somente apos sucesso; E2E com 503 |
 | F20B-010 | `MINOR` | SPA ignorava `auth_error` do callback OIDC | corrigido: mensagem acessivel na tela de acesso e remocao da query; testes |
 | F20B-011 | `MINOR` | Status `REVIEW` inexistente na secao 10 | corrigido: `READY_FOR_REVIEW` |
+| F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao | corrigido apos a chamada 5: primitiva unica `send()` com timeout e `TransportError`, validacao do modo retornado e testes do bootstrap; pendente de revisao |
+
+Causa de F20B-012: a afirmacao "toda requisicao" foi feita sem conferir todos
+os pontos de `fetch`; a correcao e estrutural (um unico ponto de rede) e a
+conferencia passa a ser `grep` de `fetch(` antes de afirmar.
 
 Causa estrutural de F20B-006 a F20B-010: a SPA nao tinha testes automatizados e
 o E2E cobria somente o caminho feliz. Destino: testes Vitest das decisoes de
@@ -170,9 +179,11 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 | 2 | delta do plano | `medium` | 66.431 | 138 s | 11 | 0 |
 | 3 | candidato | `high` | 138.228 | 355 s | 61 | 6 (F20B-006 a F20B-011) |
 | 4 | delta | `medium` | 85.689 | 117 s | 8 | 0 novos; F20B-008 reaberto |
-| Total | 4 chamadas | | 434.290 | 977 s | 94 | 11 |
+| 5 | delta autorizado | `medium` | 84.658 | 124 s | 8 | 1 (F20B-012) |
+| Total | 5 chamadas | | 518.948 | 1.101 s | 102 | 12 |
 
 ## Proxima acao
 
-Chamada 5: revisao do delta a partir de `98e9c91`, restrita a F20B-008 e ao
-tratamento de falhas do cliente (esforco `medium`).
+Decisao do Product Owner: autorizar uma chamada adicional (delta a partir de
+`38bd3de5655b1e8266c4e2d11076926a98e22605`, restrito a F20B-012) ou outra
+disposicao. Sem essa decisao nao ha push nem inicio de 20C.

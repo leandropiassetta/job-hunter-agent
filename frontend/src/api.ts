@@ -48,6 +48,41 @@ function csrfToken(): string | null {
   return entry ? decodeURIComponent(entry.slice(CSRF_COOKIE.length + 1)) : null;
 }
 
+interface Answer {
+  status: number;
+  ok: boolean;
+  payload: unknown;
+}
+
+/**
+ * The only network primitive of the SPA: every request, including the
+ * bootstrap, runs under one timeout signal that also covers reading the body,
+ * and any missing response becomes a TransportError.
+ */
+async function send(path: string, init: RequestInit, timeoutMs: number): Promise<Answer> {
+  const method = (init.method ?? "GET").toUpperCase();
+  try {
+    const response = await fetch(path, {
+      ...init,
+      method,
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const text = response.status === 204 ? "" : await response.text();
+    let payload: unknown = null;
+    if (text) {
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        payload = null;
+      }
+    }
+    return { status: response.status, ok: response.ok, payload };
+  } catch {
+    throw new TransportError(!SAFE_METHODS.has(method));
+  }
+}
+
 function errorMessage(payload: unknown, status: number): string {
   if (payload && typeof payload === "object" && "detail" in payload) {
     const detail = (payload as { detail: unknown }).detail;
@@ -93,25 +128,12 @@ export class ApiClient {
     if (init.body !== undefined && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
-    let response: Response;
-    try {
-      response = await fetch(path, {
-        ...init,
-        method,
-        headers,
-        credentials: "same-origin",
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
-    } catch {
-      throw new TransportError(!SAFE_METHODS.has(method));
-    }
-    const payload: unknown =
-      response.status === 204 ? null : await response.json().catch(() => null);
-    if (response.status === 401) {
+    const answer = await send(path, { ...init, method, headers }, this.timeoutMs);
+    if (answer.status === 401) {
       throw new UnauthorizedError(401, "Sessao expirada ou token invalido");
     }
-    if (!response.ok) throw new ApiError(response.status, errorMessage(payload, response.status));
-    return payload as T;
+    if (!answer.ok) throw new ApiError(answer.status, errorMessage(answer.payload, answer.status));
+    return answer.payload as T;
   }
 
   session(): Promise<Session> {
@@ -203,9 +225,11 @@ export class ApiClient {
   }
 }
 
-export async function authMode(): Promise<AuthMode> {
-  const response = await fetch("/api/v1/auth/config", { credentials: "same-origin" });
-  if (!response.ok) throw new ApiError(response.status, "Configuracao de acesso indisponivel");
-  const payload = (await response.json()) as { mode: AuthMode };
-  return payload.mode;
+export async function authMode(timeoutMs: number = REQUEST_TIMEOUT_MS): Promise<AuthMode> {
+  const answer = await send("/api/v1/auth/config", {}, timeoutMs);
+  const mode = (answer.payload as { mode?: unknown } | null)?.mode;
+  if (!answer.ok || (mode !== "local" && mode !== "oidc")) {
+    throw new ApiError(answer.status, "Configuracao de acesso indisponivel");
+  }
+  return mode;
 }

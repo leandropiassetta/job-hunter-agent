@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClient, ApiError, TransportError } from "./api";
+import { ApiClient, ApiError, TransportError, authMode } from "./api";
 
 function sequenceIds() {
   let next = 0;
@@ -78,5 +78,30 @@ describe("ApiClient transport failures", () => {
 
     expect(failure).toBeInstanceOf(TransportError);
     expect((failure as TransportError).outcomeUnknown).toBe(false);
+  });
+
+  it("bounds the bootstrap configuration request with the same timeout", async () => {
+    vi.stubGlobal(
+      "fetch",
+      (_: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+
+    const failure = await authMode(20).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(TransportError);
+    expect((failure as TransportError).outcomeUnknown).toBe(false);
+  });
+
+  it("rejects an invalid bootstrap configuration", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
+    await expect(authMode()).rejects.toBeInstanceOf(ApiError);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ mode: "oidc" }), { status: 200 })),
+    );
+    await expect(authMode()).resolves.toBe("oidc");
   });
 });
