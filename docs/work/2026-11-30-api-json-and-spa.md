@@ -1,8 +1,6 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `BLOCKED`: F20B-012 reaberto na chamada 7 pela mesma classe estrutural;
-  interrompido para analise arquitetural (autorizacao da chamada 7), sem correcao
-  pontual nem push; orcamento de 7 chamadas esgotado
+- Status: `PLAN_REVIEW` (alternativa A aprovada; contratos gerados, ADR-0024)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -42,10 +40,19 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   operacoes e classes de resposta antes da revisao; se a revisao encontrar de
   novo um defeito estrutural da mesma classe, interromper com analise
   arquitetural em vez de outra correcao pontual.
+- 2026-11-30 (Missao 20B, simplificacao dos contratos): o Product Owner aprovou
+  a alternativa A, a ADR e as dependencias de desenvolvimento necessarias, com
+  FastAPI/Pydantic como fonte unica, tipos e validadores gerados, remocao dos
+  contratos manuais, geracao deterministica verificada no CI e testes
+  independentes de fidelidade; tres chamadas adicionais (plano e ADR,
+  candidato, delta se necessario), 20B ate 10 chamadas e lote ate 30; apos
+  `APPROVED`, publicar e seguir para 20C a 20F.
 
 ## Especificacao
 
-[Plano e criterios de aceite](../superpowers/plans/2026-11-30-api-json-and-spa.md).
+[Plano e criterios de aceite](../superpowers/plans/2026-11-30-api-json-and-spa.md);
+[plano dos contratos gerados](../superpowers/plans/2026-11-30-api-contract-generation.md)
+e [ADR-0024](../adr/0024-generated-api-contracts.md).
 
 ## Implementacao
 
@@ -202,6 +209,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 5 (delta, autorizada) | `98e9c913425bdd0ae2a1e77f86fec3e253960dc9..38bd3de5655b1e8266c4e2d11076926a98e22605` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-008 resolvido; F20B-012 `IMPORTANT`; 124 s; 84.658 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c5` com `prior_calls` 4 |
 | 6 (delta, autorizada) | `38bd3de5655b1e8266c4e2d11076926a98e22605..ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: `send()` unico, timeout do corpo, bootstrap, 5xx e reuso de `request_id` confirmados; F20B-012 aberto para 204 inesperado; 114 s; 95.359 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c6` com `prior_calls` 5 |
 | 7 (delta, autorizada) | `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac..9127dacc228804e3ef21cf2cc1d23a156d2703d1` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: transporte unico, timeout, recusas e retencao de `request_id` coerentes; F20B-012 reaberto por validadores parciais; 117 s; 91.814 tokens; 10 comandos; resposta revalidada; ledger `ledger-missao-20b-c7` com `prior_calls` 6 |
+| 8 (plano e ADR-0024) | `9127dacc228804e3ef21cf2cc1d23a156d2703d1..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
 
 ## Findings
 
@@ -248,8 +256,8 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 
 ## Proxima acao
 
-Decisao do Product Owner sobre a analise arquitetural abaixo. Sem ela nao ha
-correcao, push nem inicio de 20C.
+Chamada 8: revisao do plano dos contratos gerados e da ADR-0024 (esforco
+`high`: ADR, dependencias novas e contrato entre modulos).
 
 ## Analise arquitetural do contrato HTTP
 

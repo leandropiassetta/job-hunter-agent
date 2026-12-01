@@ -309,6 +309,11 @@ Regras:
 - Simplicidade antes de heuristica: preferir uma representacao estrutural unica
   do dado a combinacoes de regras locais; uma regra e uma unica definicao
   (Single Source of Truth), da qual derivam os mecanismos que a usam.
+- Antes de planejar um incremento, identificar contratos compartilhados,
+  regras duplicadas e responsabilidades transversais (transporte, falhas,
+  idempotencia, limites) e eliminar classes inteiras de defeitos pela
+  arquitetura, por exemplo gerando a partir de uma fonte unica, em vez de
+  esperar que a revisao encontre cada manifestacao.
 - Finding recorrente: na segunda reabertura do mesmo id, registrar a causa
   estrutural e investigar a classe inteira do defeito (eixos que o produzem,
   inclusive sintaticos) antes de corrigir; nao corrigir somente o exemplo.
