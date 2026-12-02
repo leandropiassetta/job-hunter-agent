@@ -20,9 +20,13 @@ consolidado entre publicacoes, campos estruturais sem origem canonica e
    validacao profissional somam pontos de aderencia direta e aparecem como
    pontos fortes. Coincidencias com competencias de projeto, formacao, estudo
    ou declaracao nao validada profissionalmente entram como competencia
-   transferivel rotulada pela origem (`technology:kotlin (study)`) e somam a
-   transferibilidade pontos configuraveis por tecnologia, com teto. Nenhuma
-   coincidencia e descartada nem promovida.
+   transferivel rotulada pelas origens (`technology:kotlin (study)`) e somam a
+   transferibilidade pontos configuraveis por tecnologia, com teto. As
+   evidencias sao agrupadas por tecnologia canonica (aliases da politica): uma
+   unica evidencia profissional validada torna a tecnologia profissional, e a
+   projecao do perfil preserva a evidencia profissional das experiencias mesmo
+   quando a competencia tambem aparece com outro tipo. Nenhuma coincidencia e
+   descartada nem promovida.
 2. **Modalidade desabilitada exige revisao.** Quando a modalidade da vaga
    (hibrido ou presencial) esta desabilitada nas preferencias, a avaliacao
    registra motivo de revisao humana; a recomendacao fica limitada a
@@ -42,15 +46,19 @@ consolidado entre publicacoes, campos estruturais sem origem canonica e
 4. **Campos sem origem canonica.** `technologies` e `primary_technology`
    permanecem vazios na projecao: o conteudo canonico nao tem esses campos e a
    evidencia de tecnologia vem do analisador estrutural unico (ADR-0022), que
-   nao e duplicado. `relocation_required` passa a `True` somente quando a vaga
-   contem um termo configuravel de realocacao obrigatoria
-   (`risk_rules.mandatory_relocation_terms`); caso contrario permanece
-   desconhecido, nunca `False`.
+   nao e duplicado. `relocation_required` passa a `True` somente quando uma
+   clausula da vaga contem uma frase configuravel de realocacao obrigatoria
+   (`risk_rules.mandatory_relocation_terms`) e nenhuma negacao configuravel
+   (`risk_rules.relocation_negation_terms`); caso contrario permanece
+   desconhecido, nunca `False`. Na duvida o resultado e desconhecido: um falso
+   positivo penalizaria a vaga.
 5. **Sem indicador de entrevista fabricado.** Nao ha modelo independente de
    potencial de entrevista; novas avaliacoes registram
    `interview_potential_heuristic` como desconhecido (`null`), e a coluna passa
    a aceitar nulo. Avaliacoes anteriores mantem o valor registrado. O score
-   nunca e apresentado como probabilidade de entrevista.
+   nunca e apresentado como probabilidade de entrevista. O rollback da
+   migration restaura `NOT NULL` somente sem linhas nulas; com elas, falha sem
+   alterar dados, sem excluir linhas nem fabricar valores.
 6. **Versionamento.** As chaves novas mudam o schema das regras: a politica de
    exemplo passa a revisao 4 e o algoritmo a `deterministic-scorer-5`. A
    invalidacao existente (`SCORING_POLICY_CHANGED` e `ALGORITHM_CHANGED`,
@@ -67,6 +75,10 @@ consolidado entre publicacoes, campos estruturais sem origem canonica e
 - Escolher o valor mais recente em conflito: idem; o desconhecido com conflito
   sinalizado preserva a rastreabilidade.
 - Extrair `technologies` na projecao: duplicaria o analisador estrutural.
+- Detectar realocacao com o analisador de listas de tecnologia: classifica
+  `No relocation required.` e mencoes a auxilio de mudanca como exigencia.
+- Downgrade que preenche o indicador com o score: fabricaria o valor que esta
+  decisao remove.
 - Manter o indicador igual ao score: apresenta uma heuristica sem base como
   medida distinta.
 

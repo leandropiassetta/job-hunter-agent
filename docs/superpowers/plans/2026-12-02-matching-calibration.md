@@ -25,12 +25,26 @@ logo passa pelo Codex antes da implementacao (secao 5).
 1. **Aderencia direta** (`scorer.py`): `direct.technology.matches` usa somente
    tecnologias com validacao profissional; as demais coincidencias geram
    `transferability.technology.non-professional` com evidencia
-   `tecnologia (tipo de evidencia)`, somando
+   `tecnologia (origens)`, somando
    `scoring.technology.non_professional_match_points` por tecnologia ate
    `maximum_non_professional_points` ao score de transferibilidade, e entram em
    `transferable_skills` rotuladas; `direct_matches` so tem evidencia
-   profissional. O tipo exibido e o da evidencia mais forte da competencia
-   (`project`, `education`, `study`, `validated_statement`).
+   profissional.
+   **Agregacao das evidencias (F20D-001).** Duas etapas, cada uma com uma
+   responsabilidade:
+   - Projecao do perfil (`matching_projection.project_candidate_profile`):
+     preserva toda evidencia distinta. A evidencia profissional de
+     `experiences[].skills` entra sempre que ainda nao houver evidencia
+     profissional validada com o mesmo nome (comparado por `casefold`), mesmo
+     que o nome exista em `skills` com outro tipo; nenhuma evidencia e apagada.
+     A projecao nao conhece aliases e nao canonicaliza.
+   - Scorer: agrupa todas as evidencias por tecnologia canonica
+     (`canonical_technology` com os aliases da politica, como as lacunas ja
+     fazem). A tecnologia e profissional quando qualquer evidencia do grupo tem
+     `professionally_validated`; somente entao conta como aderencia direta. Caso
+     contrario, o rotulo lista todas as origens distintas do grupo na ordem de
+     `EvidenceType` (`technology:kotlin (study)`,
+     `technology:kotlin (project, study)`), sem escolher uma "mais forte".
 2. **Modalidade desabilitada** (`location.py`): com
    `work_modes.disabled_work_mode_requires_review = true`, vaga hibrida ou
    presencial com a modalidade desabilitada acrescenta motivo de revisao
@@ -41,15 +55,43 @@ logo passa pelo Codex antes da implementacao (secao 5).
    `JobPosting` ganha `consolidation_conflicts: list[str]` (nomes dos campos);
    conflito torna `human_review_required` verdadeiro e o scorer registra
    `review.source-conflict` com os campos. `SourceObservation` continua por
-   publicacao, sem consolidar. Regras da decisao 3 do ADR.
-4. **Realocacao** (`scorer.py` e regras): `risk_rules.mandatory_relocation_terms`
-   (lista configuravel, casada pelo mesmo `normalize_text` e limites de palavra
-   usados para os termos de ingles) aplicada ao texto da vaga na projecao do
-   scorer; encontrada, `relocation_required=True`; senao `None`.
-5. **Indicador de entrevista**: `ScoreEvaluation.interview_potential_heuristic:
-   float | None`, `None` em novas avaliacoes; migration Alembic torna a coluna
-   anulavel mantendo o check para valores presentes; `dashboard_query`,
-   `csv_report` e `markdown` tratam nulo ("nao estimado"); nenhum backfill.
+   publicacao, sem consolidar. Regras da decisao 3 do ADR. Comparacao: textos
+   (pais, estado, cidade, regiao, idioma) por `normalize_text`, enums por
+   igualdade; `WorkMode.UNKNOWN` e texto vazio contam como ausentes; o valor
+   usado e o da observacao mais recente que o informa. Cada campo da localidade
+   e consolidado separadamente: todo valor usado foi informado por alguma fonte,
+   e uma combinacao incoerente entre fontes (pais de uma, cidade de outra) nao e
+   eliminada nem promovida, porque `matching_location_group` ja exige pais e
+   estado conhecidos compativeis.
+4. **Realocacao** (`job_requirements.py`, `scorer.py` e regras): duas listas
+   configuraveis, `risk_rules.mandatory_relocation_terms` (frases que ja
+   expressam a obrigacao: `relocation required`, `must relocate`,
+   `relocation is mandatory`, `realocacao obrigatoria`, `mudanca obrigatoria`)
+   e `risk_rules.relocation_negation_terms` (`no`, `not`, `nao`, `sem`,
+   `without`). Uma funcao unica `requires_relocation(job, terms, negations)`
+   divide titulo, descricao e requisitos nas clausulas do analisador
+   (`_CLAUSE_BREAK`) e retorna verdadeiro somente quando alguma clausula contem
+   uma frase configurada (`contains_term`, limites de palavra) e nenhuma
+   negacao configurada. O analisador de listas de tecnologia nao e reutilizado
+   para isso: sondado, ele classifica `No relocation required.` como exigido e,
+   em requisitos, `Relocation assistance available.` como exigido. Na duvida o
+   resultado e desconhecido, nunca negativo: o scorer recebe
+   `relocation_required=True` somente com a frase sem negacao, senao `None`
+   (o modelo continua aceitando `False` para fontes futuras que o informem).
+   A funcao e aplicada no scorer sobre a vaga, sem gravar o valor na projecao
+   canonica.
+5. **Indicador de entrevista**: `interview_potential_heuristic: float | None`
+   em `domain/models.ScoreEvaluation` e em `domain/matching` (avaliacao
+   persistida), `None` em novas avaliacoes; migration Alembic torna a coluna
+   anulavel mantendo o check para valores presentes; `matching_repository`,
+   `dashboard_query` (sem `float(None)`), `csv_report` e `markdown` tratam nulo
+   ("nao estimado"); nenhum backfill.
+   **Rollback (F20D-002).** O `downgrade` e guardado: verifica, na mesma
+   transacao, se existe linha com o indicador nulo; se existir, falha com
+   mensagem explicita sem alterar dados (nao exclui linhas nem copia o score);
+   se nao existir, restaura `NOT NULL`. O fixture de sessao PostgreSQL trunca as
+   tabelas antes do `downgrade base` final, para que o teardown nao dependa de
+   nulos deixados pelo ultimo teste.
 6. **Versionamento**: `config/business_rules.example.toml` com as chaves novas
    e `revision = 4`; defaults no modelo iguais ao exemplo;
    `ALGORITHM_VERSION = "deterministic-scorer-5"`; teste de politica atualizado.
@@ -68,12 +110,35 @@ logo passa pelo Codex antes da implementacao (secao 5).
 - Regressao dos cenarios s01 a s12 da 19A: s04 sem Kotlin em pontos fortes e
   com Kotlin rotulado como estudo; s09 em `review_required` com motivo; demais
   cenarios com recomendacao inalterada (diferencas de score registradas).
+- Agregacao de evidencias (F20D-001): tecnologia em `skills` como estudo e em
+  uma experiencia profissional conta como direta; nomes com caixa diferente;
+  aliases que convergem (`Postgres` estudo e `PostgreSQL` profissional) contam
+  como direta; somente origens nao profissionais geram o rotulo com todas as
+  origens; nenhuma evidencia some da projecao do perfil.
+- Sensibilidade da politica (F20D-003), uma chave por vez sobre a mesma vaga e
+  perfil: alterar `non_professional_match_points` muda somente a
+  transferibilidade e o motivo correspondente; alterar
+  `maximum_non_professional_points` limita a soma no novo teto; desligar
+  `disabled_work_mode_requires_review` remove somente o motivo
+  `location.work-mode-disabled` e o limite de recomendacao, com score e
+  presenca da vaga inalterados; trocar `mandatory_relocation_terms` faz somente
+  os termos configurados (com limites de palavra e sem negacao na clausula)
+  produzirem o risco de realocacao, e o termo anterior deixa de produzir;
+  remover uma palavra de `relocation_negation_terms` faz a clausula com ela
+  voltar a produzir o risco.
 - Fronteiras: pontos nao profissionais no teto e teto + 1 tecnologia;
   limiar de revisao n e n-1 com modalidade desabilitada.
-- Realocacao: termo presente em descricao e requisitos, ausente, negado
-  ("relocation is not required") sem falso positivo.
+- Realocacao: frase presente em titulo, descricao e requisitos; ausente;
+  negada (`Relocation is not required.`, `No relocation required.`,
+  `Realocacao nao obrigatoria.`); mencao sem obrigacao
+  (`Relocation assistance available.`, `We offer relocation`) sem falso
+  positivo; frase e negacao em clausulas diferentes (`Relocation required; no
+  visa sponsorship.` e verdadeiro); fronteira de palavra (`relocation
+  requiredness` nao casa).
 - Persistencia (PostgreSQL): avaliacao nova com indicador nulo; avaliacao
-  anterior preservada com valor; migration `upgrade`/`downgrade` e
+  anterior preservada com valor; `upgrade` com valores historicos os mantem;
+  `downgrade` sem nulos restaura `NOT NULL`; `downgrade` com um nulo falha e
+  deixa linhas, valores e schema inalterados; `upgrade` final volta ao head;
   `alembic check`; invalidacao gera avaliacao nova com `deterministic-scorer-5`
   e politica 4 mantendo a anterior.
 - Gates completos, contratos regenerados (OpenAPI deve ficar inalterado ou
