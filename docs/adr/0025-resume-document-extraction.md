@@ -35,31 +35,46 @@ um container com macros; PDF pode estar cifrado ou ser somente imagem.
    o base64 e decodificado em modo estrito. Resposta
    `{media_type, text, page_count}` (`page_count` somente para PDF).
 3. **Tipo pelo conteudo.** O formato e determinado pelos bytes (`%PDF-` ou ZIP
-   com `[Content_Types].xml` declarando o documento principal do Word sem
-   macros) e precisa coincidir com o `media_type` declarado; DOCM, DOC binario,
-   PDF cifrado e qualquer outro conteudo sao recusados.
+   com `[Content_Types].xml` declarando exatamente um documento principal do
+   Word, sem macros, em `/word/document.xml`) e precisa coincidir com o
+   `media_type` declarado. O pacote DOCX inteiro e examinado: qualquer parte
+   VBA (`vbaProject.bin`, `vbaData.xml`), content type ou relacao de macro,
+   mesmo com o documento principal comum, e nomes de entrada duplicados
+   (inclusive por maiusculas) levam a recusa. DOC binario, PDF cifrado e
+   qualquer outro conteudo sao recusados.
 4. **Bibliotecas.** PDF: `pypdf` (BSD-3-Clause, Python puro, sem dependencias
    em Python 3.12), versao exata no lock, sem extras. DOCX: biblioteca padrao
    (`zipfile` e `xml.etree.ElementTree`), lendo somente `word/document.xml`,
    com recusa de qualquer `<!DOCTYPE` antes do parse.
-5. **Isolamento.** A extracao roda em um processo filho dedicado
-   (`python -I -m job_hunter.infrastructure.resume_document`), com ambiente
-   vazio, entrada por stdin e saida JSON limitada por stdout. O filho aplica a
-   si mesmo limites de CPU e, em Linux, de memoria antes de ler a entrada; o
-   pai impoe tempo de parede e encerra o filho ao exceder. Um semaforo limita
-   extracoes simultaneas por processo da API. Defeitos de analisador ficam
-   restritos ao filho e se tornam recusa.
+5. **Isolamento.** A extracao roda em um processo filho dedicado,
+   `python -I -c <bootstrap> <raiz src>`, com ambiente vazio, entrada por stdin
+   e saida JSON por stdout. Como `-I` ignora `PYTHONPATH` e a imagem nao instala
+   o pacote (somente `PYTHONPATH=/app/src`), o pai deriva a raiz `src` absoluta
+   do `__file__` resolvido do proprio modulo e a passa como argumento; o
+   bootstrap a insere em `sys.path`, sem depender de ambiente nem de diretorio
+   corrente. O filho aplica a si mesmo limites de CPU, de escrita em arquivo e,
+   em Linux, de memoria antes de ler a entrada. O pai le o stdout com limite
+   real (no maximo limite + 1 bytes, com prazo), descarta o stderr, impoe tempo
+   de parede sobre escrita e leitura e, ao exceder qualquer limite, encerra e
+   aguarda o filho. O semaforo de simultaneidade e adquirido sem espera: sem
+   vaga, a recusa e imediata. Defeitos de analisador ficam restritos ao filho e
+   se tornam recusa.
 6. **Limites** (constantes versionadas): documento ate 2 MiB decodificado; PDF
    ate 20 paginas; DOCX ate 200 entradas, 20 MiB descomprimidos no total e 10
    MiB em `word/document.xml`, com leitura limitada que nao confia no tamanho
    declarado; texto final ate 100.000 caracteres; 10 s de parede, 10 s de CPU
-   e 512 MiB de memoria; 2 extracoes simultaneas. O limite de corpo HTTP global
-   passa a ser o maior payload aceito, derivado dessas constantes.
+   e 512 MiB de memoria; 2 extracoes simultaneas; saida do filho ate 4 bytes
+   por caractere do texto maximo mais 1 KiB. O limite de corpo HTTP global
+   passa a ser o maior payload aceito, derivado dessas constantes. Cada limite
+   aceita o valor maximo e recusa o seguinte.
 7. **Recusas.** Documento invalido, protegido, com macros, acima dos limites,
    que excede tempo ou memoria, ou sem texto extraivel (por exemplo,
    digitalizado) e recusado com 413 ou 422, sem gravacao; ocupacao do limite de
    simultaneidade responde 503. O detalhe da resposta nunca contem conteudo do
-   documento.
+   documento: alem dos detalhes fixos da rota, os erros de validacao de
+   requisicao de toda a API (`RequestValidationError`) passam a devolver
+   somente `loc`, `msg` e `type`, sem `input` nem `ctx`, campos opcionais no
+   contrato, eliminando o eco de conteudo enviado em qualquer rota.
 8. **Texto.** Normalizacao minima e deterministica: quebras de linha
    unificadas, caracteres de controle removidos exceto quebra de linha e
    tabulacao, espacos finais e mais de duas linhas em branco seguidas

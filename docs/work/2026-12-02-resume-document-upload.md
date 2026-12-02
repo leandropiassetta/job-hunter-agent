@@ -1,6 +1,6 @@
 # Upload de curriculo PDF e DOCX (20C, Etapa 10B2)
 
-- Status: `PLAN_REVIEW` (chamada 1)
+- Status: `PLAN_REVIEW` (chamada 2, delta do plano)
 - Branch: `agent/saas-mvp`
 - Base: `ac9dc6db879ece6c97461068a49c7c538a9a30c4` (20B publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -36,8 +36,26 @@ inserida pelo bootstrap importa o pacote.
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 1 (plano e ADR-0025) | `ac9dc6db879ece6c97461068a49c7c538a9a30c4..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 1 (plano e ADR-0025) | `ac9dc6db879ece6c97461068a49c7c538a9a30c4..2d13a69c76549df0bc610f0af04cc891f70075c5` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20C-001 a F20C-006; 321 s; 107.049 tokens; ledger `ledger-missao-20c` |
+| 2 (delta do plano) | `2d13a69c76549df0bc610f0af04cc891f70075c5..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente |
+
+## Findings
+
+| ID | Severidade | Resumo | Tratamento |
+|---|---|---|---|
+| F20C-001 | IMPORTANT | erros de validacao padrao podem ecoar `content_base64` no 422 | handler global de `RequestValidationError` sem `input` nem `ctx` para toda a API; testes com marcador ficticio na nova rota e no perfil |
+| F20C-002 | IMPORTANT | `subprocess.run` com `capture_output` acumula a saida inteira | `Popen` com leitura limitada a limite + 1 por prazo unico, stderr descartado, `kill` e `wait`; limite derivado do texto maximo; teste de saida ilimitada |
+| F20C-003 | IMPORTANT | espera pelo semaforo ocupa threads da API | aquisicao sem espera e 503 imediato; rota sincrona no threadpool; teste com duas extracoes retidas, terceira recusada e health responsivo |
+| F20C-004 | IMPORTANT | macros detectadas so pelo tipo principal | exame do pacote inteiro (partes VBA, content types e relacoes de macro, nomes duplicados); fixtures adversariais |
+| F20C-005 | IMPORTANT | faltam fronteiras n e n+1 e provas de CPU e memoria | matriz de fronteiras derivada das constantes, corpo maximo por `Content-Length` e chunks, testes Linux de CPU e memoria com limites reduzidos |
+| F20C-006 | IMPORTANT | `python -I -m` da ADR nao funciona na imagem | ADR alinhada ao bootstrap `-I -c` com raiz `src` derivada do `__file__`; extracao executada na imagem como evidencia; passo de CI proposto ao Product Owner |
+
+## Consumo
+
+| Chamada | Escopo | Esforco | Tokens | Duracao | Comandos | Findings validos |
+|---|---|---|---|---|---|---|
+| 1 | plano e ADR-0025 | `high` | 107.049 | 321 s | 16 | 6 (F20C-001 a F20C-006) |
 
 ## Proxima acao
 
-Revisao do plano e da ADR-0025 (chamada 1).
+Revisao do delta do plano (chamada 2).

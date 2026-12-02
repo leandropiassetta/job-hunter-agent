@@ -23,8 +23,13 @@ implementacao (secao 5).
   - recusas: 413 e 422 (ja em `REFUSAL_STATUSES`) e 503 por ocupacao; a
     operacao nao grava nada, entao qualquer resultado desconhecido e repetivel
     sem duplicacao, e a mensagem atual do transporte continua verdadeira;
-  - privacidade: um unico ponto converte erros em codigos sem conteudo do
-    documento; nada e logado nem persistido;
+  - privacidade: um unico ponto converte erros de extracao em codigos sem
+    conteudo do documento, e um handler global de `RequestValidationError`
+    remove `input` e `ctx` de todos os erros de validacao da API (F20C-001),
+    pois o eco de conteudo enviado e uma classe transversal a todas as rotas,
+    inclusive perfil e vaga colada; nada e logado nem persistido;
+  - disponibilidade: o processo da API nunca espera vaga para extrair; a
+    ocupacao vira recusa imediata (F20C-003);
   - ownership: a rota exige o principal autenticado e CSRF em OIDC como as
     demais mutacoes; nao ha `user_id` no corpo.
 
@@ -36,33 +41,57 @@ implementacao (secao 5).
      `macro_enabled`, `too_large`, `too_many_pages`, `archive_limits`,
      `forbidden_xml`, `no_text`, `text_too_long`, `processing_limit`,
      `unreadable`, `busy`);
+   - os limites ficam em um `ExtractionLimits` imutavel com os valores da
+     ADR como padrao; os testes passam valores menores para exercitar CPU,
+     memoria e tempo sem esperar os padroes;
    - `extract_resume_text(media_type, data) -> ExtractedResumeText` no pai:
-     valida tamanho, adquire o semaforo (`BoundedSemaphore(2)`, espera ate o
-     tempo de parede, senao `busy`), executa o filho com `subprocess.run`
-     (`[sys.executable, "-I", "-c", <bootstrap>]`, `input=data`, `env={}`,
-     `timeout`, `capture_output`), limita o stdout lido a 1 MiB e valida a
+     valida tamanho, adquire o semaforo (`BoundedSemaphore(2)`) sem espera
+     (`acquire(blocking=False)`, senao `busy`), executa o filho e valida a
      resposta com um modelo Pydantic;
-   - o bootstrap insere a raiz `src` derivada de `__file__` (funciona com
-     instalacao editavel e com `PYTHONPATH=/app/src` na imagem, pois `-I`
-     ignora `PYTHONPATH`) e chama `_child_main()`;
+   - execucao do filho (F20C-002) com `subprocess.Popen`
+     (`[sys.executable, "-I", "-c", <bootstrap>, <raiz src>]`, `env={}`,
+     `stdin` e `stdout` em pipe, `stderr` em `DEVNULL`, sem arquivo
+     temporario): uma thread escreve a entrada e fecha o stdin (pipe quebrado
+     e tratado); o pai le o stdout em blocos com `selectors` ate um prazo
+     unico de parede e no maximo limite + 1 bytes; prazo excedido vira
+     `processing_limit` e saida acima do limite vira `unreadable`; em qualquer
+     saida antecipada o pai encerra o filho (`kill`) e o aguarda (`wait`); o
+     limite de saida deriva do texto maximo (4 bytes por caractere em UTF-8
+     mais 1 KiB, JSON sem escapes ASCII);
+   - o bootstrap recebe a raiz `src` absoluta, derivada pelo pai de
+     `Path(__file__).resolve()` (F20C-006: funciona com instalacao editavel e
+     na imagem, onde o pacote vem de `PYTHONPATH=/app/src`, ignorado por
+     `-I`), insere-a em `sys.path` e chama `_child_main()`;
    - `_child_main()` aplica `RLIMIT_CPU`, `RLIMIT_FSIZE=0` e, em Linux,
      `RLIMIT_AS`, le stdin, detecta o tipo, extrai, normaliza e escreve JSON;
-     qualquer excecao vira `unreadable` sem mensagem;
+     qualquer excecao, inclusive `MemoryError`, vira `unreadable` sem
+     mensagem; encerramento por sinal (CPU) vira `processing_limit`;
    - PDF (`pypdf.PdfReader`, `strict=False`): recusa `is_encrypted`, mais de 20
      paginas; texto por pagina unido por linha em branco;
-   - DOCX: `zipfile` com no maximo 200 entradas; `[Content_Types].xml` deve
-     declarar o documento principal do Word sem macros; leitura limitada de
-     `word/document.xml` (`read(limite + 1)`) e soma descomprimida limitada;
-     recusa `<!DOCTYPE`; texto por paragrafo `w:p`, com `w:t`, `w:tab` e
-     `w:br`/`w:cr`, incluindo paragrafos de tabelas;
+   - DOCX: `zipfile` com no maximo 200 entradas e nomes unicos (comparacao
+     sem diferenciar maiusculas); o pacote inteiro e examinado (F20C-004):
+     recusa partes `vbaProject.bin` ou `vbaData.xml` em qualquer caminho,
+     content types `Default` ou `Override` de macro (`macroEnabled`,
+     `vbaProject`, `vbaData`) e relacoes de tipo `vbaProject` em qualquer
+     `.rels`; `[Content_Types].xml` deve declarar exatamente um documento
+     principal do Word, em `/word/document.xml`; toda leitura (content types,
+     relacoes e documento) e limitada (`read(limite + 1)`) sem confiar no
+     tamanho declarado, e a soma descomprimida lida e a declarada sao
+     limitadas; recusa `<!DOCTYPE` em qualquer XML lido; texto por paragrafo
+     `w:p`, com `w:t`, `w:tab` e `w:br`/`w:cr`, incluindo paragrafos de
+     tabelas;
    - normalizacao da decisao 8; texto vazio vira `no_text`; acima de 100.000
      caracteres, `text_too_long` (sem truncar).
 2. **API**: `ResumeTextRequest(media_type: Literal[...], content_base64: str
    com max_length derivado)` e `ResumeTextResponse(media_type, text,
-   page_count: int | None)` em `schemas.py`; rota `extract_resume_text` em
-   `app.py`, mapeando codigos para 413 (`too_large`), 503 (`busy`) e 422
+   page_count: int | None)` em `schemas.py`; rota sincrona
+   `extract_resume_text` em `app.py` (executada no threadpool, fora do event
+   loop), mapeando codigos para 413 (`too_large`), 503 (`busy`) e 422
    (demais) com detalhes fixos em portugues ASCII; o limite global passa a
-   `max(perfil, vaga, requisicao de curriculo)`.
+   `max(perfil, vaga, requisicao de curriculo)`, com a requisicao maxima
+   derivada do base64 do documento maximo mais o envelope JSON.
+   Handler global de `RequestValidationError` devolvendo 422 com
+   `{"detail": [{"loc", "msg", "type"}]}` (F20C-001).
 3. **Dependencia**: `pypdf>=7.2,<8` no `pyproject.toml` e `pypdf==7.2.0` no
    lock (o teste do lock exige os dois). Sem extras.
 4. **Frontend**:
@@ -86,17 +115,38 @@ implementacao (secao 5).
 - Unitarios do modulo (documentos ficticios gerados nos testes, sem binarios
   versionados): DOCX valido com paragrafos, tabela, tabulacao e quebra; PDF
   valido gerado por um construtor minimo de PDF no teste; PDF cifrado
-  (`PdfWriter.encrypt`); PDF sem texto (pagina em branco); 21 paginas; DOCM;
-  DOC binario e conteudo arbitrario; tipo declarado divergente; base64
-  invalido; acima de 2 MiB; bomba de descompressao; `<!DOCTYPE` com entidade;
-  muitas entradas; texto acima do limite; normalizacao.
+  (`PdfWriter.encrypt`); PDF sem texto (pagina em branco); DOCM; DOCX com
+  documento principal comum e `vbaProject.bin`, com relacao `vbaProject` e com
+  `Default` de macro; nomes duplicados; DOC binario e conteudo arbitrario;
+  tipo declarado divergente; base64 invalido; bomba de descompressao;
+  tamanho declarado no ZIP menor que o real; `<!DOCTYPE` com entidade;
+  normalizacao.
+- Matriz de fronteiras (F20C-005), derivada das mesmas constantes, com o
+  maximo aceito e o seguinte recusado: documento 2 MiB e 2 MiB + 1 (PDF e
+  DOCX com preenchimento calculado); 20 e 21 paginas; 200 e 201 entradas;
+  20 MiB e 20 MiB + 1 descomprimidos no total; 10 MiB e 10 MiB + 1 em
+  `word/document.xml`; 100.000 e 100.001 caracteres de texto; saida do filho
+  no limite e limite + 1.
 - Isolamento: o filho nao recebe variaveis do pai (segredo ficticio no
-  ambiente do teste ausente no filho); tempo de parede excedido encerra o
-  filho (`processing_limit`); falha do filho vira `unreadable`; stdout acima
-  do limite e recusado; semaforo ocupado vira `busy`.
+  ambiente do teste ausente no filho); tempo de parede excedido encerra e
+  aguarda o filho (`processing_limit`, sem processo remanescente); falha do
+  filho vira `unreadable`; filho que escreve saida ilimitada e encerrado ao
+  passar do limite, sem acumular a saida; em Linux (CI), filho com limites
+  reduzidos que consome CPU ou memoria e encerrado (`processing_limit` ou
+  `unreadable`); duas extracoes retidas e a terceira recusada imediatamente
+  com `busy`.
 - API (PostgreSQL): extracao autenticada devolve o texto e nao altera nenhuma
-  tabela; sem autenticacao 401; OIDC exige Origin e CSRF; 413 pelo limite de
-  corpo; recusas 422 com detalhe sem conteudo do documento.
+  tabela; sem autenticacao 401; OIDC exige Origin e CSRF; corpo JSON maximo
+  aceito e maximo + 1 recusado com 413, por `Content-Length` e em chunks;
+  recusas 422 com detalhe fixo; erros de validacao (tipo, `max_length`,
+  `media_type`, campo extra, base64 invalido) com um marcador ficticio no
+  conteudo nunca devolvem o marcador, nem na rota de perfil; com duas
+  extracoes retidas, a terceira recebe 503 de imediato e `/api/health`
+  responde.
+- Imagem (F20C-006): extracao de DOCX e PDF ficticios executada dentro da
+  imagem construida localmente, registrada como evidencia; a alteracao do
+  passo de contrato da imagem no CI fica fora da autorizacao vigente para o
+  sistema de engenharia e e proposta ao Product Owner.
 - OpenAPI e frontend: testes de fidelidade existentes cobrem a nova operacao;
   matriz HTTP de `api.test.ts` com 12 operacoes; teste do base64 em blocos e da
   aplicacao do texto ao rascunho.
