@@ -77,7 +77,9 @@ implementacao (secao 5).
      principal do Word, em `/word/document.xml`; toda leitura (content types,
      relacoes e documento) e limitada (`read(limite + 1)`) sem confiar no
      tamanho declarado, e a soma descomprimida lida e a declarada sao
-     limitadas; recusa `<!DOCTYPE` em qualquer XML lido; texto por paragrafo
+     limitadas; cada XML lido e decodificado como UTF-8 estrito (outra
+     codificacao ou NUL recusados), `<!DOCTYPE` e procurado no texto
+     decodificado e o parser recebe esse texto (F20C-007); texto por paragrafo
      `w:p`, com `w:t`, `w:tab` e `w:br`/`w:cr`, incluindo paragrafos de
      tabelas;
    - normalizacao da decisao 8; texto vazio vira `no_text`; acima de 100.000

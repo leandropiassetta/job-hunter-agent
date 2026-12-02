@@ -208,7 +208,8 @@ def run_isolated(
                     raise ResumeDocumentRefusedError(RefusalCode.PROCESSING_LIMIT)
                 if not selector.select(remaining):
                     continue
-                chunk = os.read(process.stdout.fileno(), 65536)
+                # Never ask for more than the first byte beyond the limit.
+                chunk = os.read(process.stdout.fileno(), min(65536, max_output_bytes + 1 - size))
                 if not chunk:
                     break
                 size += len(chunk)
@@ -325,7 +326,7 @@ _MACRO_PARTS: Final = frozenset({"vbaproject.bin", "vbadata.xml"})
 _CONTENT_TYPES_NS: Final = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 _RELATIONSHIPS_NS: Final = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 _W: Final = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-_DOCTYPE = re.compile(rb"<!\s*DOCTYPE", re.IGNORECASE)
+_DOCTYPE = re.compile(r"<!\s*DOCTYPE", re.IGNORECASE)
 
 
 def _docx_text(data: bytes, limits: ExtractionLimits) -> str:
@@ -368,9 +369,18 @@ class _BoundedPartReader:
         self._consumed += len(content)
         if self._consumed > self._limits.zip_total_bytes:
             raise ResumeDocumentRefusedError(RefusalCode.ARCHIVE_LIMITS)
-        if _DOCTYPE.search(content):
+        # The check and the parser see the same characters: the part is decoded
+        # as strict UTF-8 here and the parser receives the decoded text, which
+        # pyexpat always reads as UTF-8 whatever the declaration or byte order
+        # marks say. UTF-16 and UTF-32 fail the decoding or carry NUL, which
+        # XML forbids.
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise ResumeDocumentRefusedError(RefusalCode.FORBIDDEN_XML) from None
+        if "\x00" in text or _DOCTYPE.search(text):
             raise ResumeDocumentRefusedError(RefusalCode.FORBIDDEN_XML)
-        return ElementTree.fromstring(content)
+        return ElementTree.fromstring(text)
 
 
 def _check_content_types(root: ElementTree.Element) -> None:

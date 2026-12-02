@@ -44,8 +44,11 @@ um container com macros; PDF pode estar cifrado ou ser somente imagem.
    qualquer outro conteudo sao recusados.
 4. **Bibliotecas.** PDF: `pypdf` (BSD-3-Clause, Python puro, sem dependencias
    em Python 3.12), versao exata no lock, sem extras. DOCX: biblioteca padrao
-   (`zipfile` e `xml.etree.ElementTree`), lendo somente `word/document.xml`,
-   com recusa de qualquer `<!DOCTYPE` antes do parse.
+   (`zipfile` e `xml.etree.ElementTree`), lendo somente `word/document.xml`.
+   Toda parte XML lida e decodificada como UTF-8 estrito; outra codificacao ou
+   caractere NUL e recusado, qualquer `<!DOCTYPE` no texto decodificado e
+   recusado, e o parser recebe esse mesmo texto, de modo que verificacao e
+   parse veem os mesmos caracteres.
 5. **Isolamento.** A extracao roda em um processo filho dedicado,
    `python -I -c <bootstrap> <raiz src>`, com ambiente vazio, entrada por stdin
    e saida JSON por stdout. Como `-I` ignora `PYTHONPATH` e a imagem nao instala

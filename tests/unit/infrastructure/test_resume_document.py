@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -517,3 +518,88 @@ def test_the_production_bootstrap_imports_from_the_source_root() -> None:
 
     assert returncode == 0
     assert output.decode().strip().startswith(module._SOURCE_ROOT)
+
+
+# --- the DOCTYPE check and the parser see the same characters (F20C-007) --------
+
+
+_ENTITY_DOCUMENT = (
+    '<?xml version="1.0" encoding="{encoding}"?><!DOCTYPE d [<!ENTITY a "Pessoa Ficticia">]>'
+    f"<w:document {_W}><w:body><w:p><w:r><w:t>&a;</w:t></w:r></w:p></w:body></w:document>"
+)
+_ENCODINGS = ["utf-16", "utf-16-le", "utf-16-be", "utf-32", "utf-32-le", "utf-32-be"]
+
+
+@pytest.mark.parametrize("encoding", _ENCODINGS)
+@pytest.mark.parametrize("part", ["types", "rels", "document"])
+def test_xml_in_other_encodings_is_refused_in_every_part(part: str, encoding: str) -> None:
+    entity = _ENTITY_DOCUMENT.format(encoding=encoding).encode(encoding)
+    plain = {
+        "types": content_types().replace(b'<?xml version="1.0"?>', b""),
+        "rels": relationships().replace(b'<?xml version="1.0"?>', b""),
+        "document": paragraphs_xml(["Pessoa Ficticia"]),
+    }
+    with_doctype = {
+        "types": docx(types=entity),
+        "rels": docx(rels=entity),
+        "document": docx(entity),
+    }
+    without_doctype = {
+        "types": docx(types=plain["types"].decode().encode(encoding)),
+        "rels": docx(rels=plain["rels"].decode().encode(encoding)),
+        "document": docx(plain["document"].decode().encode(encoding)),
+    }
+
+    assert _refusal(DOCX_MEDIA_TYPE, with_doctype[part]) == "forbidden_xml"
+    assert _refusal(DOCX_MEDIA_TYPE, without_doctype[part]) == "forbidden_xml"
+
+
+def test_utf8_parts_are_read_as_utf8_whatever_they_declare() -> None:
+    declared_utf16 = paragraphs_xml(["Pessoa Ficticia com acentuacao: Joao"])
+    declared = b'<?xml version="1.0" encoding="UTF-16"?>' + declared_utf16
+    with_bom = b"\xef\xbb\xbf" + paragraphs_xml(["Pessoa Ficticia"])
+
+    assert extract_in_child(DOCX_MEDIA_TYPE, docx(declared), DEFAULT_LIMITS)[0] == (
+        "Pessoa Ficticia com acentuacao: Joao"
+    )
+    assert extract_in_child(DOCX_MEDIA_TYPE, docx(with_bom), DEFAULT_LIMITS)[0] == "Pessoa Ficticia"
+
+
+# --- the parent never reads beyond limit + 1 bytes (F20C-002) -------------------
+
+
+@pytest.fixture
+def bytes_read(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    sizes: list[int] = []
+    original = os.read
+
+    def counting_read(fd: int, length: int) -> bytes:
+        chunk = original(fd, length)
+        sizes.append(len(chunk))
+        return chunk
+
+    monkeypatch.setattr(os, "read", counting_read)
+    return sizes
+
+
+@pytest.mark.parametrize("limit", [1, 1000, 65536, 65537, _LIMITS.output_bytes])
+def test_unbounded_output_is_read_up_to_exactly_one_byte_beyond_the_limit(
+    bytes_read: list[int], limit: int
+) -> None:
+    code = "import sys\nwhile True: sys.stdout.buffer.write(b'x' * 65536)"
+    with pytest.raises(ResumeDocumentRefusedError) as raised:
+        run_isolated(code, [], b"", wall_seconds=10, max_output_bytes=limit)
+
+    assert raised.value.code is RefusalCode.UNREADABLE
+    assert sum(bytes_read) == limit + 1
+
+
+def test_output_at_the_limit_is_read_completely_and_nothing_more(
+    bytes_read: list[int],
+) -> None:
+    limit = 65537
+    code = "import sys; sys.stdout.buffer.write(b'x' * int(sys.argv[1]))"
+
+    output, _ = run_isolated(code, [str(limit)], b"", wall_seconds=10, max_output_bytes=limit)
+
+    assert len(output) == sum(bytes_read) == limit
