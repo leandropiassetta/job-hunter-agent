@@ -1,6 +1,6 @@
 # Lever, Ashby e lista curada de fontes (20F, Etapa 10D)
 
-- Status: `PLAN_REVIEW` (delta das correcoes do plano)
+- Status: `BLOCKED` (chamada 2 sem parecer por limite de uso do Codex; aguarda o Product Owner)
 - Branch: `agent/saas-mvp`
 - Base: `925723a72141357bf8b1e964687b07a20c21ccf1` (20E publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -31,7 +31,7 @@ conferidos na documentacao oficial publica da Lever
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 2 (delta do plano) | `71061c5cc6c2684b26f037fbb393aeddfdf40940..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente; ledger `ledger-missao-20f` |
+| 2 (delta do plano) | `71061c5cc6c2684b26f037fbb393aeddfdf40940..74d068afac8cfa917c499a45b5ef4432cbce9a81` | `gpt-5.6-sol`, `medium` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 4:50 PM"); 4 s; sem tokens registrados; ledger `ledger-missao-20f` |
 | 1 (plano e ADR-0028) | `925723a72141357bf8b1e964687b07a20c21ccf1..71061c5cc6c2684b26f037fbb393aeddfdf40940` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: regras de matching preservadas, mapeamentos conservadores, identidade e `isListed` da Ashby e lote retido coerentes; F20F-001 a F20F-005 (`IMPORTANT`); 351 s; 134.244 tokens; ledger `ledger-missao-20f` |
 
 ## Gates
@@ -51,10 +51,14 @@ Plano somente documentacao; gates de codigo nao se aplicam a este candidato.
 
 ## Proxima acao
 
-Revisao do delta do plano pelo Codex (chamada 2 de 4).
+A chamada 2 falhou sem parecer por limite de uso do Codex (restabelecido as
+16:50) e conta no orcamento (2 de 4). Repetir exige autorizacao do Product
+Owner (secao 15); a implementacao so comeca com o plano aprovado (secao 5).
+Nada da 20F foi publicado.
 
 ## Consumo
 
 | Chamada | Escopo | Esforco | Tokens | Duracao |
 |---|---|---|---|---|
 | 1 | plano e ADR-0028 | `high` | 134.244 | 351 s |
+| 2 | delta do plano | `medium` | 0 (falha por limite) | 4 s |
