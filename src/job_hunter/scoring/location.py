@@ -85,6 +85,7 @@ def assess_location(
     work_mode = job.work_mode
     risks: list[str] = []
     reviews: list[str] = []
+    extra_reasons: list[ScoreReason] = []
     review_other_locations = (
         modes.other_locations_require_review and preferences.other_locations_require_review
     )
@@ -119,6 +120,22 @@ def assess_location(
         score = modes.disabled_work_mode_location_score
         explanation = f"The work mode {work_mode.value} is outside the candidate's preferences."
         risks.append(f"Work mode outside preferences: {work_mode.value}.")
+        if modes.disabled_work_mode_requires_review:
+            # ADR-0026: preferences never eliminate; the job asks for review.
+            review = (
+                f"The work mode {work_mode.value} is disabled in the candidate's preferences "
+                "and requires human review."
+            )
+            reviews.append(review)
+            extra_reasons.append(
+                ScoreReason(
+                    rule_id="location.work-mode-disabled",
+                    category=RuleCategory.LOCATION,
+                    impact=0,
+                    explanation=review,
+                    evidence=[work_mode.value],
+                )
+            )
     else:
         accepted = [
             item
@@ -164,7 +181,7 @@ def assess_location(
     )
     return LocationAssessment(
         score=score,
-        reasons=(reason,),
+        reasons=(reason, *extra_reasons),
         review_reasons=tuple(reviews),
         risks=tuple(risks),
     )

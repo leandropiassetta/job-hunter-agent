@@ -97,6 +97,27 @@ logo passa pelo Codex antes da implementacao (secao 5).
    `ALGORITHM_VERSION = "deterministic-scorer-5"`; teste de politica atualizado.
 7. **Documentacao**: ADR-0026 e indice; ROADMAP (10B3); registro.
 
+## Esclarecimentos da implementacao
+
+Sem desvio de decisao; registrados para revisao:
+
+- Todo membro `unknown` de enumeracao (modalidade, contrato e senioridade) conta
+  como ausente, como `WorkMode.UNKNOWN`; texto vazio de cidade deixa de gerar
+  `Location` invalida tambem em `SourceObservation`.
+- O CSV grava celula vazia para o indicador desconhecido (coluna numerica); o
+  Markdown mostra "nao estimado"; a API ja expunha `null`.
+- O motivo `review.source-conflict` usa a categoria `risk` com impacto 0; o
+  motivo `location.work-mode-disabled`, a categoria `location` com impacto 0.
+- `application/consolidation.py` (`JobConsolidator`) nao e a consolidacao
+  canonica: atende somente ao relatorio ficticio do comando `mock-report`, com
+  confianca declarada por fonte ficticia. A projecao do matching continua sem
+  usa-lo; unificar os dois fica fora da 10B3 e nao muda nenhuma avaliacao
+  persistida.
+- Os insumos da 19A nao foram guardados no repositorio; os 12 cenarios foram
+  recriados com dados ficticios em `tests/scoring_scenarios.py` a partir do
+  registro da 19A, com os valores do `deterministic-scorer-4` medidos nos mesmos
+  construtores antes da mudanca.
+
 ## Testes
 
 - Modelo de referencia independente da consolidacao, escrito a partir do ADR

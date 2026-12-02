@@ -27,7 +27,7 @@ Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B e a
-  10B2 estao concluidas; a 10B3 esta em planejamento (20D).
+  10B2 estao concluidas; a 10B3 esta em revisao do candidato (20D).
 - Registro ativo:
   [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
@@ -40,8 +40,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20D, revisao do plano e do ADR-0026 (calibracao do
-  matching); depois 20E e 20F.
+- Proxima acao: 20D, revisao do candidato da calibracao do matching
+  (ADR-0026, chamada 4 de 4); depois 20E e 20F.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
@@ -778,7 +778,7 @@ Criterios de aceite:
 
 #### Etapa 10B3 - Calibracao do matching
 
-**Status:** em planejamento (20D, ADR-0026).
+**Status:** em revisao do candidato (20D, ADR-0026).
 
 Escopo: F19A-001 (estudo e interesse versus experiencia profissional), F19A-002
 (modalidade e localidade) e o restante de V2-01 da

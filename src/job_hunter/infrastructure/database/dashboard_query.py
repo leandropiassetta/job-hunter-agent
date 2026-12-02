@@ -390,7 +390,11 @@ class SqlAlchemyDashboardQueryRepository(DashboardQueryRepository):
                 requirements=content.requirements,
                 salary_references=content.salary_references,
                 evaluation_summary=str(evaluation["summary"]),
-                interview_potential_heuristic=float(evaluation["interview_potential_heuristic"]),
+                interview_potential_heuristic=(
+                    None
+                    if evaluation["interview_potential_heuristic"] is None
+                    else float(evaluation["interview_potential_heuristic"])
+                ),
                 score_reasons=tuple(
                     MatchScoreReason.model_validate(item) for item in evaluation["score_reasons"]
                 ),

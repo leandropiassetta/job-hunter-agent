@@ -210,6 +210,7 @@ def test_profile_and_pasted_job_flow_is_idempotent_and_private(
     assert evaluation.status_code == 200, evaluation.text
     assert detail.json()["opportunity"]["overall_score"] > 0
     assert detail.json()["strengths"]
+    assert detail.json()["interview_potential_heuristic"] is None
     assert len(first_page.json()["items"]) == 2
 
     assert second_job.json()["created"]

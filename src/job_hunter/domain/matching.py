@@ -442,7 +442,7 @@ class MatchEvaluation(ImmutableMatchRecord):
     evaluated_at: AwareDatetime
     overall_score: float = Field(ge=0, le=100)
     score_components: tuple[MatchScoreComponent, ...] = Field(min_length=1)
-    interview_potential_heuristic: float = Field(ge=0, le=100)
+    interview_potential_heuristic: float | None = Field(ge=0, le=100)
     priority: PriorityLevel
     recommendation: MatchRecommendation
     summary: NonEmptyString

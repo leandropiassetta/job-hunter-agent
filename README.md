@@ -15,9 +15,13 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
   salario), com historico auditavel.
 - Catalogo de vagas com proveniencia por fonte, importacao manual privada e o
   conector publico do Greenhouse.
-- Matching deterministico e explicavel (`deterministic-scorer-4`): requisitos
-  obrigatorios, opcionais, negados e ambiguos; stack ou idioma diferente nunca
-  elimina a vaga; dados ausentes permanecem desconhecidos.
+- Matching deterministico e explicavel (`deterministic-scorer-5`, politica 4):
+  requisitos obrigatorios, opcionais, negados e ambiguos; somente evidencia
+  profissional validada soma aderencia direta (estudo e projeto entram como
+  competencia transferivel rotulada); modalidade desabilitada pede revisao
+  humana; publicacoes divergentes deixam o campo desconhecido e pedem revisao;
+  stack ou idioma diferente nunca elimina a vaga; dados ausentes permanecem
+  desconhecidos e nao ha indicador de entrevista estimado.
 - Avaliacoes append-only e reproduziveis; mudancas de perfil, vaga, politica
   ou algoritmo invalidam a avaliacao, e a reavaliacao e executada por comandos
   one-shot de agendamento e worker (o feed continuo esta planejado).

@@ -1,6 +1,6 @@
 # ADR-0026: Calibracao do matching (politica 4, `deterministic-scorer-5`)
 
-- Status: Proposto
+- Status: Aceito
 - Data: 2026-12-02
 - Complementa: ADR-0022 e ADR-0023 (10B3)
 

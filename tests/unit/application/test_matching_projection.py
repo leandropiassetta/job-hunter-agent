@@ -24,6 +24,7 @@ from job_hunter.domain.catalog import (
 )
 from job_hunter.domain.enums import (
     ConfidenceLevel,
+    EvidenceType,
     JobAvailability,
     MatchRecommendation,
     ProfileSourceKind,
@@ -39,6 +40,7 @@ from job_hunter.domain.profile import (
     ProfileSnapshot,
     ProfileSource,
     ResumeContent,
+    ResumeSkill,
     ResumeVersion,
     TechnologyTarget,
     User,
@@ -317,3 +319,50 @@ def test_candidate_projection_carries_seniority_and_technology_targets(
 
     assert candidate.preferences.accepted_seniorities == [Seniority.JUNIOR, Seniority.MID]
     assert [target.technology for target in candidate.preferences.technology_targets] == ["Go"]
+
+
+def test_candidate_projection_keeps_professional_experience_over_other_evidence(
+    reference_time: datetime,
+    profile_user_id: UUID,
+    resume_content: ResumeContent,
+    preference_content: PreferenceContent,
+) -> None:
+    # The fixture lists "Tecnologia Ficticia" as study and in a professional experience.
+    candidate = project_candidate_profile(
+        _snapshot(profile_user_id, reference_time, resume_content, preference_content)
+    )
+
+    evidence = {
+        (item.skill, item.evidence_type, item.professionally_validated)
+        for item in candidate.skill_evidence
+    }
+    assert evidence == {
+        ("Tecnologia Ficticia", EvidenceType.STUDY, False),
+        ("Tecnologia Ficticia", EvidenceType.PROFESSIONAL, True),
+    }
+    assert candidate.validated_skill_names(professional_only=True) == {"tecnologia ficticia"}
+
+
+def test_candidate_projection_does_not_repeat_professional_evidence(
+    reference_time: datetime,
+    profile_user_id: UUID,
+    resume_content: ResumeContent,
+    preference_content: PreferenceContent,
+) -> None:
+    resume = resume_content.model_copy(
+        update={
+            "skills": (
+                ResumeSkill(
+                    skill="TECNOLOGIA FICTICIA",
+                    evidence_type=EvidenceType.PROFESSIONAL,
+                    professionally_validated=True,
+                ),
+            )
+        }
+    )
+
+    candidate = project_candidate_profile(
+        _snapshot(profile_user_id, reference_time, resume, preference_content)
+    )
+
+    assert [item.skill for item in candidate.skill_evidence] == ["TECNOLOGIA FICTICIA"]

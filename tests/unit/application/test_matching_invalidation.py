@@ -282,3 +282,85 @@ def test_scheduler_and_worker_append_only_for_stale_existing_match(
     assert dependency_snapshot_from_evaluation(evaluations[-1]).dependency_sha256
     attempts = operational_factory.matching_attempts.list_for_job(worker_result.job_id)
     assert attempts[0].actual_causes == (MatchInvalidationCause.RESUME_VERSION_CHANGED,)
+
+
+def test_policy_revision_four_reevaluates_and_keeps_the_previous_evaluation(
+    reference_time: datetime,
+    rules: BusinessRules,
+) -> None:
+    # ADR-0026, decision 6: existing invalidation, no new mechanism.
+    previous_rules = BusinessRules.model_validate(
+        {**rules.model_dump(mode="python"), "revision": 3}
+    )
+    command, matching, invalidation, factory, _ = _prepared_match(reference_time, previous_rules)
+    next_time = reference_time + timedelta(minutes=1)
+    operational_factory = InMemoryOperationalUnitOfWorkFactory()
+    operations = MatchReevaluationOperationsService(operational_factory)
+    scheduler = MatchingReevaluationScheduler(
+        invalidation,
+        operations,
+        MatchingOperationsConfig(
+            scan_batch_size=100,
+            max_attempts=3,
+            base_backoff_seconds=30,
+            max_backoff_seconds=300,
+            jitter_seconds=0,
+            lease_seconds=60,
+        ),
+    )
+
+    scheduled = scheduler.schedule_user(
+        user_id=command.user_id, rules=rules, inspected_at=next_time
+    )
+    result = MatchingReevaluationWorker(
+        invalidation, matching, operations, rules, clock=lambda: next_time
+    ).run_once(worker_id="matching-worker-fictitious", user_id=command.user_id)
+
+    assert scheduled.stale_count == 1
+    assert result.evaluation_created and result.job_id is not None
+    decision = invalidation.inspect(
+        InspectMatchDependenciesCommand(
+            user_id=command.user_id,
+            opportunity_id=command.opportunity_id,
+            opportunity_scope=command.opportunity_scope,
+            inspected_at=next_time,
+            rules=rules,
+        )
+    )
+    evaluations = factory.matches.list_evaluations(command.user_id, decision.match.match_id)
+    with factory() as unit_of_work:
+        revisions = [
+            unit_of_work.policies.get(item.matching_input.scoring_policy_version_id)
+            for item in evaluations
+        ]
+    assert [item.revision for item in revisions if item is not None] == [3, 4]
+    assert {item.matching_input.algorithm_version for item in evaluations} == {
+        "deterministic-scorer-5"
+    }
+    assert evaluations[-1].interview_potential_heuristic is None
+    attempts = operational_factory.matching_attempts.list_for_job(result.job_id)
+    assert attempts[0].actual_causes == (MatchInvalidationCause.SCORING_POLICY_CHANGED,)
+
+    previous_algorithm = decision.current_snapshot
+    assert previous_algorithm is not None
+    stale = type(previous_algorithm).create(
+        **{
+            **{
+                name: getattr(previous_algorithm, name)
+                for name in (
+                    "user_id",
+                    "opportunity_id",
+                    "opportunity_scope",
+                    "resume_version_id",
+                    "preference_version_id",
+                    "scoring_policy_version_id",
+                    "freshness_rule_id",
+                    "evidence",
+                )
+            },
+            "algorithm_version": "deterministic-scorer-4",
+        }
+    )
+    assert match_invalidation_causes(stale, previous_algorithm) == (
+        MatchInvalidationCause.ALGORITHM_CHANGED,
+    )

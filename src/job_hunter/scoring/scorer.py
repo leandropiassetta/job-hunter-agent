@@ -10,6 +10,7 @@ from job_hunter.config.models import (
     SignalRule,
 )
 from job_hunter.domain.enums import (
+    EvidenceType,
     JobStatus,
     Recommendation,
     RuleCategory,
@@ -24,6 +25,7 @@ from job_hunter.domain.models import (
 from job_hunter.scoring.job_requirements import (
     has_job_fundamental,
     requests_advanced_english,
+    requires_relocation,
     technology_evidence,
 )
 from job_hunter.scoring.location import assess_location
@@ -108,17 +110,19 @@ class DeterministicScorer:
 
         aliases = rules.scoring.technology.aliases
         case_sensitive_aliases = rules.scoring.technology.case_sensitive_aliases
-        candidate_technologies = {
-            canonical_technology(skill, aliases, case_sensitive_aliases)
-            for skill in candidate.validated_skill_names()
-        }
-        professional_technologies = {
-            canonical_technology(skill, aliases, case_sensitive_aliases)
-            for skill in candidate.validated_skill_names(professional_only=True)
-        }
+        # ADR-0026: evidence is grouped by canonical technology before deciding
+        # fit; one professionally validated evidence makes the technology
+        # professional, and only professional technologies are direct matches.
+        evidence_origins: dict[str, set[EvidenceType]] = {}
+        professional_technologies: set[str] = set()
+        for evidence in candidate.skill_evidence:
+            technology = canonical_technology(evidence.skill, aliases, case_sensitive_aliases)
+            evidence_origins.setdefault(technology, set()).add(evidence.evidence_type)
+            if evidence.professionally_validated:
+                professional_technologies.add(technology)
         technologies = technology_evidence(job, rules.scoring.technology, exclusions)
         job_technologies = technologies.mentioned
-        direct_technologies = sorted(job_technologies & candidate_technologies)
+        direct_technologies = sorted(job_technologies & professional_technologies)
         if direct_technologies:
             technology_points = min(
                 rules.scoring.technology.maximum_direct_technology_points,
@@ -132,8 +136,35 @@ class DeterministicScorer:
                     rule_id="direct.technology.matches",
                     category=RuleCategory.DIRECT_FIT,
                     impact=technology_points,
-                    explanation="Validated candidate technologies match technologies in the job.",
+                    explanation=(
+                        "Technologies with validated professional evidence match the job."
+                    ),
                     evidence=direct_technologies,
+                )
+            )
+        non_professional = [
+            f"{technology} ({_origins(evidence_origins[technology])})"
+            for technology in sorted(
+                (job_technologies & set(evidence_origins)) - professional_technologies
+            )
+        ]
+        non_professional_points = 0.0
+        if non_professional:
+            non_professional_points = min(
+                rules.scoring.technology.maximum_non_professional_points,
+                rules.scoring.technology.non_professional_match_points * len(non_professional),
+            )
+            transferable_skills.extend(f"technology:{item}" for item in non_professional)
+            reasons.append(
+                ScoreReason(
+                    rule_id="transferability.technology.non-professional",
+                    category=RuleCategory.TRANSFERABILITY,
+                    impact=non_professional_points,
+                    explanation=(
+                        "Job technologies match candidate evidence that is not professionally "
+                        "validated; they count as transferable, not as direct fit."
+                    ),
+                    evidence=non_professional,
                 )
             )
 
@@ -219,7 +250,9 @@ class DeterministicScorer:
                 ):
                     matched_fundamentals.append(signal)
 
-        transfer_score = sum(signal.points for signal in matched_fundamentals)
+        transfer_score = non_professional_points + sum(
+            signal.points for signal in matched_fundamentals
+        )
         if different_stack and primary_role:
             transfer_score += rules.scoring.technology.different_stack_transferability_base
             reasons.append(
@@ -310,7 +343,10 @@ class DeterministicScorer:
                 if rules.scoring.risk_rules.unknown_mandatory_english_requires_review:
                     review_reasons.append(risk)
 
-        if job.relocation_required:
+        risk_rules = rules.scoring.risk_rules
+        if job.relocation_required is True or requires_relocation(
+            job, risk_rules.mandatory_relocation_terms, risk_rules.relocation_negation_terms
+        ):
             adjustment = rules.scoring.risk_rules.mandatory_relocation_adjustment
             final_adjustment += adjustment
             risk = "The job explicitly requires relocation."
@@ -330,6 +366,22 @@ class DeterministicScorer:
             conflict_reason = "Critical source fields conflict and require human review."
             risks.append(conflict_reason)
             review_reasons.append(conflict_reason)
+        if job.consolidation_conflicts:
+            explanation = (
+                "Sources report divergent values for "
+                + ", ".join(job.consolidation_conflicts)
+                + "; the fields stay unknown until a human review."
+            )
+            review_reasons.append(explanation)
+            reasons.append(
+                ScoreReason(
+                    rule_id="review.source-conflict",
+                    category=RuleCategory.RISK,
+                    impact=0,
+                    explanation=explanation,
+                    evidence=list(job.consolidation_conflicts),
+                )
+            )
 
         if job.is_open is None:
             review_reasons.append("The job availability has not been confirmed.")
@@ -381,7 +433,8 @@ class DeterministicScorer:
             location_score=round(location_score, 2),
             freshness_score=round(freshness_score, 2),
             priority_score=round(priority_score, 2),
-            interview_potential_heuristic=round(priority_score, 2),
+            # ADR-0026: no independent interview model exists; never a copy of the score.
+            interview_potential_heuristic=None,
             reasons=reasons,
             direct_matches=sorted(set(direct_matches)),
             transferable_skills=sorted(set(transferable_skills)),
@@ -548,3 +601,7 @@ class DeterministicScorer:
         if score >= rules.scoring.thresholds.review:
             return Recommendation.REVIEW
         return Recommendation.LOW_PRIORITY
+
+
+def _origins(types: set[EvidenceType]) -> str:
+    return ", ".join(item.value for item in EvidenceType if item in types)

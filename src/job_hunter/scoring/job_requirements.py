@@ -503,6 +503,23 @@ def requests_advanced_english(job: JobPosting, terms: Sequence[str]) -> bool:
     )
 
 
+def requires_relocation(job: JobPosting, terms: Sequence[str], negations: Sequence[str]) -> bool:
+    """Whether a clause states a configured relocation obligation without negation.
+
+    The list analyzer above is not used: it reads "No relocation required." and,
+    in requirements, "Relocation assistance available." as obligations. Here a
+    configured phrase must state the obligation itself, and any configured
+    negation word in the same clause discards it, so doubt stays unknown.
+    """
+
+    return any(
+        any(contains_term(clause, term) for term in terms)
+        and not any(contains_term(clause, word) for word in negations)
+        for text in (job.title, job.description, *job.requirements)
+        for clause in _clauses(text)
+    )
+
+
 def has_job_fundamental(signal: SignalRule, job: JobPosting, exclusions: Sequence[str]) -> bool:
     free_text: tuple[str, ...] = (job.title,)
     requirements: Sequence[str] = ()

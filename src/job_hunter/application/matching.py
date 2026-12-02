@@ -57,7 +57,7 @@ from job_hunter.domain.profile import (
 )
 from job_hunter.scoring.scorer import DeterministicScorer
 
-ALGORITHM_VERSION = "deterministic-scorer-4"
+ALGORITHM_VERSION = "deterministic-scorer-5"
 
 _RECOMMENDATIONS = {
     Recommendation.HIGH_PRIORITY: MatchRecommendation.RECOMMENDED,

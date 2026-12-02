@@ -2,8 +2,8 @@
 
 schema_version = 1
 policy_id = "default-job-prioritization"
-revision = 3
-effective_from = "2026-11-27"
+revision = 4
+effective_from = "2026-12-02"
 
 [eligibility]
 different_primary_stack_auto_exclude = false
@@ -34,6 +34,8 @@ onsite_in_accepted_groups_enabled = true
 other_locations_keep_eligible = true
 other_locations_require_review = true
 disabled_work_mode_location_score = 20
+# ADR-0026: a disabled work mode keeps the job analyzed but asks for human review.
+disabled_work_mode_requires_review = true
 
 [[location_groups]]
 id = "greater-florianopolis"
@@ -311,6 +313,10 @@ direct_match_base_points = 30
 additional_match_points = 8
 maximum_direct_technology_points = 50
 different_stack_transferability_base = 40
+# ADR-0026: matches backed only by project, education, study or unvalidated
+# evidence add to transferability, never to direct fit.
+non_professional_match_points = 5
+maximum_non_professional_points = 15
 
 [scoring.technology.aliases]
 go = ["golang"]
@@ -430,6 +436,10 @@ mandatory_relocation_adjustment = -25
 unknown_mandatory_english_adjustment = -6
 unknown_mandatory_english_requires_review = true
 mandatory_english_terms = ["advanced english", "fluent english", "fluent in english", "english fluency", "english proficiency", "proficiency in english", "advanced level of english", "ingles avancado", "ingles fluente", "fluencia em ingles"]
+# ADR-0026: phrases that state the obligation themselves; a clause with a
+# negation word never counts, so relocation stays unknown in doubt.
+mandatory_relocation_terms = ["relocation required", "relocation is required", "relocation is mandatory", "mandatory relocation", "must relocate", "realocacao obrigatoria", "mudanca obrigatoria"]
+relocation_negation_terms = ["no", "not", "nao", "sem", "without"]
 
 [salary]
 candidate_expectation_type = "CANDIDATE_EXPECTATION"

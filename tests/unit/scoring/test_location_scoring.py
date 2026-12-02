@@ -105,20 +105,27 @@ def test_unknown_work_mode_in_accepted_city_uses_group_priority(
     assert "work mode was not informed" in assessment.reasons[0].explanation
 
 
-def test_disabled_work_mode_is_penalized_without_review(
+@pytest.mark.parametrize("requires_review", [True, False])
+def test_disabled_work_mode_is_penalized_and_review_is_configurable(
     pipeline_result: MockPipelineResult,
     candidate: CandidateProfileVersion,
     rules: BusinessRules,
+    requires_review: bool,
 ) -> None:
+    # ADR-0026 (F19A-002): the review reason replaced the former silent penalty.
+    payload = rules.model_dump(mode="python")
+    payload["work_modes"]["disabled_work_mode_requires_review"] = requires_review
     no_onsite = _with_preferences(candidate, onsite_enabled=False)
 
     assessment = assess_location(
-        _job_at(pipeline_result, _FLORIPA, WorkMode.ONSITE), no_onsite, rules
+        _job_at(pipeline_result, _FLORIPA, WorkMode.ONSITE),
+        no_onsite,
+        BusinessRules.model_validate(payload),
     )
 
     assert assessment.score == rules.work_modes.disabled_work_mode_location_score
     assert assessment.risks == ("Work mode outside preferences: onsite.",)
-    assert assessment.review_reasons == ()
+    assert bool(assessment.review_reasons) is requires_review
 
 
 def test_remote_job_in_a_brazilian_region_counts_as_remote_brazil(

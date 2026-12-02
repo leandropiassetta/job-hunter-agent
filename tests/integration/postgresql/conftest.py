@@ -14,6 +14,32 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from job_hunter.infrastructure.database.engine import create_database_engine
 
+_TRUNCATE_ALL = (
+    "TRUNCATE TABLE manual_applications, "
+    "identity_oidc_authorization_attempts, "
+    "user_opportunity_state_changes, user_opportunity_states, "
+    "matching_reevaluation_attempts, matching_reevaluation_jobs, "
+    "source_sync_attempts, source_sync_states, source_sync_jobs, "
+    "public_source_batch_cache, "
+    "catalog_opportunity_postings, "
+    "catalog_opportunities, catalog_source_posting_observations, "
+    "catalog_source_postings, profile_preference_versions, "
+    "profile_resume_versions, profile_users CASCADE"
+)
+
+
+def _discard_test_evaluations(engine: Engine) -> None:
+    """Empty evaluations so the guarded downgrade of ADR-0026 never sees test rows.
+
+    The downgrade refuses unknown interview indicators instead of changing data;
+    the dedicated test database must not depend on rows left by a previous test
+    or an interrupted run.
+    """
+
+    with engine.begin() as connection:
+        if connection.execute(text("SELECT to_regclass('matching_evaluations')")).scalar():
+            connection.execute(text("TRUNCATE TABLE matching_evaluations CASCADE"))
+
 
 def _alembic_config(database_url: str) -> Config:
     config = Config(str(Path("alembic.ini")))
@@ -41,9 +67,11 @@ def postgresql_engine() -> Iterator[Engine]:
         pytest.skip(f"PostgreSQL test database is unavailable: {error}")
 
     migration_config = _alembic_config(database_url)
+    _discard_test_evaluations(engine)
     command.downgrade(migration_config, "base")
     command.upgrade(migration_config, "head")
     yield engine
+    _discard_test_evaluations(engine)
     command.downgrade(migration_config, "base")
     engine.dispose()
 
@@ -51,18 +79,5 @@ def postgresql_engine() -> Iterator[Engine]:
 @pytest.fixture(autouse=True)
 def empty_profile_tables(postgresql_engine: Engine) -> Iterator[None]:
     with postgresql_engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE TABLE manual_applications, "
-                "identity_oidc_authorization_attempts, "
-                "user_opportunity_state_changes, user_opportunity_states, "
-                "matching_reevaluation_attempts, matching_reevaluation_jobs, "
-                "source_sync_attempts, source_sync_states, source_sync_jobs, "
-                "public_source_batch_cache, "
-                "catalog_opportunity_postings, "
-                "catalog_opportunities, catalog_source_posting_observations, "
-                "catalog_source_postings, profile_preference_versions, "
-                "profile_resume_versions, profile_users CASCADE"
-            )
-        )
+        connection.execute(text(_TRUNCATE_ALL))
     yield

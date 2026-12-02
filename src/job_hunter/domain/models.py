@@ -263,7 +263,7 @@ class ScoreEvaluation(DomainModel):
     location_score: float = Field(ge=0, le=100)
     freshness_score: float = Field(ge=0, le=100)
     priority_score: float = Field(ge=0, le=100)
-    interview_potential_heuristic: float = Field(ge=0, le=100)
+    interview_potential_heuristic: float | None = Field(ge=0, le=100)
     reasons: list[ScoreReason] = Field(min_length=1)
     direct_matches: list[str] = Field(default_factory=list)
     transferable_skills: list[str] = Field(default_factory=list)
@@ -302,6 +302,8 @@ class JobPosting(DomainModel):
     status: JobStatus = JobStatus.NEW
     possible_duplicate: bool = False
     human_review_required: bool = False
+    # Structured fields whose sources report divergent known values (ADR-0026).
+    consolidation_conflicts: list[NonEmptyString] = Field(default_factory=list)
     score: ScoreEvaluation | None = None
 
     @model_validator(mode="after")
