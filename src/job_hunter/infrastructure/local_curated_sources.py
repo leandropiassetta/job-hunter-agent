@@ -102,8 +102,12 @@ def _entry_loader(
 
 
 def _source_id(entry: dict[str, Any]) -> str | None:
+    """The id as the schema will see it (``ConfigModel`` strips whitespace)."""
+
     value = entry.get("source_id")
-    return value if isinstance(value, str) and value else None
+    if not isinstance(value, str):
+        return None
+    return value.strip() or None
 
 
 def _invalid(message: str) -> CuratedSourcesError:

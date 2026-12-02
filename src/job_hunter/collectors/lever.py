@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
@@ -70,7 +71,8 @@ class _LeverPosting(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     hostedUrl: AnyHttpUrl  # noqa: N815 - documented field name
     categories: _LeverCategories = Field(default_factory=_LeverCategories)
-    country: str | None = Field(default=None, max_length=2)
+    # Documented as alpha-2 or null; other values are ignored, never fatal.
+    country: str | None = Field(default=None, max_length=100)
     workplaceType: str | None = Field(default=None, max_length=50)  # noqa: N815
     description: str = ""
     lists: list[_LeverList] = Field(default_factory=list, max_length=100)
@@ -90,9 +92,15 @@ class LeverPostingsConnector:
         config: LeverSourceConfig,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
+        collection_deadline_seconds: float | None = None,
     ) -> None:
         self._config = config
         self._transport = transport
+        self._deadline_seconds = (
+            config.collection_deadline_seconds
+            if collection_deadline_seconds is None
+            else collection_deadline_seconds
+        )
 
     @property
     def _api_host(self) -> str:
@@ -104,6 +112,20 @@ class LeverPostingsConnector:
                 "Lever source is not enabled and approved",
                 code="source_not_approved",
             )
+        # Every page must finish well inside the job lease, which is not
+        # renewed during collection; otherwise another worker could recover the
+        # job while this one still pages (ADR-0028, F20F-008).
+        try:
+            async with asyncio.timeout(self._deadline_seconds):
+                return await self._collect_pages(retrieved_at)
+        except TimeoutError as error:
+            raise LeverConnectorError(
+                "Lever pagination exceeded the collection deadline",
+                code="collection_deadline_exceeded",
+                retryable=True,
+            ) from error
+
+    async def _collect_pages(self, retrieved_at: AwareDatetime) -> PublicCollectionBatch:
         base = f"https://{self._api_host}/v0/postings/{self._config.site}?mode=json"
         page_size = self._config.page_size
         raw_postings: list[Any] = []

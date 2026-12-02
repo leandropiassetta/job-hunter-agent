@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated, Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import Field, TypeAdapter
+from pydantic import Field, TypeAdapter, model_validator
 
 from job_hunter.config.greenhouse_models import GreenhouseSourceConfig
 from job_hunter.config.models import ConfigModel
@@ -22,6 +22,18 @@ class LeverSourceConfig(PublicSourceConfigBase):
     site: str = Field(pattern=_BOARD_PATTERN)
     region: Literal["global", "eu"] = "global"
     page_size: int = Field(default=100, ge=1, le=1000)
+
+    @property
+    def collection_deadline_seconds(self) -> float:
+        """Half of the lease: pagination ends before it, leaving time to import."""
+
+        return self.monitoring.lease_seconds / 2
+
+    @model_validator(mode="after")
+    def pagination_fits_in_the_lease(self) -> Self:
+        if self.collection_deadline_seconds <= self.timeout_seconds:
+            raise ValueError("Lever lease must exceed twice the request timeout for pagination")
+        return self
 
     def official_policy_url(self) -> bool:
         url = self.policy_documentation_url

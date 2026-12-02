@@ -150,6 +150,14 @@ Sem desvio de decisao; registrados para revisao:
 - O agrupamento substitui o motivo "No cross-source grouping was performed."
   pelo motivo de duplicidade; `updated_at` da oportunidade passa a usar o
   maior horario (nunca regride) tambem na atualizacao de publicacao.
+- F20F-006 a F20F-008 (chamada 5): `country` da Lever aceita texto limitado
+  e so usa o valor se for alfa-2 (outro valor nao invalida a vaga); a
+  detecao de `source_id` repetido usa o mesmo corte de espacos do schema; a
+  paginacao da Lever tem prazo total de metade do lease
+  (`collection_deadline_seconds`), com erro retryable
+  `collection_deadline_exceeded`, e a configuracao exige lease maior que o
+  dobro do timeout, de modo que a coleta termina antes do lease e nenhum outro
+  worker recupera o job durante a paginacao.
 - Os testes concorrentes no PostgreSQL seguram o lock numa transacao externa,
   iniciam os escritores em ordem e exigem que todos esperem; mutantes sem o
   lock das chaves, sem o lock da ausencia ou sem a releitura bloqueada da

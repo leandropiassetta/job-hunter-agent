@@ -144,3 +144,18 @@ def test_greenhouse_configuration_hash_is_unchanged_by_the_connector_field() -> 
     assert greenhouse_source_config_sha256(config) == (
         "116f68d96fbf9399d5c1fdd0d0d9ec38cf0ea3594abd957313586d78e804ca41"
     )
+
+
+def test_equivalent_source_ids_are_all_duplicates(tmp_path: Path) -> None:
+    """The schema strips whitespace, so " repetida " and "repetida" collide."""
+
+    path = tmp_path / "curated.toml"
+    path.write_text(
+        _ENVELOPE
+        + _GREENHOUSE.format(source_id="repetida")
+        + _GREENHOUSE.format(source_id=" repetida ")
+        + _GREENHOUSE.format(source_id="unica"),
+        encoding="utf-8",
+    )
+
+    assert _codes(path, tmp_path) == ["duplicate_source_id", "duplicate_source_id", None]

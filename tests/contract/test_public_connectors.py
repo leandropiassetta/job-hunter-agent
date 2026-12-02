@@ -431,3 +431,64 @@ def test_ashby_documented_fields_drive_identity_contract_and_dates(
     assert record.source_published_at.isoformat() == "2026-11-30T16:21:55.393000+00:00"
     assert batch.errors[0].code == "invalid_source_record"
     assert batch.errors[0].original_id is None
+
+
+def test_lever_country_outside_alpha2_is_ignored_not_fatal(reference_time: datetime) -> None:
+    kind = KINDS[1]
+    jobs = [
+        {**kind.job(1), "country": "Brazil", "categories": {"location": "Remote - Brazil"}},
+        {**kind.job(2), "country": "Brasil do Sul ficticio", "categories": {}},
+    ]
+
+    batch = _collect(kind.build(_json(kind, jobs)), reference_time)
+
+    assert batch.errors == ()
+    assert [record.content.country_code for record in batch.records] == ["BR", None]
+
+
+def test_lever_pagination_stops_at_the_collection_deadline(reference_time: datetime) -> None:
+    kind = KINDS[1]
+    jobs = [kind.job(n) for n in range(1, 6)]
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0.1)
+        skip = int(request.url.params["skip"])
+        return httpx.Response(200, json=jobs[skip : skip + 1])
+
+    config = LeverSourceConfig.model_validate(
+        {
+            **_COMMON,
+            "connector": "lever",
+            "source_id": "lever-ficticia",
+            "site": "empresa-ficticia",
+            "policy_documentation_url": "https://github.com/lever/postings-api",
+            "page_size": 1,
+        }
+    )
+    connector = LeverPostingsConnector(
+        config, transport=httpx.MockTransport(slow), collection_deadline_seconds=0.25
+    )
+
+    with pytest.raises(PublicSourceConnectorError) as captured:
+        _collect(connector, reference_time)
+
+    assert captured.value.code == "collection_deadline_exceeded"
+    assert captured.value.retryable
+
+
+def test_lever_collection_deadline_always_ends_before_the_lease() -> None:
+    base = {
+        **_COMMON,
+        "connector": "lever",
+        "source_id": "lever-ficticia",
+        "site": "empresa-ficticia",
+        "policy_documentation_url": "https://github.com/lever/postings-api",
+    }
+    config = LeverSourceConfig.model_validate(base)
+
+    assert config.timeout_seconds < config.collection_deadline_seconds
+    assert config.collection_deadline_seconds < config.monitoring.lease_seconds
+    with pytest.raises(ValueError, match="twice the request timeout"):
+        LeverSourceConfig.model_validate(
+            {**base, "timeout_seconds": 20.0, "monitoring": {"lease_seconds": 30}}
+        )
