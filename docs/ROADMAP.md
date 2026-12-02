@@ -26,10 +26,10 @@ Isolamento por `user_id`, idempotencia, proveniencia, auditoria, privacidade, re
 Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
-- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A esta
-  concluida; a 10B esta implementada e em revisao (20B).
+- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A e a 10B
+  estao concluidas; a 10B2 esta em planejamento (20C).
 - Registro ativo:
-  [work/2026-11-30-api-json-and-spa.md](work/2026-11-30-api-json-and-spa.md).
+  [work/2026-12-02-resume-document-upload.md](work/2026-12-02-resume-document-upload.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
@@ -40,11 +40,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20B aprovada na chamada 10 e publicada, mas o CI falhou: o
-  OpenAPI versionado segue o lock da imagem e o CI instalava versoes mais novas
-  de FastAPI e Pydantic. Correcao autorizada (CI e desenvolvimento instalam o
-  lock) implementada; revisao na chamada 11. Apos `APPROVED`, push e CI verde,
-  seguir para 20C, 20D, 20E e 20F.
+- Proxima acao: 20C, revisao do plano e do ADR-0025 (upload de curriculo);
+  depois 20D, 20E e 20F.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
@@ -742,7 +739,7 @@ Limitacoes conhecidas:
 
 #### Etapa 10B - API JSON e SPA
 
-**Status:** implementada, em revisao (20B).
+**Status:** concluida (20B, publicada com CI verde em `ac9dc6d`).
 
 Escopo: API JSON autenticada e SPA React + TypeScript + Vite servida pelo
 FastAPI na mesma origem, com formulario de perfil por texto de curriculo colado
@@ -765,7 +762,7 @@ sem etapa propria ate priorizacao do Product Owner):
 
 #### Etapa 10B2 - Upload de curriculo
 
-**Status:** planejada (ADR-0023, D6).
+**Status:** em planejamento (20C, ADR-0025).
 
 Escopo: upload PDF e DOCX com extracao local, sem IA externa, e confirmacao e
 correcao pelo usuario antes de criar uma `ResumeVersion`; exige ADR propria

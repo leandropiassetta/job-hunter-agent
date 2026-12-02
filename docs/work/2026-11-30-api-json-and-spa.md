@@ -1,6 +1,6 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `APPROVED` (chamada 11, correcao da reprodutibilidade do CI)
+- Status: `DONE` (publicada com CI verde); `APPROVED` na chamada 11
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -411,8 +411,9 @@ antes; nao afetam o OpenAPI nem as versoes de producao.
 
 ## Proxima acao
 
-Publicar a correcao aprovada na chamada 11, confirmar o CI integralmente verde
-e seguir para 20C; a nota de conclusao da 20B entra no primeiro commit da 20C.
+Concluida. Push de `ac9dc6db879ece6c97461068a49c7c538a9a30c4` confirmado por
+`git ls-remote` e `FETCH_HEAD`; CI Quality 46809778939 verde nos jobs `test` e
+`frontend`. Segue a 20C.
 
 ## Analise arquitetural do contrato HTTP
 
