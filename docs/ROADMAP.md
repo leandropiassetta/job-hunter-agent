@@ -39,9 +39,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20B com a alternativa A aprovada (contratos gerados a partir
-  do FastAPI, ADR-0024): revisao do plano, candidato e delta, ate 10 chamadas
-  na 20B e 30 no lote. Apos
+- Proxima acao: 20B implementada com contratos gerados (ADR-0024); revisao do
+  candidato bloqueada pelo limite de uso do Codex (chamada 9 sem parecer) e
+  dependente de autorizacao do Product Owner para repeti-la. Apos
   `APPROVED`, push e CI verde, seguir para 20C, 20D, 20E e 20F sem nova
   autorizacao entre incrementos concluidos.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
