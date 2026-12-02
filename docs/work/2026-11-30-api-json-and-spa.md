@@ -1,12 +1,10 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `BLOCKED` (candidato aprovado na chamada 10 e publicado em
-  `4a2f4af420c3a3448dde529af79584606d10777b`; CI vermelho; decisao do Product
-  Owner pendente)
+- Status: `READY_FOR_REVIEW` (correcao da reprodutibilidade do CI; chamada 11)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: `4fdd6cb3470656752cfa1917456d7a694568b3a2`
+- Ultimo SHA aprovado: `4fdd6cb3470656752cfa1917456d7a694568b3a2` (chamada 10)
 
 ## Objetivo e autorizacao
 
@@ -54,6 +52,13 @@ React, TypeScript e Vite servido pelo FastAPI na mesma origem.
   `high`) depois de restabelecido o limite, sem chamada adicional para delta.
   O candidato revisado inclui o registro desta autorizacao (somente
   documentacao apos `9f4706a8cdb6d271b3f435434a2064a720826d0c`).
+- 2026-12-02 (Missao 20B, reprodutibilidade dos ambientes): apos o CI vermelho
+  da publicacao, o Product Owner autorizou a alteracao pontual de
+  `.github/workflows/quality.yml` para eliminar a divergencia entre as
+  dependencias de producao e as dos testes, com `deploy/requirements.lock` como
+  fonte unica, e uma chamada adicional (esforco `high`, restrita a correcao, a
+  preservacao dos gates e a documentacao relacionada); 20B ate 11 chamadas e
+  lote ate 31. Nao autoriza outras alteracoes no sistema de engenharia.
 
 ## Especificacao
 
@@ -334,17 +339,79 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
   divergencia. A lacuna e anterior a 20B: o CI testa um conjunto de
   dependencias diferente do instalado na imagem. Sem impacto em producao, pois
   a imagem usa o lock e o artefato versionado corresponde a ele.
-- Correcao proposta, pendente de autorizacao: o job `test` instala
+- Correcao proposta (autorizada em 2026-12-02): o job `test` instala
   `deploy/requirements.lock`, o pacote sem dependencias e as ferramentas de
   desenvolvimento, testando as mesmas versoes da imagem; o ADR-0024 registra
   que a exportacao depende do lock. Rejeitadas: normalizar o documento no
   teste (esconderia divergencias reais) e fixar versoes exatas no
   `pyproject.toml` (segunda fonte das versoes).
 
+## Reprodutibilidade dos ambientes
+
+Implementacao:
+
+- `.github/workflows/quality.yml`, job `test`: `python -m pip install
+  --requirement deploy/requirements.lock --editable ".[dev]"` seguido do passo
+  `python -m pip check`. Uma unica resolucao recebe os pins exatos do lock, o
+  projeto e as ferramentas de desenvolvimento; um conflito falha a instalacao
+  em vez de atualizar um pin. Os demais passos do job e o job `frontend` nao
+  mudam.
+- Lock como arquivo de constraints: avaliado e nao adotado. Na mesma
+  resolucao, `--requirement` ja impoe cada pin exato e instala todo o
+  fechamento; `--constraint` nao acrescentaria garantia e deixaria de instalar
+  entradas do lock nao alcancadas.
+- `tests/unit/test_dependency_lock.py`: o fechamento de producao do
+  `pyproject.toml` (dependencias sem extras, com os extras pedidos por elas,
+  como `psycopg[binary]`) e exatamente o conjunto do lock, sem entrada ausente
+  nem obsoleta; cada entrada do lock esta instalada na versao exata; toda linha
+  do lock e um pin exato sem marcador, extra, URL ou hash. Roda no `pytest` do
+  CI e localmente.
+- Documentacao: ADR-0024 (decisao 8 e consequencia sobre atualizar o lock),
+  README (instalacao local e descricao do CI) e `docs/DEPLOYMENT.md`.
+- Nenhuma versao foi alterada; o `pyproject.toml`, o lock, o Dockerfile e os
+  testes de OpenAPI nao mudam.
+
+Validacao em ambiente limpo (Python 3.12.13, venvs novos fora do repositorio):
+
+- Somente o lock: 39 pins instalados, `pip check` sem problemas.
+- Procedimento corrigido: `pip check` sem problemas; as 39 versoes do lock
+  instaladas exatamente e identicas as do ambiente somente com o lock; as
+  ferramentas de desenvolvimento apenas acrescentam pacotes (PyYAML, iniconfig,
+  librt, mypy, mypy_extensions, packaging, pathspec, pluggy, pytest, ruff,
+  types-Authlib, types-PyYAML).
+- Gates do job `test`: `ruff check`, `ruff format --check`, `sh -n` dos scripts,
+  `mypy src tests` (225 arquivos), `pytest` com PostgreSQL (704 aprovados, 3
+  ignorados opt-in; eram 702 mais os 2 novos), `alembic upgrade head` e
+  `alembic check` em banco novo (sem operacoes pendentes).
+- OpenAPI exportado no ambiente limpo identico byte a byte a
+  `frontend/openapi.json`; `npm ci`, `npm run generate` sem diff em
+  `src/generated`, `npm run typecheck`, `npm test` (443 aprovados),
+  `npm run build` sem diff no bundle e `npm run check:generated` (10
+  validadores sem dependencias, bundle sem `eval` ou `new Function`).
+- Imagem: `docker build` do Dockerfile inalterado; usuario 10001 e import do
+  pacote conferidos; `pip freeze` da imagem identico ao do ambiente somente com
+  o lock, exceto pip e setuptools.
+
+Deteccao comprovada (casos negativos):
+
+- Ambiente do procedimento antigo (FastAPI 0.165.0, Pydantic 2.14.4): falham os
+  2 testes de OpenAPI e os 2 novos (versoes divergentes; `opentelemetry-api`
+  fora do lock).
+- Requisito de desenvolvimento conflitante com um pin (`pydantic==2.14.4` com o
+  lock): `ResolutionImpossible`.
+- Faixa do `pyproject.toml` incompativel com o lock (`fastapi>=0.150`): a
+  instalacao falha com conflito contra `fastapi==0.140.11`.
+- Lock sem uma entrada do fechamento, com entrada obsoleta ou com versao
+  diferente da instalada: o teste correspondente falha.
+
+Limitacao: as ferramentas de desenvolvimento continuam sem versao fixa, como
+antes; nao afetam o OpenAPI nem as versoes de producao.
+
 ## Proxima acao
 
-Aguardar o Product Owner: a correcao altera o workflow de CI e exige uma
-chamada de revisao alem do orcamento da 20B (10 de 10 usadas).
+Chamada 11 (esforco `high`): revisao da correcao sobre
+`4fdd6cb3470656752cfa1917456d7a694568b3a2`. Apos `APPROVED`, publicar,
+confirmar o CI integralmente verde e seguir para 20C.
 
 ## Analise arquitetural do contrato HTTP
 

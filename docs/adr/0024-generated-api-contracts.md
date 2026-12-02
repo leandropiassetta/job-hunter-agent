@@ -41,6 +41,16 @@ unica.
    adicionais sao validados.
 7. A exportacao do OpenAPI nao acessa o banco: o engine de exportacao recusa
    qualquer conexao.
+8. O documento exportado depende tambem das versoes de FastAPI e Pydantic, nao
+   somente do codigo. `deploy/requirements.lock` e a fonte unica das versoes de
+   producao: a imagem instala somente o lock, e o CI e o ambiente de
+   desenvolvimento instalam o lock, o projeto e as ferramentas de
+   desenvolvimento em uma unica resolucao, que falha em conflito em vez de
+   atualizar uma dependencia fixada, seguida de `pip check`. Um teste confere
+   que o fechamento de producao do `pyproject.toml` e exatamente o lock e que
+   as versoes instaladas sao as do lock. (Complemento de 2026-12-02: o CI
+   instalava as versoes mais recentes das faixas do `pyproject.toml`, e o
+   Pydantic 2.14 removeu 4 `pattern` do documento exportado.)
 
 ## Alternativas consideradas
 
@@ -62,6 +72,9 @@ codigo deterministico para versoes fixas e nao exigem runtime proprio.
 
 - Uma mudanca em um modelo de resposta exige regenerar `frontend/openapi.json`
   e os artefatos do frontend; o CI falha enquanto isso nao for feito.
+- Atualizar FastAPI, Pydantic ou outra dependencia de producao e uma mudanca
+  deliberada do lock, que pode exigir regenerar os artefatos; os quality gates
+  rodam com as mesmas versoes da imagem.
 - O nome de cada operacao no OpenAPI passa a ser o nome da funcao da rota,
   estavel e legivel.
 - Politicas que nao sao esquema, como o timeout, os status de recusa sem

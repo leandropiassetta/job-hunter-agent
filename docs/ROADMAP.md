@@ -33,16 +33,17 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
-  Owner em 2026-11-30 para 10 chamadas na 20B e 30 no total), em ordem: 20A
+  Owner em 2026-11-30 para 10 chamadas na 20B e 30 no total e em 2026-12-02
+  para 11 na 20B e 31 no total), em ordem: 20A
   reconciliacao normativa; 20B API JSON e SPA (10B); 20C upload de curriculo;
   20D calibracao do matching; 20E feed automatico (10C); 20F Lever, Ashby e
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
 - Proxima acao: 20B aprovada na chamada 10 e publicada, mas o CI falhou: o
-  OpenAPI versionado segue o lock da imagem e o CI instala versoes mais novas
-  de FastAPI e Pydantic. Bloqueada ate decisao do Product Owner sobre a
-  correcao (CI instalar o lock) e uma chamada alem do orcamento da 20B; depois,
+  OpenAPI versionado segue o lock da imagem e o CI instalava versoes mais novas
+  de FastAPI e Pydantic. Correcao autorizada (CI e desenvolvimento instalam o
+  lock) implementada; revisao na chamada 11. Apos `APPROVED`, push e CI verde,
   seguir para 20C, 20D, 20E e 20F.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),

@@ -76,7 +76,7 @@ Requisitos: Python 3.12 ou superior e Docker.
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/python -m pip install --requirement deploy/requirements.lock --editable '.[dev]'
 docker compose up -d --wait postgres
 export JOB_HUNTER_DATABASE_URL='postgresql+psycopg://job_hunter:local-development-only@127.0.0.1:55432/job_hunter'
 .venv/bin/alembic upgrade head
@@ -134,6 +134,12 @@ Durante o desenvolvimento, `npx vite` serve a SPA com proxy para a API em
 .venv/bin/mypy src tests
 .venv/bin/pytest
 ```
+
+O ambiente local e o CI instalam as versoes de producao de
+`deploy/requirements.lock`, as mesmas da imagem; o CI executa `pip check` e um
+teste confere que as versoes instaladas e o fechamento de producao do
+`pyproject.toml` correspondem ao lock. Mudar uma dependencia de producao exige
+atualizar o lock.
 
 O CI tambem confere que `frontend/openapi.json`, os contratos gerados e o bundle
 estao atualizados, executa `npm run typecheck`, `npm test` e
