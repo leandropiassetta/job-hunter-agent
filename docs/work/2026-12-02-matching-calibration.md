@@ -1,6 +1,6 @@
 # Calibracao do matching (20D, Etapa 10B3)
 
-- Status: `CHANGES_REQUESTED` (chamada 5; F20D-006 corrigido localmente sem revisao; orcamento da 20D esgotado)
+- Status: `READY_FOR_REVIEW` (correcao de F20D-006; chamada 6 autorizada)
 - Branch: `agent/saas-mvp`
 - Base: `76ec3426f412c040b97a322949484c1d3af5f548` (20C publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -25,6 +25,9 @@ nova revisao da politica (ADR-0026).
 - 2026-12-02: com o orcamento esgotado na chamada 4, o Product Owner autorizou
   uma chamada adicional ("+1 chamada na 20D"): 20D ate 5 chamadas e lote ate
   33; chamada 5 revisa o delta das correcoes com esforco `high`.
+- 2026-12-02: com o orcamento esgotado na chamada 5, o Product Owner autorizou
+  mais uma chamada ("+1 chamada na 20D"): 20D ate 6 chamadas e lote ate 34;
+  chamada 6 revisa a correcao de F20D-006 com esforco `high`.
 
 ## Especificacao
 
@@ -35,6 +38,7 @@ nova revisao da politica (ADR-0026).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
+| 6 (delta de F20D-006) | `8dd235bfb34859db32db54f2a80035fb6d1a6be4..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20d-c6` |
 | 5 (delta das correcoes) | `5009a6770137a3114c78021e00f58181bd95b653..8dd235bfb34859db32db54f2a80035fb6d1a6be4` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-003, F20D-004, F20D-005 e F20D-007 resolvidos, autorizacao coerente; F20D-006 reaberto (`IMPORTANT`): a matriz aceitava penalidade parcial para campo desconhecido; 190 s; 77.888 tokens; ledger `ledger-missao-20d-c5` |
 | 4 (candidato) | `9c29cced720b9f4e75043b2a6d21c883a36eea42..5009a6770137a3114c78021e00f58181bd95b653` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: implementacao alinhada ao ADR-0026 por inspecao; F20D-004 reaberto (`BLOCKING`), F20D-003 reaberto, F20D-005 e F20D-006 (`IMPORTANT`), F20D-007 (`MINOR`); limitacao declarada: sem ambiente para Ruff, MyPy, Pytest ou PostgreSQL no sandbox; 419 s; 176.439 tokens; ledger `ledger-missao-20d-c2` |
 | 3 (delta do plano) | `41b3e77bfc2f62f6b69909bfc382487a0b738a39..9c29cced720b9f4e75043b2a6d21c883a36eea42` | `gpt-5.6-sol`, `medium` | `CHANGES_REQUESTED`: F20D-001 a F20D-003 resolvidos no plano, decisao 4 e regras de consolidacao coerentes; F20D-004 `BLOCKING` (registro sem gates); 136 s; 64.654 tokens |
@@ -148,9 +152,9 @@ por clausula com negacoes configuraveis (`relocation_negation_terms`).
 
 ## Proxima acao
 
-Lote interrompido (secao 14): orcamento ampliado da 20D esgotado (5 de 5) com
-F20D-006 corrigido localmente e sem revisao. Decisao do Product Owner. Nada foi
-publicado; a branch remota continua em
+Chamada 6 (autorizada): revisao da correcao de F20D-006 (esforco `high`), a
+ultima do orcamento ampliado da 20D (6 de 6). Depois de `APPROVED`: push, CI
+verde e inicio da 20E. Nada foi publicado; a branch remota continua em
 `76ec3426f412c040b97a322949484c1d3af5f548`.
 
 ## Consumo
