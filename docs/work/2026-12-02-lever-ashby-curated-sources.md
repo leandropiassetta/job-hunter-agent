@@ -1,6 +1,6 @@
 # Lever, Ashby e lista curada de fontes (20F, Etapa 10D)
 
-- Status: `APPROVED` (chamada 7)
+- Status: `DONE` (publicada com CI verde); `APPROVED` na chamada 7
 - Branch: `agent/saas-mvp`
 - Base: `925723a72141357bf8b1e964687b07a20c21ccf1` (20E publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -127,9 +127,16 @@ demais gates):
 
 ## Proxima acao
 
-Publicar `agent/saas-mvp`, confirmar o CI integralmente verde e encerrar o
-lote no gate humano da 10E; a nota de conclusao da 20F entra no proximo commit
-que altere o registro ou o roadmap.
+Concluida. Push de `f8f18f60066d91814a56b82f7de51989448787d9` confirmado por
+`git ls-remote`; CI Quality verde no mesmo SHA, jobs `test` e `frontend` (push
+46986364987 e pull_request 46986375575, tentativa 1). Lote da Missao 20
+encerrado no gate humano da 10E.
+
+Observacao para a 10E: numa captura com dados ficticios, a oportunidade
+agrupada entre fontes exibe o motivo generico de revisao do scorer ("Critical
+source fields conflict and require human review."), que nao distingue
+duplicidade entre fontes; mudar o texto altera o scorer e exige nova revisao
+da politica, fora da 10D.
 
 ## Consumo
 
