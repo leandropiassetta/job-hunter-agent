@@ -33,6 +33,9 @@ class ModelObservation:
     values: dict[str, object]
     requirements: tuple[str, ...] = ()
     published_at: datetime | None = None
+    company: str = "Empresa Ficticia"
+    description: str = "Descricao ficticia."
+    salary_references: tuple[object, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -40,7 +43,10 @@ class ModelResult:
     values: dict[str, object | None]
     conflicts: frozenset[str]
     title: str
+    company: str
+    description: str
     requirements: tuple[str, ...]
+    salary_references: tuple[object, ...]
     published_at: datetime | None
 
 
@@ -89,11 +95,19 @@ def consolidate(observations: Sequence[ModelObservation]) -> ModelResult:
         for requirement in item.requirements:
             if requirement.casefold() not in {value.casefold() for value in requirements}:
                 requirements.append(requirement)
+    salaries: list[object] = []
+    for item in newest_first:
+        for reference in item.salary_references:
+            if not any(reference == kept for kept in salaries):
+                salaries.append(reference)
     published = [item.published_at for item in newest_first if item.published_at is not None]
     return ModelResult(
         values=values,
         conflicts=frozenset(conflicts),
         title=newest_first[0].title,
+        company=newest_first[0].company,
+        description=newest_first[0].description,
         requirements=tuple(requirements),
+        salary_references=tuple(salaries),
         published_at=min(published) if published else None,
     )

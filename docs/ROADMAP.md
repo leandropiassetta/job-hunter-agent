@@ -40,8 +40,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20D, revisao do candidato da calibracao do matching
-  (ADR-0026, chamada 4 de 4); depois 20E e 20F.
+- Proxima acao: decisao do Product Owner sobre a 20D, interrompida com o
+  orcamento esgotado (4 de 4) e as correcoes da chamada 4 sem revisao; depois
+  20E e 20F.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu

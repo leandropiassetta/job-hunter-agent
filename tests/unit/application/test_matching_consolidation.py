@@ -33,11 +33,13 @@ from job_hunter.domain.catalog import (
 from job_hunter.domain.enums import (
     ContractType,
     JobAvailability,
+    SalaryPeriod,
+    SalaryReferenceType,
     Seniority,
     SourceAccessMethod,
     WorkMode,
 )
-from job_hunter.domain.models import JobPosting
+from job_hunter.domain.models import JobPosting, SalaryReference
 
 _START = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
 _USER = UUID("00000000-0000-4000-8000-000000000123")
@@ -55,16 +57,32 @@ _VALUES: dict[str, tuple[object, ...]] = {
 }
 
 
-def _content(
-    index: int, values: dict[str, object], requirements: tuple[str, ...]
-) -> dict[str, object]:
+# Fictitious advertised salaries; equal references repeat across postings.
+_SALARIES = tuple(
+    SalaryReference.model_validate(
+        {
+            "reference_type": SalaryReferenceType.JOB_ADVERTISED,
+            "salary_range": {
+                "currency": "BRL",
+                "period": SalaryPeriod.MONTHLY,
+                "minimum": minimum,
+                "maximum": minimum + 2000,
+            },
+        }
+    )
+    for minimum in (8000, 10000, 12000)
+)
+
+
+def _content(item: ModelObservation) -> dict[str, object]:
     return {
         "availability": JobAvailability.OPEN,
-        "title": f"Backend Engineer Ficticio {index}",
-        "company": f"Empresa Ficticia {index}",
-        "description": f"Descricao ficticia {index}.",
-        "requirements": requirements,
-        **values,
+        "title": item.title,
+        "company": item.company,
+        "description": item.description,
+        "requirements": item.requirements,
+        "salary_references": item.salary_references,
+        **item.values,
     }
 
 
@@ -83,9 +101,7 @@ def _project(observations: list[ModelObservation], order: list[int]) -> JobPosti
             ingestion_method=SourceAccessMethod.MANUAL_IMPORT,
             adapter_version="manual-test-1",
             schema_version="1",
-            content=SourcePostingContent.model_validate(
-                _content(index, item.values, item.requirements)
-            ),
+            content=SourcePostingContent.model_validate(_content(item)),
         )
         postings.append(
             SourcePosting(
@@ -137,7 +153,10 @@ def _assert_matches(observations: list[ModelObservation], order: list[int]) -> N
     assert job.consolidation_conflicts == sorted(job.consolidation_conflicts)
     assert job.human_review_required is bool(result.conflicts)
     assert job.title == result.title
+    assert job.company == result.company
+    assert job.description == result.description
     assert tuple(job.requirements) == result.requirements
+    assert tuple(job.salary_references) == result.salary_references
     assert job.published_at == result.published_at
 
 
@@ -146,6 +165,8 @@ def _observations(assignments: list[dict[str, object]]) -> list[ModelObservation
         ModelObservation(
             observed_at=_START + timedelta(hours=index),
             title=f"Backend Engineer Ficticio {index}",
+            company=f"Empresa Ficticia {index}",
+            description=f"Descricao ficticia {index}.",
             values=values,
         )
         for index, values in enumerate(assignments)
@@ -170,8 +191,11 @@ def test_random_combinations_of_every_field_match_the_reference_model() -> None:
             ModelObservation(
                 observed_at=_START + timedelta(minutes=generator.randint(0, 10_000) * 7 + index),
                 title=f"Backend Engineer Ficticio {index}",
+                company=f"Empresa Ficticia {index}",
+                description=f"Descricao ficticia {index}.",
                 values={field: generator.choice(_VALUES[field]) for field in STRUCTURED_FIELDS},
                 requirements=tuple(generator.sample(requirement_pool, generator.randint(0, 3))),
+                salary_references=tuple(generator.sample(_SALARIES, generator.randint(0, 3))),
                 published_at=generator.choice(
                     (None, _START - timedelta(days=generator.randint(0, 30)))
                 ),

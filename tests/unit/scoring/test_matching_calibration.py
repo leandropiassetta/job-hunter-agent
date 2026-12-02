@@ -337,3 +337,24 @@ def test_new_evaluations_have_no_interview_indicator(rules: BusinessRules) -> No
     evaluation = _score(build_job("indicator", requirements=_REQUIREMENTS), rules)
 
     assert evaluation.interview_potential_heuristic is None
+
+
+def test_a_removed_relocation_term_stops_producing_the_risk(rules: BusinessRules) -> None:
+    # F20D-003: replacing the list removes the former phrase, nothing else moves.
+    job = build_job("removed", description="Fictitious role. Relocation required to Porto.")
+    replaced = _rules(rules, {"scoring.risk_rules": {"mandatory_relocation_terms": ["must move"]}})
+
+    with_default = _score(job, rules)
+    with_replaced = _score(job, replaced)
+
+    assert any(r.rule_id == "risk.mandatory-relocation" for r in with_default.reasons)
+    assert not any(r.rule_id == "risk.mandatory-relocation" for r in with_replaced.reasons)
+    assert with_replaced.priority_score == pytest.approx(
+        with_default.priority_score - rules.scoring.risk_rules.mandatory_relocation_adjustment
+    )
+    for name in ("direct_fit_score", "transferability_score", "location_score", "freshness_score"):
+        assert getattr(with_replaced, name) == getattr(with_default, name)
+    assert {r.rule_id for r in with_default.reasons} - {
+        r.rule_id for r in with_replaced.reasons
+    } == {"risk.mandatory-relocation"}
+    assert {r.rule_id for r in with_replaced.reasons} <= {r.rule_id for r in with_default.reasons}

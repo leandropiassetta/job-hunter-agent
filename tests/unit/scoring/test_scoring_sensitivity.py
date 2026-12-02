@@ -7,19 +7,32 @@ an unknown field never scores below a known incompatible value nor adds a risk.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
-from tests.scoring_scenarios import REFERENCE_TIME, build_job, candidate_19a
+from tests.scoring_scenarios import BASE_DESCRIPTION, REFERENCE_TIME, build_job, candidate_19a
 
 from job_hunter.config.models import BusinessRules
-from job_hunter.domain.enums import ContractType, PriorityLevel, Seniority, WorkMode
+from job_hunter.domain.enums import (
+    ContractType,
+    PriorityLevel,
+    SalaryPeriod,
+    SalaryReferenceType,
+    Seniority,
+    ValueBasis,
+    WorkMode,
+)
 from job_hunter.domain.models import (
     CandidateProfileVersion,
     JobPosting,
     Location,
     RolePreference,
+    SalaryExpectation,
+    SalaryRange,
+    SalaryReference,
     ScoreEvaluation,
     TechnologyPreference,
 )
@@ -44,8 +57,22 @@ def _candidate() -> CandidateProfileVersion:
         update={
             "preferences": base.preferences.model_copy(
                 update={"accepted_contract_types": [ContractType.CLT]}
-            )
+            ),
+            "salary_expectation": SalaryExpectation(
+                configured=True, ranges=[_salary(15000, 20000)]
+            ),
         }
+    )
+
+
+def _salary(minimum: int, maximum: int) -> SalaryRange:
+    return SalaryRange(
+        currency="BRL",
+        period=SalaryPeriod.MONTHLY,
+        minimum=Decimal(minimum),
+        maximum=Decimal(maximum),
+        contract_type=ContractType.CLT,
+        value_basis=ValueBasis.GROSS,
     )
 
 
@@ -59,36 +86,133 @@ def _moved(base: ScoreEvaluation, changed: ScoreEvaluation) -> set[str]:
     return {name for name in _DIMENSIONS if getattr(base, name) != getattr(changed, name)}
 
 
-# field: (known compatible-breaking value, unknown value, dimensions allowed to move)
-_JOB_FIELDS: dict[str, tuple[Any, Any, set[str]]] = {
-    "work_mode": (WorkMode.ONSITE, WorkMode.UNKNOWN, {"location_score"}),
-    "location": (
-        Location(country_code="BR", state_code="PE", city="Recife"),
-        Location(),
-        {"location_score"},
+def _reason_delta(base: ScoreEvaluation, changed: ScoreEvaluation) -> set[str]:
+    before = {(item.rule_id, item.impact, item.explanation) for item in base.reasons}
+    after = {(item.rule_id, item.impact, item.explanation) for item in changed.reasons}
+    return {rule_id for rule_id, _, _ in before ^ after}
+
+
+def _location(**changes: Any) -> dict[str, Any]:
+    return {"location": _SAO_PAULO.model_copy(update=changes)}
+
+
+@dataclass(frozen=True)
+class _Field:
+    known: dict[str, Any]
+    # Lists and required texts have no unknown state: an empty list is an observation.
+    unknown: dict[str, Any] | None
+    dimensions: frozenset[str]
+    rules: tuple[str, ...]
+    base: dict[str, Any] = field(default_factory=dict)
+
+
+_LOCATION = frozenset({"location_score"})
+_LOCATION_RULES = ("location.compatibility",)
+_JOB_FIELDS: dict[str, _Field] = {
+    "country_code": _Field(
+        _location(country_code="PT"), _location(country_code=None), _LOCATION, _LOCATION_RULES
     ),
-    "seniority": (Seniority.JUNIOR, Seniority.UNKNOWN, set()),
-    "contract_type": (ContractType.PJ, ContractType.UNKNOWN, set()),
-    "job_language": ("de", None, set()),
-    "published_at": (REFERENCE_TIME - timedelta(days=90), None, {"freshness_score"}),
+    "state_code": _Field(
+        _location(state_code="RJ"), _location(state_code=None), _LOCATION, _LOCATION_RULES
+    ),
+    "city": _Field(_location(city="Campinas"), _location(city=None), _LOCATION, _LOCATION_RULES),
+    "region": _Field(
+        _location(city=None, region="Interior"),
+        _location(city=None, region=None),
+        _LOCATION,
+        _LOCATION_RULES,
+        base=_location(city=None, region="Grande São Paulo"),
+    ),
+    "work_mode": _Field(
+        {"work_mode": WorkMode.ONSITE},
+        {"work_mode": WorkMode.UNKNOWN},
+        _LOCATION,
+        ("location.compatibility", "location.work-mode-disabled"),
+    ),
+    "seniority": _Field(
+        {"seniority": Seniority.JUNIOR},
+        {"seniority": Seniority.UNKNOWN},
+        frozenset(),
+        ("preference.seniority-outside-accepted",),
+    ),
+    "contract_type": _Field(
+        {"contract_type": ContractType.PJ},
+        {"contract_type": ContractType.UNKNOWN},
+        frozenset(),
+        ("preference.contract-outside-accepted",),
+    ),
+    "job_language": _Field(
+        {"job_language": "de"},
+        {"job_language": None},
+        frozenset(),
+        ("language.",),
+    ),
+    "published_at": _Field(
+        {"published_at": REFERENCE_TIME - timedelta(days=90)},
+        {"published_at": None},
+        frozenset({"freshness_score"}),
+        ("freshness.",),
+    ),
+    "salary_references": _Field(
+        {
+            "salary_references": [
+                SalaryReference(
+                    reference_type=SalaryReferenceType.JOB_ADVERTISED,
+                    salary_range=_salary(8000, 10000),
+                )
+            ]
+        },
+        None,
+        frozenset(),
+        ("preference.advertised-salary-below-minimum",),
+    ),
+    "title": _Field(
+        {"title": "Sales Executive"},
+        None,
+        frozenset({"direct_fit_score", "transferability_score"}),
+        ("direct.role.", "transferability.", "gap.", "preference.role-target"),
+    ),
+    "description": _Field(
+        {"description": f"{BASE_DESCRIPTION} Advanced English is required."},
+        None,
+        frozenset(),
+        ("risk.mandatory-english-unknown",),
+    ),
+    "requirements": _Field(
+        {"requirements": ["Go", "Kubernetes"]},
+        None,
+        frozenset({"direct_fit_score", "transferability_score"}),
+        ("direct.", "gap.", "transferability.", "preference.technology-target"),
+    ),
 }
 
 
-@pytest.mark.parametrize("field", sorted(_JOB_FIELDS))
-def test_each_job_field_moves_only_its_dimensions(rules: BusinessRules, field: str) -> None:
-    known, unknown, allowed = _JOB_FIELDS[field]
+def _allowed(rule_ids: set[str], prefixes: tuple[str, ...]) -> bool:
+    return all(rule_id.startswith(prefixes) for rule_id in rule_ids)
+
+
+@pytest.mark.parametrize("name", sorted(_JOB_FIELDS))
+def test_each_job_field_moves_only_its_dimensions_and_reasons(
+    rules: BusinessRules, name: str
+) -> None:
+    spec = _JOB_FIELDS[name]
     candidate = _candidate()
-    base = _score(_base_job(), rules, candidate)
+    base_job = _base_job().model_copy(update=spec.base)
+    base = _score(base_job, rules, candidate)
 
-    with_known = _score(_base_job().model_copy(update={field: known}), rules, candidate)
-    with_unknown = _score(_base_job().model_copy(update={field: unknown}), rules, candidate)
+    with_known = _score(base_job.model_copy(update=spec.known), rules, candidate)
 
-    assert _moved(base, with_known) <= allowed
-    assert _moved(base, with_unknown) <= allowed
+    assert _moved(base, with_known) <= spec.dimensions
+    assert _reason_delta(base, with_known)
+    assert _allowed(_reason_delta(base, with_known), spec.rules)
     assert with_known.priority_score < base.priority_score
-    # Unknown is not negative: never below a known incompatible value.
-    assert with_unknown.priority_score >= with_known.priority_score
-    assert set(with_unknown.risks) <= set(base.risks)
+    if spec.unknown is not None:
+        with_unknown = _score(base_job.model_copy(update=spec.unknown), rules, candidate)
+        assert _moved(base, with_unknown) <= spec.dimensions
+        assert _allowed(_reason_delta(base, with_unknown), spec.rules)
+        # Unknown is not negative: never below a known incompatible value, no new risk.
+        assert with_unknown.priority_score >= with_known.priority_score
+        assert set(with_unknown.risks) <= set(base.risks)
 
 
 def _preferences(candidate: CandidateProfileVersion, **changes: Any) -> CandidateProfileVersion:

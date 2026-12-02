@@ -1,6 +1,6 @@
 # Calibracao do matching (20D, Etapa 10B3)
 
-- Status: `REVIEW` (candidato; chamada 4)
+- Status: `CHANGES_REQUESTED` (chamada 4; correcoes locais sem revisao; orcamento da 20D esgotado)
 - Branch: `agent/saas-mvp`
 - Base: `76ec3426f412c040b97a322949484c1d3af5f548` (20C publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -32,7 +32,7 @@ nova revisao da politica (ADR-0026).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 4 (candidato) | `9c29cced720b9f4e75043b2a6d21c883a36eea42..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20d-c2` |
+| 4 (candidato) | `9c29cced720b9f4e75043b2a6d21c883a36eea42..5009a6770137a3114c78021e00f58181bd95b653` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: implementacao alinhada ao ADR-0026 por inspecao; F20D-004 reaberto (`BLOCKING`), F20D-003 reaberto, F20D-005 e F20D-006 (`IMPORTANT`), F20D-007 (`MINOR`); limitacao declarada: sem ambiente para Ruff, MyPy, Pytest ou PostgreSQL no sandbox; 419 s; 176.439 tokens; ledger `ledger-missao-20d-c2` |
 | 3 (delta do plano) | `41b3e77bfc2f62f6b69909bfc382487a0b738a39..9c29cced720b9f4e75043b2a6d21c883a36eea42` | `gpt-5.6-sol`, `medium` | `CHANGES_REQUESTED`: F20D-001 a F20D-003 resolvidos no plano, decisao 4 e regras de consolidacao coerentes; F20D-004 `BLOCKING` (registro sem gates); 136 s; 64.654 tokens |
 | 2 (repeticao autorizada da 1) | `76ec3426f412c040b97a322949484c1d3af5f548..41b3e77bfc2f62f6b69909bfc382487a0b738a39` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-001 a F20D-003; 290 s; 128.132 tokens; ledger `ledger-missao-20d-c2` |
 | 1 (plano e ADR-0026) | `76ec3426f412c040b97a322949484c1d3af5f548..a1314ef7fa45c2a0e90c15257cc2ad772adfc707` | `gpt-5.6-sol`, `high` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 6:48 AM"); 3 s; sem tokens registrados; ledger `ledger-missao-20d` |
@@ -72,14 +72,51 @@ alterados existem; ADR, plano e registro descrevem as mesmas decisoes. Ruff,
 MyPy, Pytest, migrations e frontend nao se aplicavam ao plano (nenhum codigo
 alterado).
 
+Candidato `5009a6770137a3114c78021e00f58181bd95b653` (executados antes do
+commit; o registro desse commit os omitiu por falha do script de edicao, ver
+F20D-004):
+
+- `ruff check src tests`, `ruff format --check src tests`, `mypy src tests`
+  (236 arquivos) sem problemas; `pytest` com PostgreSQL obrigatorio
+  (`JOB_HUNTER_REQUIRE_POSTGRES_TESTS=1`): 882 aprovados e 4 ignorados (3
+  opt-in do sandbox real do Codex e 1 de memoria somente em Linux, os mesmos
+  da 20C).
+- `alembic upgrade head`, `alembic check` sem operacoes pendentes,
+  `alembic downgrade 20260922_0008` e `alembic upgrade head` na base de teste.
+- Frontend: `npm run generate` sem diferenca (OpenAPI inalterado),
+  `npm run typecheck`, `npm test` (498 aprovados), `npm run build` sem
+  diferenca no bundle e `npm run check:generated` (11 validadores, bundle sem
+  `eval` ou `new Function`).
+- Mutacao: 11 defeitos plantados nas regras novas, todos detectados.
+- Ponta a ponta, base descartavel e dados ficticios: roteiro da 20B sem
+  problemas (`postings=4 decisions=1 applications=1 evaluations=6/6`) e
+  roteiro da 20C sem problemas (2 versoes de curriculo, 2 recusas, 1
+  confirmacao).
+
+Correcoes dos findings da chamada 4 (commit local seguinte, sem revisao):
+
+- `ruff check`, `ruff format --check`, `mypy` (236 arquivos) sem problemas;
+  `pytest` com PostgreSQL obrigatorio: 891 aprovados e 4 ignorados (os
+  mesmos); `alembic upgrade head` e `alembic check` sem pendencias;
+  `pip check` sem problemas.
+- Mutacao: 15 defeitos plantados (os 11 anteriores, referencias salariais so
+  da observacao mais recente, duplicatas salariais mantidas, lista de termos de
+  realocacao nao substituida e estado ignorado na localidade), todos
+  detectados.
+- Frontend e ponta a ponta nao foram repetidos: as correcoes alteram somente
+  testes e documentacao, sem codigo de producao, contrato ou bundle.
+
 ## Findings
 
 | ID | Severidade | Resumo | Tratamento |
 |---|---|---|---|
 | F20D-001 | IMPORTANT | a projecao do perfil descarta a evidencia profissional de uma experiencia quando o nome ja existe em `skills` com outro tipo; "evidencia mais forte" nao cobria isso | projecao preserva toda evidencia distinta; scorer agrupa por tecnologia canonica (aliases) e uma evidencia profissional validada basta; rotulo lista todas as origens; testes de sobreposicao, caixa e aliases |
 | F20D-002 | IMPORTANT | downgrade exigido sem estrategia: `NOT NULL` nao pode voltar depois de gravar nulos | downgrade guardado: falha sem alterar dados quando ha nulo, restaura `NOT NULL` sem nulos; fixture trunca antes do `downgrade base`; testes de ambos os caminhos |
-| F20D-003 | IMPORTANT | testes nao provavam que as chaves novas governam o comportamento | testes de sensibilidade da politica para pontos, teto, revisao por modalidade e listas de realocacao |
-| F20D-004 | BLOCKING | o registro nao informava gates executados nem omitidos (secoes 6, 9 e 10) | `FIXED 3e5d169`: secao "Gates" com os gates documentais do plano; no candidato, os gates completos |
+| F20D-003 | IMPORTANT | testes nao provavam que as chaves novas governam o comportamento; reaberto na chamada 4: faltava provar que um termo removido de `mandatory_relocation_terms` deixa de produzir o risco | sensibilidade de pontos, teto, revisao por modalidade e listas de realocacao; teste novo: vaga com `Relocation required` perde somente `risk.mandatory-relocation` e o ajuste correspondente apos a troca da lista |
+| F20D-004 | BLOCKING | o registro nao informava gates executados nem omitidos (secoes 6, 9 e 10); reaberto na chamada 4: o candidato `5009a67` declarou os gates completos, mas o script de edicao nao inseriu o texto (substituicao sem ancora encontrada) | gates do plano em `3e5d169`; gates do candidato e das correcoes registrados no commit local seguinte; substituicoes do registro agora verificadas |
+| F20D-005 | IMPORTANT | o modelo de referencia nao comparava empresa, descricao e referencias salariais | modelo e comparacao estendidos a empresa, descricao e uniao de referencias salariais (duplicatas e ordem da mais recente para a mais antiga), nas combinacoes e nos 400 casos aleatorios |
+| F20D-006 | IMPORTANT | sensibilidade cobria seis entradas, localidade agregada e sem verificar motivos | matriz com pais, estado, cidade e regiao separados, modalidade, senioridade, contrato, idioma, publicacao, referencias salariais, titulo, descricao e requisitos; verifica dimensoes e motivos alterados, e desconhecido sem penalidade nem risco novo (listas e textos obrigatorios nao tem estado desconhecido) |
+| F20D-007 | MINOR | status `REVIEW` fora do vocabulario da secao 10 | status `CHANGES_REQUESTED` |
 
 Ao tratar F20D-003, a sondagem do analisador de listas mostrou falsos
 positivos de realocacao (`No relocation required.`; em requisitos,
@@ -100,5 +137,18 @@ por clausula com negacoes configuraveis (`relocation_negation_terms`).
 
 ## Proxima acao
 
-Chamada 4 (candidato, `high`), a ultima do orcamento da 20D (3 de 4 usadas). Qualquer finding `BLOCKING` ou
-`IMPORTANT` na chamada 4 interrompe o lote para decisao do Product Owner.
+Lote interrompido (secao 14): orcamento da 20D esgotado (4 de 4) com
+F20D-003 a F20D-006 corrigidos localmente e sem revisao. Decisao do Product
+Owner: autorizar uma chamada adicional (delta `5009a67..` correcoes, esforco
+`high`) ou outra disposicao. Nada foi publicado; a branch remota continua em
+`76ec3426f412c040b97a322949484c1d3af5f548`.
+
+## Consumo
+
+| Chamada | Escopo | Esforco | Tokens | Duracao |
+|---|---|---|---|---|
+| 1 | plano e ADR | `high` | 0 (falha por limite) | 3 s |
+| 2 | plano e ADR | `high` | 128.132 | 290 s |
+| 3 | delta do plano | `medium` | 64.654 | 136 s |
+| 4 | candidato | `high` | 176.439 | 419 s |
+| Total | 4 chamadas | | 369.225 | 848 s |

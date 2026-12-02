@@ -30,7 +30,7 @@ from job_hunter.domain.models import (
 
 REFERENCE_TIME = datetime(2026, 7, 20, 12, 0, tzinfo=UTC)
 _BACKEND = "Backend Engineer"
-_BASE_DESCRIPTION = (
+BASE_DESCRIPTION = (
     "Build and operate APIs, microservices and relational databases for a fictitious product."
 )
 
@@ -83,7 +83,7 @@ def build_job(
     key: str,
     *,
     title: str = _BACKEND,
-    description: str = _BASE_DESCRIPTION,
+    description: str = BASE_DESCRIPTION,
     requirements: list[str] | None = None,
     location: Location | None = None,
     work_mode: WorkMode = WorkMode.REMOTE,
@@ -155,12 +155,12 @@ def scenarios_19a() -> dict[str, JobPosting]:
         ),
         "s05": build_job(
             "s05",
-            description=f"{_BASE_DESCRIPTION} No experience with Java or Ruby is required.",
+            description=f"{BASE_DESCRIPTION} No experience with Java or Ruby is required.",
             requirements=python_requirements,
         ),
         "s06": build_job(
             "s06",
-            description=f"{_BASE_DESCRIPTION} Scala, required.",
+            description=f"{BASE_DESCRIPTION} Scala, required.",
             requirements=python_requirements,
         ),
         "s07": build_job(
