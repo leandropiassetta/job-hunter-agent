@@ -1,11 +1,10 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `READY_FOR_REVIEW` (repeticao da revisao do candidato autorizada;
-  chamada 10)
+- Status: `APPROVED` (chamada 10)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Ultimo SHA aprovado: `4fdd6cb3470656752cfa1917456d7a694568b3a2`
 
 ## Objetivo e autorizacao
 
@@ -261,7 +260,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 7 (delta, autorizada) | `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac..9127dacc228804e3ef21cf2cc1d23a156d2703d1` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: transporte unico, timeout, recusas e retencao de `request_id` coerentes; F20B-012 reaberto por validadores parciais; 117 s; 91.814 tokens; 10 comandos; resposta revalidada; ledger `ledger-missao-20b-c7` com `prior_calls` 6 |
 | 8 (plano e ADR-0024) | `9127dacc228804e3ef21cf2cc1d23a156d2703d1..a6e31199003531d5fb57ba95204a3de546b5cc2b` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: alternativa A e separacao das responsabilidades adequadas; F20B-012 (contrato fechado de `auth/config`), F20B-013 e F20B-014 `IMPORTANT`; 324 s; 107.595 tokens; 16 comandos; resposta revalidada; ledger `ledger-missao-20b-c8` com `prior_calls` 7 |
 | 9 (candidato e delta do plano) | `a6e31199003531d5fb57ba95204a3de546b5cc2b..9f4706a8cdb6d271b3f435434a2064a720826d0c` | `gpt-5.6-sol`, `high` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 10:40 PM"); 33 s; 32.473 tokens; ledger `ledger-missao-20b-c8` |
-| 10 (repeticao autorizada da 9) | `a6e31199003531d5fb57ba95204a3de546b5cc2b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 10 (repeticao autorizada da 9) | `a6e31199003531d5fb57ba95204a3de546b5cc2b..4fdd6cb3470656752cfa1917456d7a694568b3a2` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; F20B-012 a F20B-014 resolvidos pela arquitetura (schemas de saida fechados, contratos e validadores gerados, transporte unico, exportacao sem banco, gates de artefatos no CI); limitacoes declaradas: sandbox sem Node, Pytest, Ruff ou MyPy para reexecutar os gates e E2E fora do clone; 362 s; 120.647 tokens; ledger `ledger-missao-20b-c10` |
 
 ## Findings
 
@@ -308,13 +307,13 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 | 7 | delta autorizado | `medium` | 91.814 | 117 s | 10 | 0 novos; F20B-012 reaberto |
 | 8 | plano e ADR-0024 | `high` | 107.595 | 324 s | 16 | 2 (F20B-013, F20B-014) e F20B-012 no plano |
 | 9 | candidato | `high` | 32.473 | 33 s | 8 | falha de processo (limite de uso) |
-| Total | 9 chamadas | | 846.189 | 1.689 s | 144 | 14 |
+| 10 | candidato (repeticao) | `high` | 120.647 | 362 s | 21 | 0 (`APPROVED`) |
+| Total | 10 chamadas | | 966.836 | 2.051 s | 165 | 14 |
 
 ## Proxima acao
 
-Chamada 10: repeticao autorizada da revisao do candidato e do delta do plano
-(esforco `high`), apos 22:40, quando o limite de uso do Codex e restabelecido.
-E a ultima chamada do orcamento da 20B.
+Publicar `agent/saas-mvp`, confirmar o CI verde e iniciar a 20C; a nota de
+conclusao da 20B entra no primeiro commit da 20C.
 
 ## Analise arquitetural do contrato HTTP
 
