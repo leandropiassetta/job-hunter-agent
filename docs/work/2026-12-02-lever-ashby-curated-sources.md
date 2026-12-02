@@ -1,6 +1,6 @@
 # Lever, Ashby e lista curada de fontes (20F, Etapa 10D)
 
-- Status: `BLOCKED` (chamada 2 sem parecer por limite de uso do Codex; aguarda o Product Owner)
+- Status: `PLAN_REVIEW` (repeticao autorizada da chamada 2; chamada 3 apos 16:50)
 - Branch: `agent/saas-mvp`
 - Base: `925723a72141357bf8b1e964687b07a20c21ccf1` (20E publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -18,6 +18,9 @@ preservacao de todas as publicacoes quando representarem a mesma oportunidade
   autorizados apos `APPROVED`; o lote termina no gate humano da 10E.
 - 2026-12-02: limite total do lote em 37 chamadas (ampliacoes da 20B, 20C, 20D
   e 20E); a 20F mantem 4.
+- 2026-12-02: apos a falha da chamada 2 por limite de uso do Codex, o Product
+  Owner autorizou repeti-la depois das 16:50 com o mesmo escopo ("Repetir apos
+  16:50, +1"): 20F ate 5 chamadas e lote ate 38.
 
 ## Especificacao
 
@@ -31,6 +34,7 @@ conferidos na documentacao oficial publica da Lever
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
+| 3 (repeticao autorizada da 2) | `71061c5cc6c2684b26f037fbb393aeddfdf40940..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente; ledger `ledger-missao-20f-c3` |
 | 2 (delta do plano) | `71061c5cc6c2684b26f037fbb393aeddfdf40940..74d068afac8cfa917c499a45b5ef4432cbce9a81` | `gpt-5.6-sol`, `medium` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 4:50 PM"); 4 s; sem tokens registrados; ledger `ledger-missao-20f` |
 | 1 (plano e ADR-0028) | `925723a72141357bf8b1e964687b07a20c21ccf1..71061c5cc6c2684b26f037fbb393aeddfdf40940` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: regras de matching preservadas, mapeamentos conservadores, identidade e `isListed` da Ashby e lote retido coerentes; F20F-001 a F20F-005 (`IMPORTANT`); 351 s; 134.244 tokens; ledger `ledger-missao-20f` |
 
@@ -51,10 +55,9 @@ Plano somente documentacao; gates de codigo nao se aplicam a este candidato.
 
 ## Proxima acao
 
-A chamada 2 falhou sem parecer por limite de uso do Codex (restabelecido as
-16:50) e conta no orcamento (2 de 4). Repetir exige autorizacao do Product
-Owner (secao 15); a implementacao so comeca com o plano aprovado (secao 5).
-Nada da 20F foi publicado.
+Repeticao autorizada pelo Product Owner: chamada 3 (delta do plano) apos
+16:50; 20F ate 5 chamadas. A implementacao comeca somente com o plano
+aprovado (secao 5).
 
 ## Consumo
 
