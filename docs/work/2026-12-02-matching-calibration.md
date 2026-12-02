@@ -1,10 +1,10 @@
 # Calibracao do matching (20D, Etapa 10B3)
 
-- Status: `READY_FOR_REVIEW` (repeticao autorizada da chamada 7; chamada 8 apos 11:49)
+- Status: `DONE` (publicada com CI verde); `APPROVED` na chamada 8
 - Branch: `agent/saas-mvp`
 - Base: `76ec3426f412c040b97a322949484c1d3af5f548` (20C publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Ultimo SHA aprovado: `987a9bc85ae328107affd050683b6d228fb0b024` (chamada 8)
 
 ## Objetivo e autorizacao
 
@@ -46,7 +46,7 @@ nova revisao da politica (ADR-0026).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 8 (repeticao autorizada da 7) | `7affb9534b640b69d107fa76676458590092bc1a..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20d-c8` |
+| 8 (repeticao autorizada da 7) | `7affb9534b640b69d107fa76676458590092bc1a..987a9bc85ae328107affd050683b6d228fb0b024` | `gpt-5.6-sol`, `high` | `APPROVED`: F20D-006 resolvido (sem excecao por categoria, impacto nao negativo e categoria diferente de risco para motivos novos, motivos absolutos de localidade e freshness nunca abaixo do neutro, expectativas neutras completas); F20D-008 `DEFERRED` com destino no ROADMAP; autorizacoes das chamadas 7 e 8 coerentes; limitacao declarada: sem Python 3.12 nem ambiente virtual no sandbox, verificacao estatica sobre as evidencias do handoff; 162 s; 73.287 tokens; ledger `ledger-missao-20d-c8` |
 | 7 (delta final de F20D-006) | `7affb9534b640b69d107fa76676458590092bc1a..1509cff1a916dea6b713bc2705f63e5fe92aaaec` | `gpt-5.6-sol`, `high` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 11:49 AM"); 4 s; sem tokens registrados; ledger `ledger-missao-20d-c7` |
 | 6 (delta de F20D-006) | `8dd235bfb34859db32db54f2a80035fb6d1a6be4..7affb9534b640b69d107fa76676458590092bc1a` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: autorizacao coerente, expectativas neutras presentes; F20D-006 reaberto (`IMPORTANT`): a verificacao de motivos novos com impacto negativo exclui `RuleCategory.LOCATION`; 118 s; 71.333 tokens; ledger `ledger-missao-20d-c6` |
 | 5 (delta das correcoes) | `5009a6770137a3114c78021e00f58181bd95b653..8dd235bfb34859db32db54f2a80035fb6d1a6be4` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-003, F20D-004, F20D-005 e F20D-007 resolvidos, autorizacao coerente; F20D-006 reaberto (`IMPORTANT`): a matriz aceitava penalidade parcial para campo desconhecido; 190 s; 77.888 tokens; ledger `ledger-missao-20d-c5` |
@@ -173,22 +173,25 @@ por clausula com negacoes configuraveis (`relocation_negation_terms`).
   os mesmos construtores.
 - Calibracao com dados reais continua pendente do aceite da 10E.
 
+## Aprendizados
+
+- Edicao programatica de registro sem verificar a ancora omitiu uma secao
+  (F20D-004): toda edicao por script verifica que cada ancora ocorre uma vez
+  antes de gravar; destino: pratica local do agente, sem regra nova.
+- Duplo significado de `ScoreReason.impact` (F20D-008): destino ROADMAP
+  (proxima revisao do contrato de motivos do scorer).
+- Limite de uso do Codex causou duas chamadas sem parecer (1 e 7), ambas
+  contadas no orcamento; repeticoes somente com autorizacao do Product Owner
+  (secao 15), sem mudanca no workflow.
+
 ## Proxima acao
 
-Lote interrompido (secoes 7 e 14 e instrucao do Product Owner sobre defeitos
-recorrentes da mesma classe), depois retomado por decisao do Product Owner:
-F20D-006 reaberto em tres rodadas e orcamento esgotado (6 de 6). Analise
-arquitetural apresentada ao Product Owner:
-`ScoreReason.impact` tem dois significados (score absoluto da dimensao em
-`location.compatibility` e `freshness.*`; ajuste ou pontos nos demais
-motivos), por isso a verificacao de "impacto negativo" exigiu excecao por
-categoria. Sem a excecao, o teste atual passa (21 aprovados, verificado sem
-commit). A chamada 7 (revisao da correcao final de F20D-006) falhou sem
-parecer por limite de uso do Codex, restabelecido as 11:49, e conta no
-orcamento (7 de 7). Repeticao autorizada pelo Product Owner: chamada 8 apos
-11:49, a ultima do orcamento da 20D (8 de 8); depois de `APPROVED`, push, CI
-verde e inicio da 20E. Nada foi publicado; a branch remota continua em
-`76ec3426f412c040b97a322949484c1d3af5f548`.
+Concluida. Push de `987a9bc85ae328107affd050683b6d228fb0b024` confirmado por
+`git ls-remote`; CI Quality verde no mesmo SHA (push 46907957423 e
+pull_request 46907971006). O parecer `APPROVED` foi registrado depois do push,
+neste primeiro commit da 20E, e nao em commit somente de evidencias antes do
+push (secao 10); o SHA publicado e exatamente o candidato aprovado, sem
+mudanca nao revisada. Segue a 20E.
 
 ## Consumo
 
@@ -201,4 +204,5 @@ verde e inicio da 20E. Nada foi publicado; a branch remota continua em
 | 5 | delta das correcoes | `high` | 77.888 | 190 s |
 | 6 | delta de F20D-006 | `high` | 71.333 | 118 s |
 | 7 | delta final de F20D-006 | `high` | 0 (falha por limite) | 4 s |
-| Total | 7 chamadas | | 518.446 | 1.160 s |
+| 8 | repeticao da 7 | `high` | 73.287 | 162 s |
+| Total | 8 chamadas | | 591.733 | 1.322 s |

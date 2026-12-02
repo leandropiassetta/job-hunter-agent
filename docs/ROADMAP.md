@@ -26,10 +26,10 @@ Isolamento por `user_id`, idempotencia, proveniencia, auditoria, privacidade, re
 Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
-- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B e a
-  10B2 estao concluidas; a 10B3 esta em revisao do candidato (20D).
+- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B, a
+  10B2 e a 10B3 estao concluidas; a 10C esta em revisao do plano (20E).
 - Registro ativo:
-  [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md).
+  [work/2026-12-02-automatic-feed.md](work/2026-12-02-automatic-feed.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
@@ -41,8 +41,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20D, chamada 8 apos 11:49 (repeticao autorizada da chamada 7,
-  que falhou por limite de uso do Codex); depois 20E e 20F.
+- Proxima acao: 20E, revisao do plano e do ADR-0027 (chamada 1 de 4); depois
+  implementacao e 20F.
 - Pendencia menor: F20D-008 (`DEFERRED`) do incremento
   [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md):
   separar score absoluto e ajuste em `ScoreReason.impact` na proxima revisao
@@ -783,7 +783,7 @@ Criterios de aceite:
 
 #### Etapa 10B3 - Calibracao do matching
 
-**Status:** em revisao do candidato (20D, ADR-0026).
+**Status:** concluida (20D, ADR-0026, publicada com CI verde em `987a9bc`).
 
 Escopo: F19A-001 (estudo e interesse versus experiencia profissional), F19A-002
 (modalidade e localidade) e o restante de V2-01 da
@@ -800,7 +800,7 @@ Criterios de aceite:
 
 #### Etapa 10C - Feed automatico e worker continuo
 
-**Status:** planejada.
+**Status:** em revisao do plano (20E, ADR-0027).
 
 Escopo: worker continuo que sincroniza as fontes e gera o feed ranqueado por
 usuario, com matching inicial automatico para novas oportunidades.

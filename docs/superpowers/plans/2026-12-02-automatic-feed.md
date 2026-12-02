@@ -1,0 +1,136 @@
+# Feed automatico e worker continuo (20E, Etapa 10C) - Plano
+
+Implementa o [ADR-0027](../../adr/0027-automatic-feed-worker.md). Cria ADR,
+altera schema persistido (migration) e adiciona um comando com efeito externo
+(coleta), logo passa pelo Codex antes da implementacao (secao 5).
+
+## Contratos, regras duplicadas e responsabilidades transversais
+
+- Contratos compartilhados: `MatchReevaluationJob` e `MatchInvalidationCause`
+  (domain e tabela `matching_reevaluation_jobs`/`attempts`),
+  `PublicSourceSyncResult` (contagem de ausencias) e a configuracao nova do
+  feed. API, OpenAPI e frontend nao mudam.
+- Regras que nao podem ser duplicadas: disponibilidade continua derivada no
+  catalogo (`CatalogService`) e projetada somente em `matching_projection`;
+  dependencias do match continuam em `build_match_dependency_snapshot`;
+  agendamento, claim, retry e lease continuam em
+  `MatchReevaluationOperationsService`; o worker continuo apenas compoe.
+- Responsabilidades transversais: isolamento por `user_id` (consulta de
+  candidatos e claim por usuario), idempotencia (chaves existentes), auditoria
+  (tentativas e eventos operacionais), rede somente com fonte aprovada.
+
+## Decisoes de implementacao
+
+1. **Domain e migration 0010** (`domain/matching.py`,
+   `domain/matching_operations.py`, `matching_operational_models.py`,
+   `migrations/versions/20261202_0010_initial_matching_jobs.py`):
+   `MatchInvalidationCause.NOT_EVALUATED = "not_evaluated"`;
+   `MatchReevaluationJob.previous_evaluation_id: UUID | None`, com validador:
+   nulo se e somente se `causes == (NOT_EVALUATED,)`. Migration: coluna
+   anulavel; checks de causas de jobs e tentativas com `not_evaluated`; check
+   novo de coerencia
+   `(previous_evaluation_id IS NULL) = (causes = '["not_evaluated"]'::jsonb)`.
+   O FK composto `(match_id, previous_evaluation_id)` continua valido (nulo nao
+   e verificado). Downgrade guardado: conta jobs com avaliacao anterior nula e
+   tentativas com a causa nova; se houver, `RuntimeError` sem alterar dados;
+   senao restaura os checks e `NOT NULL`.
+2. **Agendamento inicial** (`application/matching_operations.py`,
+   `application/matching.py`): `ScheduleMatchReevaluationCommand` aceita
+   `previous_evaluation_id` nulo (validacao do job). Novo
+   `MatchingService.ensure_pending_match(user_id, opportunity_id, scope, at)`
+   cria o `UserJobMatch` pendente sob o lock existente se faltar e retorna o
+   match (nao altera match existente). Novo
+   `MatchingInvalidationService.inspect_initial(command)` reconstroi o snapshot
+   desejado com as mesmas funcoes de `inspect` (extraidas para um helper
+   privado, sem duplicar) e retorna tambem o snapshot da avaliacao corrente,
+   se houver.
+3. **Worker** (`application/matching_worker.py`): para job com
+   `previous_evaluation_id` nulo usa `inspect_initial`; se ja existir avaliacao
+   corrente com o mesmo hash, conclui `already_current`; senao avalia com
+   request id deterministico e `expected_dependency_sha256`. O restante (erros,
+   retry, conclusao) e o caminho atual. `MatchingReevaluationScheduler`
+   ignora matches sem avaliacao corrente e os conta em `unevaluated_count`.
+4. **Consulta de candidatos e usuarios** (`application/feed.py` porta,
+   `infrastructure/database/feed_query.py` SQL): `list_feed_users(after,
+   limit)` (usuarios com curriculo e preferencias ativos, por `user_id`) e
+   `list_initial_matching_candidates(user_id, profile_changed_at, limit)`
+   conforme a decisao 3 do ADR (escopo `shared` ou `user:<id>`, sem avaliacao
+   corrente, alguma publicacao fora de `closed`/`unavailable`, sem job ativo,
+   sem job `failed` com `updated_at >= GREATEST(opportunity.updated_at,
+   :profile_changed_at)`, ordem `updated_at DESC, opportunity_id DESC`).
+   `profile_changed_at` e o maior `created_at` das versoes ativas.
+5. **Ausencia** (`application/catalog.py`, `application/public_sources.py`,
+   repositorios): `JobCatalogRepository.list_postings_by_source(scope,
+   source_id)` (memoria e SQL). `CatalogService.mark_absent_public_jobs(
+   MarkAbsentPublicJobsCommand)` aplica a decisao 4, uma transacao por
+   publicacao, ignorando publicacao com `last_observed_at >= retrieved_at` ou
+   fora de `open`/`unknown`. `PublicSourceSyncService.import_batch` chama a
+   marcacao somente para lote remoto completo; `PublicSourceSyncResult` ganha
+   `absent_count` e erros de marcacao entram em `errors`
+   (`catalog_absence_failed`). O worker de fonte reporta `absent_count` e
+   considera ausencia como mudanca (`data_changed`). `sync-greenhouse` mostra
+   `Absent:`.
+6. **Feed worker** (`application/feed_worker.py`, `config/feed_models.py`,
+   `infrastructure/local_feed_config.py`, `cli.py`): `FeedWorkerConfig`
+   (`schema_version`, `cycle_interval_seconds` 10..86400,
+   `user_page_size` 1..1000, `max_initial_matches_per_user` 0..1000,
+   `max_matching_jobs_per_user` 0..1000, `greenhouse_sources` lista de
+   caminhos); carregamento limitado como o de fontes, caminhos dentro da raiz
+   permitida. `FeedCycleRunner.run_cycle()` executa a decisao 1 com fontes e
+   usuarios injetados e retorna `FeedCycleResult` com contagens por fonte e
+   usuario e erros identificados; `FeedWorkerLoop` repete ciclos com
+   `threading.Event` (sinal e `--max-cycles`). CLI `run-feed-worker
+   --feed --allowed-root --rules --operations --worker-id --max-cycles`
+   emite eventos `feed_cycle_*` sem dados pessoais (ids e contagens).
+7. **Documentacao**: ADR-0027 e indice; `AGENTS.md` (regra de rede cita
+   `run-feed-worker`; invariante do worker continuo); README (comando);
+   ROADMAP (10C); registro.
+
+## Testes
+
+- Domain: job com `previous_evaluation_id` nulo exige causa unica
+  `not_evaluated` e vice-versa.
+- Migration (PostgreSQL): upgrade aceita job inicial; check recusa combinacao
+  incoerente; downgrade com job inicial falha sem alterar dados; downgrade
+  sem ele restaura `NOT NULL`; `alembic check`.
+- Agendamento e worker (memoria e PostgreSQL): job inicial cria avaliacao
+  com `deterministic-scorer-5` e match `completed`; repeticao do agendamento
+  coalesce; avaliacao manual concorrente leva a `already_current`; mudanca de
+  dependencias entre agendamento e execucao gera retry
+  (`matching_concurrency`); falha terminal nao e reagendada ate nova mudanca
+  da oportunidade ou do perfil; varredura de reavaliacao ignora match
+  pendente.
+- Consulta de candidatos (PostgreSQL): visibilidade (compartilhada, privada do
+  usuario, privada de outro usuario excluida), publicacoes todas fechadas
+  excluidas, job ativo excluido, `failed` antigo versus mudanca posterior,
+  ordem e limite.
+- Ausencia (memoria e PostgreSQL): lote completo marca somente ausentes
+  `open`/`unknown` da mesma fonte e escopo; lote de cache, lote incompleto
+  (contagem ou erro sem `original_id`) nao marca; publicacao ja
+  `possibly_closed` nao gera observacao nova; reaparicao cria observacao
+  `open` e confirma abertura; `last_confirmed_open_at` preservado; a mudanca
+  torna o match obsoleto (`opportunity_evidence_changed`) e a reavaliacao
+  pede revisao de disponibilidade.
+- Feed worker: um ciclo com fonte falsa (transporte `httpx.MockTransport`)
+  e PostgreSQL faz a vaga nova aparecer no dashboard avaliada, sem comando
+  manual; falha de uma fonte (configuracao invalida e erro do conector) nao
+  impede outra fonte nem os usuarios; falha de um usuario nao impede outro;
+  cotas: com limite n, no maximo n agendamentos iniciais e n jobs por usuario
+  por ciclo, e o restante segue nos ciclos seguintes; rodizio da varredura;
+  sinal entre passos encerra apos o passo atual; `--max-cycles`.
+- Isolamento: usuario B nunca recebe job nem avaliacao de oportunidade
+  privada de A.
+- Gates completos, OpenAPI e frontend inalterados, E2E de regressao 20B e
+  20C, mais execucao local de um ciclo do feed com fonte ficticia (sem rede).
+
+## Criterios de aceite
+
+- novas vagas aparecem no feed sem comando manual;
+- disponibilidade distingue confirmacao remota, cache e ausencia em listagem
+  completa e ordenada por fonte;
+- falha de uma fonte nao interrompe as demais;
+- o worker respeita cotas e limites por usuario.
+
+## Orcamento
+
+Ate 4 chamadas: plano e ADR (`high`), candidato (`high`), delta e reserva.
