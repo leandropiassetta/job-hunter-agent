@@ -130,6 +130,23 @@ jobs:
           docker run --rm --entrypoint python job-hunter-agent:test \
             -c "import os; import job_hunter; assert os.getuid() == 10001"
 
+      # ADR-0025: the versioned extraction tests and fictitious document
+      # builders run inside the production image, as its unprivileged user and
+      # without network: valid PDF and DOCX, refusals, child isolation and the
+      # CPU and memory limits. Only pytest is mounted; the image is unchanged.
+      # Skip markers are disabled so the Linux-only memory test always runs.
+      - name: Verify resume extraction in the production image
+        run: |
+          python -m pip install --target "$RUNNER_TEMP/pytest" \
+            "pytest==$(python -c 'import pytest; print(pytest.__version__)')"
+          docker run --rm --network none \
+            --volume "$PWD/tests:/app/tests:ro" \
+            --volume "$RUNNER_TEMP/pytest:/opt/pytest:ro" \
+            --env PYTHONPATH=/app/src:/app:/opt/pytest \
+            --entrypoint sh \
+            job-hunter-agent:test \
+            -c 'test "$(id -u)" = 10001 && python -m pytest -p no:cacheprovider -p no:skipping -q /app/tests/unit/infrastructure/test_resume_document.py'
+
       - name: Build PostgreSQL operations image
         run: |
           docker build \

@@ -1,10 +1,10 @@
 # Upload de curriculo PDF e DOCX (20C, Etapa 10B2)
 
-- Status: `READY_FOR_REVIEW` (delta da chamada 3; chamada 4, ultima do orcamento)
+- Status: `READY_FOR_REVIEW` (delta aprovado na chamada 4; contrato da imagem no CI na chamada 5)
 - Branch: `agent/saas-mvp`
 - Base: `ac9dc6db879ece6c97461068a49c7c538a9a30c4` (20B publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Ultimo SHA aprovado: `eb5189e9f58bd211e52ff60f54cf28f3f8d52383` (chamada 4)
 
 ## Objetivo e autorizacao
 
@@ -18,6 +18,12 @@ texto, sem IA externa, e confirmacao e correcao pelo usuario antes de criar uma
   externa com dados pessoais e sem inventar informacoes profissionais.
 - 2026-12-02: o limite total do lote passou a 31 chamadas (ampliacao da 20B);
   a 20C mantem 4.
+- 2026-12-02: o Product Owner autorizou a alteracao pontual do workflow de CI
+  para validar a extracao dentro da imagem de producao (PDF e DOCX validos,
+  recusas, usuario nao privilegiado, limites e isolamento, somente documentos
+  ficticios versionados, gates preservados, reutilizando testes e fixtures) e
+  uma chamada adicional: 20C ate 5 chamadas e lote ate 32. Nao autoriza outras
+  mudancas na infraestrutura.
 
 ## Especificacao
 
@@ -85,6 +91,26 @@ falham contra a implementacao do candidato `f8c8886` e passam com a correcao;
 Linux: 75 aprovados; `ruff`, `ruff format --check` e `mypy` sem problemas; o
 frontend nao mudou; roteiro ponta a ponta da 20C repetido sem problemas.
 
+## Contrato da imagem no CI
+
+Passo novo `Verify resume extraction in the production image` no job `test`,
+depois do contrato da imagem existente: instala no runner somente o pytest da
+mesma versao do ambiente de testes em `$RUNNER_TEMP` e executa, dentro da
+imagem `job-hunter-agent:test` inalterada, com `--network none`, com o usuario
+da imagem (o comando falha se `id -u` nao for 10001) e com `tests/` montado
+somente leitura, o modulo versionado
+`tests/unit/infrastructure/test_resume_document.py` e seus construtores de
+documentos ficticios, sem duplicar testes. `-p no:skipping` impede que o teste
+de memoria, restrito a Linux, seja ignorado (o pytest emite um aviso de marca
+desconhecida para esse `skipif`). Os demais passos e o job `frontend` nao
+mudam.
+
+Execucao local do passo exatamente como escrito (YAML lido e `run` executado
+com `RUNNER_TEMP` temporario) sobre a imagem construida do candidato: 73
+aprovados, inclusive PDF e DOCX validos, recusas, isolamento do filho, CPU,
+memoria e teto de saida. O mesmo comando como root falha na verificacao do
+usuario.
+
 ## Validacao ponta a ponta
 
 Roteiro local fora do repositorio, banco novo descartado ao fim, Chrome
@@ -110,9 +136,6 @@ Capturas `20c-01` a `20c-04` fora do repositorio.
   do Word); UTF-16 e UTF-32 sao recusados.
 - O limite de memoria do filho vale somente em Linux (producao e CI); no macOS
   valem CPU, tempo de parede e saida.
-- O passo de contrato da imagem no CI nao executa a extracao: a alteracao do
-  workflow esta fora da autorizacao vigente; a evidencia na imagem e local e
-  fica proposta ao Product Owner.
 - Cotas por usuario e limite de taxa ficam para a 10F.
 
 ## Candidatos e pareceres
@@ -122,7 +145,8 @@ Capturas `20c-01` a `20c-04` fora do repositorio.
 | 1 (plano e ADR-0025) | `ac9dc6db879ece6c97461068a49c7c538a9a30c4..2d13a69c76549df0bc610f0af04cc891f70075c5` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20C-001 a F20C-006; 321 s; 107.049 tokens; ledger `ledger-missao-20c` |
 | 2 (delta do plano) | `2d13a69c76549df0bc610f0af04cc891f70075c5..64dca7b6b495d49fca7cb84fc37a3fbb46e928d9` | `gpt-5.6-sol`, `medium` | `APPROVED`: F20C-001 a F20C-006 resolvidos no plano; 105 s; 62.550 tokens |
 | 3 (candidato) | `64dca7b6b495d49fca7cb84fc37a3fbb46e928d9..f8c8886976a071ce7fd90bc145b8b4ce27f0cdfd` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20C-007 e F20C-002 reaberto; 324 s; 120.347 tokens |
-| 4 (delta) | `f8c8886976a071ce7fd90bc145b8b4ce27f0cdfd..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 4 (delta) | `f8c8886976a071ce7fd90bc145b8b4ce27f0cdfd..eb5189e9f58bd211e52ff60f54cf28f3f8d52383` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; F20C-007 e F20C-002 resolvidos (matriz de 36 combinacoes e teto exato reproduzidos); 313 s; 82.097 tokens |
+| 5 (contrato da imagem no CI) | `eb5189e9f58bd211e52ff60f54cf28f3f8d52383..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20c-c5` |
 
 ## Findings
 
@@ -143,6 +167,7 @@ Capturas `20c-01` a `20c-04` fora do repositorio.
 | 1 | plano e ADR-0025 | `high` | 107.049 | 321 s | 16 | 6 (F20C-001 a F20C-006) |
 | 2 | delta do plano | `medium` | 62.550 | 105 s | 6 | 0 (`APPROVED`) |
 | 3 | candidato | `high` | 120.347 | 324 s | 21 | 1 novo (F20C-007) e F20C-002 reaberto |
+| 4 | delta | `high` | 82.097 | 313 s | 25 | 0 (`APPROVED`) |
 
 ## Proxima acao
 
