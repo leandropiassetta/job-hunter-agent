@@ -1,10 +1,10 @@
 # Feed automatico e worker continuo (20E, Etapa 10C)
 
-- Status: `READY_FOR_REVIEW` (delta de F20E-004 e F20E-005, chamada 5 autorizada)
+- Status: `APPROVED` (chamada 5)
 - Branch: `agent/saas-mvp`
 - Base: `987a9bc85ae328107affd050683b6d228fb0b024` (20D publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: `b3d031b4a5db0172001ffec646654f003459a903` (plano, chamada 2)
+- Ultimo SHA aprovado: `58115588b8c9016cff86f7345ba06d4eef97deac` (chamada 5)
 
 ## Objetivo e autorizacao
 
@@ -32,7 +32,7 @@ oportunidades (ADR-0027).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 5 (delta de F20E-004 e F20E-005) | `467c8161808703f4ca33eb5a7e9e8c6212026fae..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20e-c5` |
+| 5 (delta de F20E-004 e F20E-005) | `467c8161808703f4ca33eb5a7e9e8c6212026fae..58115588b8c9016cff86f7345ba06d4eef97deac` | `gpt-5.6-sol`, `high` | `APPROVED`: retencao tambem no caminho do cache com proveniencia remota, protegida pelo lock e pela validacao do lease; recuperacao, conclusao e tentativas posteriores nao podem ser seguidas por gravacao tardia; testes cobrem os cenarios; limitacao declarada: gates nao reexecutados no sandbox, revisao por inspecao; 178 s; 81.705 tokens; ledger `ledger-missao-20e-c5` |
 | 4 (delta de F20E-004) | `6901ea8366a842a0397945d8b4ec178e92cfa8ed..467c8161808703f4ca33eb5a7e9e8c6212026fae` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20E-004 reaberto (`IMPORTANT`): job iniciado por cache nao retem o lote; F20E-005 (`IMPORTANT`): retencao gravada sem posse do lease; limitacao declarada: sem ambiente para os gates no sandbox; 228 s; 108.669 tokens; ledger `ledger-missao-20e` |
 | 3 (candidato) | `b3d031b4a5db0172001ffec646654f003459a903..6901ea8366a842a0397945d8b4ec178e92cfa8ed` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: demais pontos do ADR-0027 atendidos por inspecao, API, OpenAPI e frontend inalterados; F20E-004 (`IMPORTANT`); limitacao declarada: sem `.venv` nem pytest no sandbox, revisao por inspecao; 342 s; 155.472 tokens; ledger `ledger-missao-20e` |
 | 2 (delta do plano) | `a8a8eb6f783b2b003e2098eed68c6f2ceb16638c..b3d031b4a5db0172001ffec646654f003459a903` | `gpt-5.6-sol`, `medium` | `APPROVED`: F20E-001 a F20E-003 resolvidos no ADR, no plano e nos testes previstos; 108 s; 69.920 tokens; ledger `ledger-missao-20e` |
@@ -116,8 +116,8 @@ mesmos demais gates):
 
 ## Proxima acao
 
-Revisao do delta de F20E-004 e F20E-005 pelo Codex (chamada 5 de 5, autorizada
-pelo Product Owner).
+Publicar `agent/saas-mvp`, confirmar o CI integralmente verde e iniciar a 20F;
+a nota de conclusao da 20E entra no primeiro commit da 20F.
 
 ## Consumo
 
@@ -127,3 +127,4 @@ pelo Product Owner).
 | 2 | delta do plano | `medium` | 69.920 | 108 s |
 | 3 | candidato | `high` | 155.472 | 342 s |
 | 4 | delta de F20E-004 | `high` | 108.669 | 228 s |
+| 5 | delta de F20E-004 e F20E-005 | `high` | 81.705 | 178 s |
