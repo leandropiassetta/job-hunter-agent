@@ -1,6 +1,6 @@
 # Feed automatico e worker continuo (20E, Etapa 10C)
 
-- Status: `READY_FOR_REVIEW` (delta da correcao de F20E-004)
+- Status: `BLOCKED` (orcamento esgotado, 4 de 4; F20E-004 reaberto e F20E-005; aguarda o Product Owner)
 - Branch: `agent/saas-mvp`
 - Base: `987a9bc85ae328107affd050683b6d228fb0b024` (20D publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -27,7 +27,7 @@ oportunidades (ADR-0027).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 4 (delta de F20E-004) | `6901ea8366a842a0397945d8b4ec178e92cfa8ed..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20e` |
+| 4 (delta de F20E-004) | `6901ea8366a842a0397945d8b4ec178e92cfa8ed..467c8161808703f4ca33eb5a7e9e8c6212026fae` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20E-004 reaberto (`IMPORTANT`): job iniciado por cache nao retem o lote; F20E-005 (`IMPORTANT`): retencao gravada sem posse do lease; limitacao declarada: sem ambiente para os gates no sandbox; 228 s; 108.669 tokens; ledger `ledger-missao-20e` |
 | 3 (candidato) | `b3d031b4a5db0172001ffec646654f003459a903..6901ea8366a842a0397945d8b4ec178e92cfa8ed` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: demais pontos do ADR-0027 atendidos por inspecao, API, OpenAPI e frontend inalterados; F20E-004 (`IMPORTANT`); limitacao declarada: sem `.venv` nem pytest no sandbox, revisao por inspecao; 342 s; 155.472 tokens; ledger `ledger-missao-20e` |
 | 2 (delta do plano) | `a8a8eb6f783b2b003e2098eed68c6f2ceb16638c..b3d031b4a5db0172001ffec646654f003459a903` | `gpt-5.6-sol`, `medium` | `APPROVED`: F20E-001 a F20E-003 resolvidos no ADR, no plano e nos testes previstos; 108 s; 69.920 tokens; ledger `ledger-missao-20e` |
 | 1 (plano e ADR-0027) | `987a9bc85ae328107affd050683b6d228fb0b024..a8a8eb6f783b2b003e2098eed68c6f2ceb16638c` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: fila reaproveitada, causa `not_evaluated`, migration guardada, isolamento e cursor em memoria coerentes; F20E-001 a F20E-003 (`IMPORTANT`); registro da 20D sem finding; 298 s; 138.724 tokens; ledger `ledger-missao-20e` |
@@ -92,7 +92,8 @@ Delta da correcao de F20E-004, executados localmente (o candidato da chamada
 |---|---|---|
 | F20E-001 | `IMPORTANT` | Corrigido no plano: a exclusao de `failed` por horarios ignorava politica, algoritmo e faixa de frescor. A consulta deixa de olhar jobs terminais; o caso de uso reconstroi o snapshot e agenda pela chave de idempotencia do hash (mesmo hash coalesce, hash novo agenda); varredura em rodizio e cota de jobs criados evitam bloqueio; testes de mudanca de politica, algoritmo e frescor apos falha terminal. |
 | F20E-002 | `IMPORTANT` | Corrigido no ADR e no plano: identidades presentes sao a uniao dos `original_id` de `records` e `errors`; teste de erro identificado protegendo a publicacao. |
-| F20E-004 | `IMPORTANT` | Corrigido: o retry de ausencia dependia do cache comum (TTL zero ou expiracao antes do backoff levavam a nova coleta). O lote remoto agora fica retido por job ate o estado terminal (`source_sync_retained_batches`, migration `20261202_0011`), e o worker o reaplica antes do cache e da fonte; testes com TTL zero, cache expirado, descarte terminal e PostgreSQL. |
+| F20E-005 | `IMPORTANT` | Aberto: `retain_batch` grava sem bloquear o job nem validar tentativa, worker e lease; um worker vencido pode gravar depois que a recuperacao tornou o job terminal e apagou a retencao, ou sobrescrever o lote de tentativa posterior. |
+| F20E-004 | `IMPORTANT` | Reaberto na chamada 4: um job cuja primeira tentativa usa o cache comum nao retem o lote; se o cache expirar antes do retry, a fonte e consultada de novo. Antes (chamada 3): o retry de ausencia dependia do cache comum (TTL zero ou expiracao antes do backoff levavam a nova coleta). O lote remoto agora fica retido por job ate o estado terminal (`source_sync_retained_batches`, migration `20261202_0011`), e o worker o reaplica antes do cache e da fonte; testes com TTL zero, cache expirado, descarte terminal e PostgreSQL. |
 | F20E-003 | `IMPORTANT` | Corrigido no ADR e no plano: a ausencia usa sempre a evidencia da listagem remota original; o replay do mesmo lote em cache (retry) reaplica-a com o horario original, de forma idempotente, sem registrar consulta remota; teste de falha transitoria seguida de retry pelo cache. |
 
 ## Limitacoes
@@ -108,8 +109,13 @@ Delta da correcao de F20E-004, executados localmente (o candidato da chamada
 
 ## Proxima acao
 
-Revisao do delta de F20E-004 pelo Codex (chamada 4 de 4, a ultima do
-orcamento da 20E).
+Lote interrompido (secoes 7 e 14 e instrucao do Product Owner sobre defeitos
+recorrentes da mesma classe): orcamento da 20E esgotado (4 de 4) com
+F20E-004 reaberto e F20E-005 abertos. Analise arquitetural apresentada ao
+Product Owner: a retencao do lote foi acrescentada fora do protocolo de lease
+do job e apenas no caminho de coleta remota, enquanto o ciclo de vida do lote
+pertence a tentativa. Nada da 20E foi publicado; a branch remota continua em
+`987a9bc85ae328107affd050683b6d228fb0b024`.
 
 ## Consumo
 
@@ -118,3 +124,4 @@ orcamento da 20E).
 | 1 | plano e ADR-0027 | `high` | 138.724 | 298 s |
 | 2 | delta do plano | `medium` | 69.920 | 108 s |
 | 3 | candidato | `high` | 155.472 | 342 s |
+| 4 | delta de F20E-004 | `high` | 108.669 | 228 s |
