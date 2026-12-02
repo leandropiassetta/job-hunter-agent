@@ -38,37 +38,54 @@ disponibilidade da publicacao nao entra nas dependencias do match.
    reavaliacao. Retries, backoff, leases, tentativas e falha terminal sao os
    existentes.
 3. **Candidatos ao matching inicial.** Consulta tipada (query service, sem
-   regra de negocio no repositorio): oportunidades visiveis ao usuario
-   (escopo compartilhado ou privado do proprio usuario), sem avaliacao
-   corrente, com ao menos uma publicacao fora de `closed` e `unavailable`, sem
-   job ativo para o par e sem job `failed` atualizado depois da ultima mudanca
-   relevante (`opportunity.updated_at` ou criacao da versao ativa de curriculo
-   ou preferencias), ordenadas pela mudanca mais recente; limite por ciclo e
-   por usuario.
-4. **Ausencia em listagem completa.** Somente um lote remoto (nunca de cache)
-   e completo permite inferir ausencia: completo significa
-   `len(records) + len(errors) == total_reported` e todo erro de coleta
-   identificado por `original_id`. Para cada publicacao compartilhada da mesma
-   fonte em `open` ou `unknown` cuja identidade nao aparece no lote, o catalogo
+   regra de negocio): oportunidades visiveis ao usuario (escopo compartilhado
+   ou privado do proprio usuario), sem avaliacao corrente, com ao menos uma
+   publicacao fora de `closed` e `unavailable` e sem job ativo para o par,
+   ordenadas pela mudanca mais recente e paginadas por cursor. A decisao de
+   reagendar fica no caso de uso: para cada candidato ele reconstroi o
+   snapshot desejado (curriculo, preferencias, observacoes, politica,
+   algoritmo e faixa de frescor) e agenda com a chave de idempotencia
+   existente, derivada do hash de dependencias. Um job `failed` com o mesmo
+   hash coalesce e nao e repetido; qualquer mudanca de dependencia gera hash
+   e job novos. Para que candidatos com falha terminal nao bloqueiem os
+   demais, a varredura usa a mesma posicao em rodizio da decisao 5, e a cota
+   conta somente jobs criados.
+4. **Ausencia em listagem completa.** A evidencia de ausencia e sempre uma
+   listagem remota completa: `len(records) + len(errors) == total_reported` e
+   todo erro de coleta identificado por `original_id`. As identidades
+   presentes sao a uniao dos `original_id` de `records` e `errors`; um registro
+   que falhou na normalizacao continua presente. Para cada publicacao
+   compartilhada da mesma fonte em `open` ou `unknown` cuja identidade esta
+   fora dessa uniao, o catalogo
    grava uma nova observacao imutavel com o conteudo corrente,
    `availability = possibly_closed`, `payload_sha256` igual ao hash da
    resposta da listagem e `artifact_sha256` nulo, atualiza a publicacao
    (`availability`, `current_observation_id`, `last_observed_at`) e a
    oportunidade (`updated_at`), sem alterar `last_confirmed_open_at`. Cada
-   publicacao e uma transacao independente. Ausencia nunca vira `closed`
+   publicacao e uma transacao independente; o horario registrado e sempre o
+   `retrieved_at` original da listagem, e publicacao com `last_observed_at`
+   igual ou posterior a ele e ignorada. O cache preserva o lote remoto
+   original (horario e hash); o replay desse mesmo lote, por exemplo no retry
+   apos falha transitoria ao gravar uma ausencia, reaplica a mesma evidencia
+   de forma idempotente, sem registrar nova consulta remota nem nova
+   confirmacao de abertura. Falha ao gravar ausencia entra nos erros do lote
+   e, se transitoria, agenda retry pelo mecanismo existente; o job nao conclui
+   com sucesso antes de a ausencia ser gravada ou de a publicacao deixar de
+   ser elegivel. Ausencia nunca vira `closed`
    automaticamente; a projecao do scorer ja trata `possibly_closed` como
    desconhecido e pede revisao. Se a publicacao reaparecer, o fluxo existente
    cria nova observacao `open` e confirma a abertura. Assim a disponibilidade
    distingue confirmacao remota (`last_confirmed_open_at`), leitura de cache
-   (nao confirma nem infere ausencia) e ausencia em listagem completa (nova
+   (nao confirma abertura nem cria evidencia nova; apenas reaplica a da
+   listagem remota original) e ausencia em listagem completa (nova
    observacao), e a mudanca entra nas dependencias pela evidencia de
    observacoes existente, sem alterar o hash de dependencias.
 5. **Cotas e limites por usuario.** Configuracao versionada
    `config/feed_worker.example.toml`: intervalo do ciclo, tamanho da pagina
    de usuarios, maximo de matchings iniciais agendados e de jobs de matching
    executados por usuario e por ciclo; a varredura de reavaliacao usa o
-   `scan_batch_size` existente. A posicao da varredura de reavaliacao e
-   mantida em memoria por usuario, em rodizio: e apenas uma posicao de
+   `scan_batch_size` existente. As posicoes das varreduras de matching
+   inicial e de reavaliacao sao mantidas em memoria por usuario, em rodizio: e apenas uma posicao de
    percurso, nao checkpoint nem decisao; perde-la reinicia o percurso, e cada
    agendamento e idempotente.
 6. **Isolamento de falhas.** Falha ao carregar ou executar uma fonte e
@@ -95,6 +112,11 @@ disponibilidade da publicacao nao entra nas dependencias do match.
   dependencias do match nem no historico imutavel.
 - Persistir a posicao da varredura: estado operacional novo sem ganho de
   correcao, pois a varredura e idempotente.
+- Excluir na consulta jobs `failed` por comparacao de horarios: ignoraria
+  mudancas de politica, algoritmo e faixa de frescor, que nao tem horario na
+  oportunidade nem no perfil.
+- Nunca inferir ausencia a partir do cache: o retry de uma falha ao gravar
+  ausencia terminaria com sucesso sem grava-la.
 - Evento de dominio ou fila por usuario: sem consumidor novo que o exija.
 
 ## Consequencias

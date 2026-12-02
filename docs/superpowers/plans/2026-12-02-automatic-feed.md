@@ -53,19 +53,30 @@ altera schema persistido (migration) e adiciona um comando com efeito externo
 4. **Consulta de candidatos e usuarios** (`application/feed.py` porta,
    `infrastructure/database/feed_query.py` SQL): `list_feed_users(after,
    limit)` (usuarios com curriculo e preferencias ativos, por `user_id`) e
-   `list_initial_matching_candidates(user_id, profile_changed_at, limit)`
-   conforme a decisao 3 do ADR (escopo `shared` ou `user:<id>`, sem avaliacao
-   corrente, alguma publicacao fora de `closed`/`unavailable`, sem job ativo,
-   sem job `failed` com `updated_at >= GREATEST(opportunity.updated_at,
-   :profile_changed_at)`, ordem `updated_at DESC, opportunity_id DESC`).
-   `profile_changed_at` e o maior `created_at` das versoes ativas.
+   `list_initial_matching_candidates(user_id, after, limit)` conforme a
+   decisao 3 do ADR (escopo `shared` ou `user:<id>`, sem avaliacao corrente,
+   alguma publicacao fora de `closed`/`unavailable`, sem job ativo; ordem
+   `updated_at DESC, opportunity_id DESC`, cursor nesse par). A consulta nao
+   olha jobs terminais. `InitialMatchingScheduler.schedule_user` (em
+   `application/matching_worker.py`) percorre a pagina a partir da posicao em
+   rodizio do usuario, reconstroi o snapshot de cada candidato
+   (`inspect_initial`), garante o match pendente e agenda; `created` conta na
+   cota (`max_initial_matches_per_user`), coalescencia (inclusive com job
+   `failed` do mesmo hash) e erros sao contados a parte; a pagina tem
+   `scan_batch_size` itens e para ao atingir a cota.
 5. **Ausencia** (`application/catalog.py`, `application/public_sources.py`,
    repositorios): `JobCatalogRepository.list_postings_by_source(scope,
    source_id)` (memoria e SQL). `CatalogService.mark_absent_public_jobs(
    MarkAbsentPublicJobsCommand)` aplica a decisao 4, uma transacao por
    publicacao, ignorando publicacao com `last_observed_at >= retrieved_at` ou
-   fora de `open`/`unknown`. `PublicSourceSyncService.import_batch` chama a
-   marcacao somente para lote remoto completo; `PublicSourceSyncResult` ganha
+   fora de `open`/`unknown`, com `recorded_at = batch.retrieved_at` e
+   `present_ids` igual a uniao dos `original_id` de `records` e `errors`.
+   `PublicSourceSyncService.import_batch` chama a marcacao somente para lote
+   completo; para lote de cache ela reaplica a evidencia da listagem remota
+   original (mesmo horario e hash), idempotente, e o worker continua
+   registrando `served_from_cache` sem consulta remota; erros de marcacao
+   seguem a classificacao de retry das importacoes. `PublicSourceSyncResult`
+   ganha
    `absent_count` e erros de marcacao entram em `errors`
    (`catalog_absence_failed`). O worker de fonte reporta `absent_count` e
    considera ausencia como mudanca (`data_changed`). `sync-greenhouse` mostra
@@ -98,15 +109,21 @@ altera schema persistido (migration) e adiciona um comando com efeito externo
   coalesce; avaliacao manual concorrente leva a `already_current`; mudanca de
   dependencias entre agendamento e execucao gera retry
   (`matching_concurrency`); falha terminal nao e reagendada ate nova mudanca
-  da oportunidade ou do perfil; varredura de reavaliacao ignora match
-  pendente.
+  da oportunidade ou do perfil, mas e reagendada com hash novo apos mudanca
+  de politica, de algoritmo ou de faixa de frescor; candidatos com falha
+  terminal nao impedem que outros recebam job (rodizio e cota de criados);
+  varredura de reavaliacao ignora match pendente.
 - Consulta de candidatos (PostgreSQL): visibilidade (compartilhada, privada do
   usuario, privada de outro usuario excluida), publicacoes todas fechadas
   excluidas, job ativo excluido, `failed` antigo versus mudanca posterior,
   ordem e limite.
 - Ausencia (memoria e PostgreSQL): lote completo marca somente ausentes
-  `open`/`unknown` da mesma fonte e escopo; lote de cache, lote incompleto
-  (contagem ou erro sem `original_id`) nao marca; publicacao ja
+  `open`/`unknown` da mesma fonte e escopo; erro de coleta com `original_id`
+  protege a publicacao correspondente; lote incompleto (contagem ou erro sem
+  `original_id`) nao marca; replay do lote em cache reaplica a mesma evidencia
+  com o horario original e nao duplica observacao; falha transitoria ao
+  gravar ausencia agenda retry, e o retry servido do cache grava a ausencia
+  sem registrar consulta remota (o job nao conclui antes); publicacao ja
   `possibly_closed` nao gera observacao nova; reaparicao cria observacao
   `open` e confirma abertura; `last_confirmed_open_at` preservado; a mudanca
   torna o match obsoleto (`opportunity_evidence_changed`) e a reavaliacao
