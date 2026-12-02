@@ -1,6 +1,6 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `PLAN_REVIEW` (alternativa A aprovada; contratos gerados, ADR-0024)
+- Status: `READY_FOR_REVIEW` (contratos gerados, ADR-0024; chamada 9)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -81,14 +81,32 @@ e [ADR-0024](../adr/0024-generated-api-contracts.md).
 - `src/job_hunter/api/static/`: bundle versionado (`index.html`,
   `assets/app.js`, `assets/app.css`), sem script ou estilo inline; o
   JavaScript legado foi removido.
+- Contratos gerados (ADR-0024, depois da chamada 8):
+  - fonte unica: modelos Pydantic das rotas; `DomainModel` e `ApiModel` com
+    `json_schema_serialization_defaults_required`, entao o esquema de saida
+    exige todos os campos e proibe propriedades adicionais; ids de operacao
+    pelo nome da funcao da rota; `auth/config` com o modelo fechado
+    `AuthenticationConfigurationResponse`;
+  - `job-hunter export-openapi` (`src/job_hunter/api/openapi_export.py`) grava
+    `frontend/openapi.json` com engine que recusa qualquer conexao;
+  - `npm run generate` (`frontend/scripts/generate-contracts.mjs`, devDependencies
+    exatas `openapi-typescript` 7.13.0 e `ajv` 8.20.0) gera
+    `frontend/src/generated/`: tipos, validadores Ajv standalone das 10
+    respostas JSON (helpers embutidos, sem `import` nem `require`, formatos
+    `uuid`, `date-time` e `uri` registrados e demais rejeitados) e metodo,
+    caminho e status de sucesso das 11 operacoes da SPA;
+  - `frontend/src/contracts.ts` e os tipos manuais de API foram removidos;
+    `types.ts` so reexporta aliases dos tipos gerados; o cliente usa metodo,
+    caminho, status e validador gerados; tipos de requisicao gerados expuseram
+    payloads incompletos nos testes, corrigidos;
+  - bundle: 265 KB (80 KB gzip) passou a 411 KB (98 KB gzip) pelos validadores.
 - Contrato HTTP (classe inteira investigada antes da chamada 7, secao 12):
   - transporte unico: `exchange()` em `frontend/src/api.ts` e o unico `fetch`
     dos fontes e do bundle (`grep`); `ApiClient` e `authMode()` o usam; os
     demais pontos sao navegacao (`/auth/login`, URL externa da vaga, ancora);
-  - contrato declarado por operacao em `frontend/src/contracts.ts`: status de
-    sucesso unico (200, ou 204 somente no logout) e validador da estrutura do
-    corpo nos campos usados pelo dashboard; o sucesso so e reconhecido quando
-    status e corpo satisfazem o contrato;
+  - contrato de cada operacao gerado do OpenAPI (status de sucesso unico, 200
+    ou 204 somente no logout, e validador completo do corpo); o sucesso so e
+    reconhecido quando status e corpo satisfazem o contrato;
   - recusas definitivas: somente os status que a API emite e que nao gravam
     nada, `REFUSAL_STATUSES` = 400, 401, 403, 404, 409, 413 e 422, lancados antes
     do `commit()` da Unit of Work, pelos middlewares ou por um commit que falhou
@@ -128,17 +146,25 @@ e [ADR-0024](../adr/0024-generated-api-contracts.md).
 - `frontend/src/flows.ts` e `frontend/src/profileDraft.ts`: decisoes de logout,
   importacao com avaliacao, erro do callback OIDC e mapeamento do perfil, sem
   React, testadas por Vitest (F20B-006 a F20B-010).
-- CI: job `frontend` com Node 24 (`npm ci`, `npm run typecheck`, `npm test`,
-  `npm run build` e `git diff --exit-code` do bundle); `.dockerignore` exclui `frontend`, entao a
+- CI: job `frontend` com Node 24 (`npm ci`, `npm run generate` com diff vazio
+  em `src/generated`, `npm run typecheck`, `npm test`, `npm run build` com diff
+  vazio do bundle e `npm run check:generated`); o `pytest` do job Python inclui
+  o teste do OpenAPI atualizado; `.dockerignore` exclui `frontend`, entao a
   imagem nao contem Node nem fontes da SPA.
 - `README`: dashboard, build do frontend e verificacao no CI.
 
 ## Gates
 
 - `ruff check src tests`, `ruff format --check src tests`: sem ocorrencias.
-- `mypy src tests`: sem erros em 222 arquivos.
-- `pytest` com PostgreSQL local obrigatorio: 697 passados, 3 ignorados (testes
+- `mypy src tests`: sem erros em 224 arquivos.
+- `pytest` com PostgreSQL local obrigatorio: 702 passados, 3 ignorados (testes
   reais do sandbox Codex, opt-in).
+- `tests/unit/api/test_openapi_contract.py`: OpenAPI versionado igual ao
+  exportado; engine de exportacao recusa conexao; exportacao em subprocesso sem
+  variaveis `JOB_HUNTER_` com bytes identicos em duas execucoes e iguais ao
+  versionado; todo modelo de resposta alcancavel tem propriedades iguais aos
+  campos Pydantic, todos obrigatorios, sem propriedades adicionais, e enums com
+  os membros dos `Enum` Python; `auth/config` fechado.
 - Novos testes: `tests/unit/api/test_request_limits.py` (limite exato aceito,
   limite+1 recusado por tamanho declarado e chunked, JSON e TOML, handler nao
   alcancado), `tests/unit/api/test_payloads.py` (identidade canonica, mudanca de
@@ -146,10 +172,20 @@ e [ADR-0024](../adr/0024-generated-api-contracts.md).
   `tests/integration/postgresql/test_api_json_endpoints.py` (fluxo JSON
   idempotente e isolado entre dois usuarios, `user_id` no corpo recusado,
   sessao OIDC com Origin e CSRF, limites nas rotas reais, SPA e CSP).
-- `npm run typecheck`: sem erros; `npm test`: 417 testes em 3 arquivos
-  (`api.test.ts` com as matrizes do contrato, `flows.test.ts`,
-  `profileDraft.test.ts`); `npm ci` limpo seguido de
-  `npm run build`: bundle identico ao indexado.
+- `npm run typecheck`: sem erros; `npm test`: 443 testes em 5 arquivos
+  (`api.test.ts` com as matrizes do contrato sobre as operacoes geradas,
+  `contract.test.ts` com mutacoes dirigidas pelo esquema em todo caminho de
+  cada amostra, `scripts/generate-contracts.test.mjs`, `flows.test.ts`,
+  `profileDraft.test.ts`); amostras completas em `src/testing/samples.ts`,
+  tipadas pelos esquemas gerados.
+- Sequencia do job `frontend` a partir de `npm ci` limpo: contratos gerados e
+  bundle identicos aos versionados; `check:generated`: 10 validadores importados
+  sem `node_modules`, bundle sem `eval` e `new Function`.
+- Divergencia demonstrada em worktree descartavel, acrescentando
+  `duplicate_of` a `JobImportResponse`: o teste do OpenAPI falhou; o gerador
+  alterou `api-types.ts` e `validators.js` (o passo do CI falharia); o `tsc`
+  acusou 7 erros, inclusive a amostra sem o campo, e o teste de fidelidade
+  rejeitou a amostra antiga.
 
 ## Validacao ponta a ponta
 
@@ -178,7 +214,13 @@ salvar o perfil, colar uma vaga, decidir e registrar candidatura: os campos
 digitados foram preservados, cada retry devolveu o primeiro resultado e o banco
 ficou com 1 versao de curriculo, 1 de preferencias, 4 publicacoes, 4
 observacoes, 1 mudanca de decisao, 1 candidatura e 6 avaliacoes com 6
-`request_id` distintos. Nenhum erro de JavaScript; os registros de console foram as respostas
+`request_id` distintos. Depois dos contratos gerados (chamada 9), o roteiro foi
+recriado fora do repositorio (o scratch anterior foi apagado no reinicio da
+maquina) com os mesmos cenarios e repetido em banco novo: todas as respostas
+reais passaram pelos validadores gerados e o banco ficou com 1 versao de
+curriculo, 1 de preferencias, 4 publicacoes, 4 observacoes, 1 mudanca de
+decisao, 1 candidatura e 6 avaliacoes com 6 `request_id` distintos. Nenhum
+erro de JavaScript; os registros de console foram as respostas
 HTTP esperadas (401 do token invalido, 404 antes do perfil, 503 simulados). Onze
 screenshots locais, fora do repositorio; banco removido ao final.
 
@@ -197,6 +239,8 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
   com um IdP real (9C3b continua dependente do Product Owner).
 - Competencia apenas estudada ainda aparece como ponto forte (F19A-001),
   observado na validacao; calibracao em 20D.
+- Formatos `uuid`, `date-time` e `uri` sao validados como string no frontend
+  (ADR-0024).
 
 ## Candidatos e pareceres
 
@@ -229,7 +273,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | F20B-011 | `MINOR` | Status `REVIEW` inexistente na secao 10 | corrigido: `READY_FOR_REVIEW` |
 | F20B-013 | `IMPORTANT` | Plano nao comprovava validadores autocontidos nem definia formatos no Ajv estrito | corrigido no plano e na ADR: helpers embutidos por lista fechada, falha diante de `import` ou `require`, importacao sem `node_modules`, formatos `uuid`, `date-time` e `uri` registrados e demais rejeitados |
 | F20B-014 | `IMPORTANT` | Plano nao provava exportacao sem banco | corrigido no plano e na ADR: engine de exportacao recusa conexao; teste em subprocesso sem variavel de banco com bytes identicos em duas execucoes |
-| F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao; na chamada 6, 204 vazio aceito como sucesso em qualquer mutacao; na chamada 7, validadores parciais (`nullable()` aceita `undefined`; itens aninhados validados apenas como objeto) aceitam respostas incompativeis como sucesso | aberto: transporte, timeout, recusas e `request_id` confirmados na chamada 7; a validacao de estrutura depende da decisao arquitetural abaixo |
+| F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao; na chamada 6, 204 vazio aceito como sucesso em qualquer mutacao; na chamada 7, validadores parciais (`nullable()` aceita `undefined`; itens aninhados validados apenas como objeto) aceitam respostas incompativeis como sucesso; na chamada 8, contrato de `auth/config` subespecificado no plano | resolvido pela arquitetura (alternativa A, ADR-0024): contratos gerados do FastAPI, modelo fechado de `auth/config`, remocao das copias manuais e testes de fidelidade; revisao na chamada 9 |
 
 Causa de F20B-012: as garantias de falha foram enumeradas caso a caso
 ("toda requisicao" sem conferir todos os `fetch`; corpo vazio sem considerar o
