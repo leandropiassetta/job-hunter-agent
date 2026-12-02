@@ -1,6 +1,6 @@
 # Feed automatico e worker continuo (20E, Etapa 10C)
 
-- Status: `APPROVED` (chamada 5)
+- Status: `DONE` (publicada com CI verde); `APPROVED` na chamada 5
 - Branch: `agent/saas-mvp`
 - Base: `987a9bc85ae328107affd050683b6d228fb0b024` (20D publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -116,8 +116,11 @@ mesmos demais gates):
 
 ## Proxima acao
 
-Publicar `agent/saas-mvp`, confirmar o CI integralmente verde e iniciar a 20F;
-a nota de conclusao da 20E entra no primeiro commit da 20F.
+Concluida. Push de `925723a72141357bf8b1e964687b07a20c21ccf1` confirmado por
+`git ls-remote`; CI Quality verde no mesmo SHA, jobs `test` e `frontend` (push
+46932273620 e pull_request 46933489372, tentativa 1). A listagem de execucoes
+da API do GitHub demorou a indexar as execucoes; elas foram confirmadas pelos
+check runs do commit. Segue a 20F.
 
 ## Consumo
 

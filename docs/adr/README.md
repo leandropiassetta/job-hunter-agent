@@ -41,3 +41,4 @@ Estados utilizados:
 - [ADR-0025: Extracao local do texto de curriculos PDF e DOCX](0025-resume-document-extraction.md)
 - [ADR-0026: Calibracao do matching (politica 4, `deterministic-scorer-5`)](0026-matching-calibration.md)
 - [ADR-0027: Feed automatico e worker continuo (10C)](0027-automatic-feed-worker.md)
+- [ADR-0028: Lever, Ashby e lista curada de fontes (10D)](0028-lever-ashby-curated-sources.md)

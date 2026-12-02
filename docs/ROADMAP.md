@@ -27,9 +27,9 @@ Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B, a
-  10B2 e a 10B3 estao concluidas; a 10C esta em revisao do candidato (20E).
+  10B2, a 10B3 e a 10C estao concluidas; a 10D esta em revisao do plano (20F).
 - Registro ativo:
-  [work/2026-12-02-automatic-feed.md](work/2026-12-02-automatic-feed.md).
+  [work/2026-12-02-lever-ashby-curated-sources.md](work/2026-12-02-lever-ashby-curated-sources.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
@@ -41,8 +41,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20E, revisao do delta de F20E-004 e F20E-005 (chamada 5 de
-  5); depois 20F.
+- Proxima acao: 20F, revisao do plano e do ADR-0028 (chamada 1 de 4); depois
+  implementacao e gate humano da 10E.
 - Pendencia menor: F20D-008 (`DEFERRED`) do incremento
   [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md):
   separar score absoluto e ajuste em `ScoreReason.impact` na proxima revisao
@@ -800,7 +800,7 @@ Criterios de aceite:
 
 #### Etapa 10C - Feed automatico e worker continuo
 
-**Status:** em revisao do candidato (20E, ADR-0027).
+**Status:** concluida (20E, ADR-0027, publicada com CI verde em `925723a`).
 
 Escopo: worker continuo que sincroniza as fontes e gera o feed ranqueado por
 usuario, com matching inicial automatico para novas oportunidades.
@@ -815,7 +815,7 @@ Criterios de aceite:
 
 #### Etapa 10D - Lever, Ashby e registro curado de fontes
 
-**Status:** planejada.
+**Status:** em revisao do plano (20F, ADR-0028).
 
 Escopo: conectores Lever e Ashby e registro de fontes com lista curada e revisada
 de empresas, validando que o contrato nao depende da primeira plataforma e
