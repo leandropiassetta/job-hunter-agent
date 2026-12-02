@@ -1,10 +1,10 @@
 # Upload de curriculo PDF e DOCX (20C, Etapa 10B2)
 
-- Status: `READY_FOR_REVIEW` (delta aprovado na chamada 4; contrato da imagem no CI na chamada 5)
+- Status: `APPROVED` (chamada 5)
 - Branch: `agent/saas-mvp`
 - Base: `ac9dc6db879ece6c97461068a49c7c538a9a30c4` (20B publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: `eb5189e9f58bd211e52ff60f54cf28f3f8d52383` (chamada 4)
+- Ultimo SHA aprovado: `742cb59d4e1f4f09732ad4a3535e4648a88faf3e` (chamada 5)
 
 ## Objetivo e autorizacao
 
@@ -146,7 +146,7 @@ Capturas `20c-01` a `20c-04` fora do repositorio.
 | 2 (delta do plano) | `2d13a69c76549df0bc610f0af04cc891f70075c5..64dca7b6b495d49fca7cb84fc37a3fbb46e928d9` | `gpt-5.6-sol`, `medium` | `APPROVED`: F20C-001 a F20C-006 resolvidos no plano; 105 s; 62.550 tokens |
 | 3 (candidato) | `64dca7b6b495d49fca7cb84fc37a3fbb46e928d9..f8c8886976a071ce7fd90bc145b8b4ce27f0cdfd` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20C-007 e F20C-002 reaberto; 324 s; 120.347 tokens |
 | 4 (delta) | `f8c8886976a071ce7fd90bc145b8b4ce27f0cdfd..eb5189e9f58bd211e52ff60f54cf28f3f8d52383` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; F20C-007 e F20C-002 resolvidos (matriz de 36 combinacoes e teto exato reproduzidos); 313 s; 82.097 tokens |
-| 5 (contrato da imagem no CI) | `eb5189e9f58bd211e52ff60f54cf28f3f8d52383..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20c-c5` |
+| 5 (contrato da imagem no CI) | `eb5189e9f58bd211e52ff60f54cf28f3f8d52383..742cb59d4e1f4f09732ad4a3535e4648a88faf3e` | `gpt-5.6-sol`, `high` | `APPROVED`: gates preservados, imagem inalterada sem rede como UID 10001, testes reutilizados, `-p no:skipping` forca o teste de memoria; F20C-008 `MINOR` (proxima acao citava a chamada 4), corrigido neste registro; limitacao declarada: sem Docker no sandbox para reproduzir o conteiner; 166 s; 56.359 tokens; ledger `ledger-missao-20c-c5` |
 
 ## Findings
 
@@ -158,6 +158,7 @@ Capturas `20c-01` a `20c-04` fora do repositorio.
 | F20C-004 | IMPORTANT | macros detectadas so pelo tipo principal | exame do pacote inteiro (partes VBA, content types e relacoes de macro, nomes duplicados); fixtures adversariais |
 | F20C-005 | IMPORTANT | faltam fronteiras n e n+1 e provas de CPU e memoria | matriz de fronteiras derivada das constantes, corpo maximo por `Content-Length` e chunks, testes Linux de CPU e memoria com limites reduzidos |
 | F20C-007 | IMPORTANT | a recusa de `DOCTYPE` procurava bytes ASCII e XML UTF-16 ou UTF-32 chegava ao parser com entidade expandida | classe: verificacao e parser viam representacoes diferentes; cada parte e decodificada como UTF-8 estrito, NUL e outra codificacao recusados, `DOCTYPE` procurado no texto e o parser recebe o mesmo texto; matriz de 6 codificacoes x 3 partes, com e sem `DOCTYPE` |
+| F20C-008 | MINOR | a proxima acao citava a chamada 4 em vez da 5 | corrigido no registro do parecer da chamada 5 |
 | F20C-006 | IMPORTANT | `python -I -m` da ADR nao funciona na imagem | ADR alinhada ao bootstrap `-I -c` com raiz `src` derivada do `__file__`; extracao executada na imagem como evidencia; passo de CI proposto ao Product Owner |
 
 ## Consumo
@@ -168,7 +169,10 @@ Capturas `20c-01` a `20c-04` fora do repositorio.
 | 2 | delta do plano | `medium` | 62.550 | 105 s | 6 | 0 (`APPROVED`) |
 | 3 | candidato | `high` | 120.347 | 324 s | 21 | 1 novo (F20C-007) e F20C-002 reaberto |
 | 4 | delta | `high` | 82.097 | 313 s | 25 | 0 (`APPROVED`) |
+| 5 | contrato da imagem no CI | `high` | 56.359 | 166 s | 23 | 1 `MINOR` (F20C-008), corrigido |
+| Total | 5 chamadas | | 428.402 | 1.229 s | 91 | 9 |
 
 ## Proxima acao
 
-Revisao do delta (chamada 4, esforco `high`, ultima do orcamento da 20C).
+Publicar `agent/saas-mvp`, confirmar o CI integralmente verde e iniciar a 20D;
+a nota de conclusao da 20C entra no primeiro commit da 20D.
