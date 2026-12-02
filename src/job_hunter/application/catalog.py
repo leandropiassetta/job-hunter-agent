@@ -87,6 +87,24 @@ class ImportPublicJobCommand(ImmutableCatalogCommand):
         return value
 
 
+class MarkPublicJobAbsentCommand(ImmutableCatalogCommand):
+    """Evidence that a complete remote listing did not include one publication."""
+
+    source_id: str = Field(min_length=1, max_length=100)
+    original_id: str = Field(min_length=1, max_length=200)
+    listed_at: AwareDatetime
+    source_reference: str = Field(min_length=1, max_length=500)
+    listing_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    ingestion_method: SourceAccessMethod
+    adapter_version: str = Field(min_length=1, max_length=100)
+    schema_version: str = Field(min_length=1, max_length=50)
+
+
+# ADR-0027, decision 4: only a posting believed open or unknown can become
+# possibly closed; closed and already possibly closed ones are left alone.
+_ABSENCE_ELIGIBLE = frozenset({JobAvailability.OPEN, JobAvailability.UNKNOWN})
+
+
 class PublicJobImportResult(ImmutableCatalogCommand):
     posting: SourcePosting
     observation: SourcePostingObservation
@@ -189,6 +207,84 @@ class CatalogService:
                 )
             unit_of_work.commit()
             return result
+
+    def list_absent_public_jobs(
+        self,
+        source_id: str,
+        present_original_ids: frozenset[str],
+    ) -> list[str]:
+        """Shared postings of the source missing from a complete listing."""
+
+        with self._unit_of_work_factory() as unit_of_work:
+            postings = unit_of_work.catalog.list_postings_by_source(
+                CatalogScope.shared(),
+                source_id,
+            )
+        return [
+            posting.original_id
+            for posting in postings
+            if posting.original_id not in present_original_ids
+            and posting.availability in _ABSENCE_ELIGIBLE
+        ]
+
+    def mark_public_job_absent(self, command: MarkPublicJobAbsentCommand) -> bool:
+        """Record absence as a new immutable observation (ADR-0027, decision 4).
+
+        Idempotent: returns ``False`` without writing when the posting is no
+        longer eligible or already has evidence at or after the listing time.
+        """
+
+        scope = CatalogScope.shared()
+        with self._unit_of_work_factory() as unit_of_work:
+            repository = unit_of_work.catalog
+            repository.lock_posting_identity(scope, command.source_id, command.original_id)
+            posting = repository.get_posting_by_identity(
+                scope,
+                command.source_id,
+                command.original_id,
+            )
+            if (
+                posting is None
+                or posting.availability not in _ABSENCE_ELIGIBLE
+                or posting.last_observed_at >= command.listed_at
+            ):
+                return False
+            current = repository.get_observation(scope, posting.current_observation_id)
+            if current is None:
+                raise CatalogReferenceError("current source posting observation is missing")
+            opportunity = _require_opportunity(repository, scope, posting)
+            observation = SourcePostingObservation(
+                source_posting_id=posting.source_posting_id,
+                observed_at=command.listed_at,
+                source_published_at=current.source_published_at,
+                original_url=current.original_url,
+                source_reference=command.source_reference,
+                payload_sha256=command.listing_sha256,
+                artifact_sha256=None,
+                ingestion_method=command.ingestion_method,
+                adapter_version=command.adapter_version,
+                schema_version=command.schema_version,
+                content=current.content.model_copy(
+                    update={"availability": JobAvailability.POSSIBLY_CLOSED}
+                ),
+            )
+            repository.save_observation(observation)
+            repository.save_posting(
+                posting.model_copy(
+                    update={
+                        "last_observed_at": command.listed_at,
+                        "availability": JobAvailability.POSSIBLY_CLOSED,
+                        "current_observation_id": observation.observation_id,
+                    }
+                )
+            )
+            repository.save_opportunity(
+                opportunity.model_copy(
+                    update={"updated_at": max(opportunity.updated_at, command.listed_at)}
+                )
+            )
+            unit_of_work.commit()
+            return True
 
     def get_private_opportunity(
         self,

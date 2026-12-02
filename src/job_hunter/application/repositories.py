@@ -63,6 +63,12 @@ class JobCatalogRepository(Protocol):
 
     def list_postings(self, scope: CatalogScope) -> list[SourcePosting]: ...
 
+    def list_postings_by_source(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+    ) -> list[SourcePosting]: ...
+
     def save_opportunity(self, opportunity: Opportunity) -> None: ...
 
     def get_opportunity(

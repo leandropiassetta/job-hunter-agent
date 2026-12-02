@@ -448,13 +448,7 @@ class SourceOperationsService:
                 if previous is not None
                 else None
             ),
-            last_data_change_at=(
-                command.finished_at
-                if command.data_changed
-                else previous.last_data_change_at
-                if previous is not None
-                else None
-            ),
+            last_data_change_at=_last_data_change_at(previous, command),
             next_allowed_at=next_allowed_at,
             cursor=previous.cursor if previous is not None else None,
             etag=previous.etag if previous is not None else None,
@@ -467,6 +461,30 @@ class SourceOperationsService:
             last_error_code=command.error_code,
             last_job_id=job.job_id,
         )
+
+
+def _last_data_change_at(
+    previous: SourceSyncState | None,
+    command: CompleteSourceSyncCommand,
+) -> AwareDatetime | None:
+    """Attribute every data change to the remote success that obtained the data.
+
+    A cached batch is the response of the latest remote success (the worker
+    stores it right after collecting), so a change applied while replaying it,
+    for example on a retry, is dated by that remote success and never recorded
+    as a new remote query (ADR-0027, decision 4).
+    """
+
+    previous_change = previous.last_data_change_at if previous is not None else None
+    if not command.data_changed:
+        return previous_change
+    if command.remote_succeeded:
+        return command.finished_at
+    if previous is not None and previous.last_remote_success_at is not None:
+        return max(
+            (value for value in (previous_change, previous.last_remote_success_at) if value),
+        )
+    return previous_change
 
 
 def public_source_cache_key(

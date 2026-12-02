@@ -1,0 +1,10 @@
+# Fictitious defaults for the continuous feed worker (ADR-0027).
+# Copy to config/local/feed_worker.toml and list reviewed, enabled and approved
+# Greenhouse sources kept under config/local/.
+
+schema_version = 1
+cycle_interval_seconds = 300
+user_page_size = 100
+max_initial_matches_per_user = 25
+max_matching_jobs_per_user = 25
+greenhouse_sources = []

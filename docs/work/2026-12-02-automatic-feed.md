@@ -1,10 +1,10 @@
 # Feed automatico e worker continuo (20E, Etapa 10C)
 
-- Status: `PLAN_REVIEW` (delta das correcoes do plano)
+- Status: `READY_FOR_REVIEW` (candidato da implementacao)
 - Branch: `agent/saas-mvp`
 - Base: `987a9bc85ae328107affd050683b6d228fb0b024` (20D publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Ultimo SHA aprovado: `b3d031b4a5db0172001ffec646654f003459a903` (plano, chamada 2)
 
 ## Objetivo e autorizacao
 
@@ -27,13 +27,59 @@ oportunidades (ADR-0027).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 2 (delta do plano) | `a8a8eb6f783b2b003e2098eed68c6f2ceb16638c..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente; ledger `ledger-missao-20e` |
+| 3 (candidato) | `b3d031b4a5db0172001ffec646654f003459a903..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20e` |
+| 2 (delta do plano) | `a8a8eb6f783b2b003e2098eed68c6f2ceb16638c..b3d031b4a5db0172001ffec646654f003459a903` | `gpt-5.6-sol`, `medium` | `APPROVED`: F20E-001 a F20E-003 resolvidos no ADR, no plano e nos testes previstos; 108 s; 69.920 tokens; ledger `ledger-missao-20e` |
 | 1 (plano e ADR-0027) | `987a9bc85ae328107affd050683b6d228fb0b024..a8a8eb6f783b2b003e2098eed68c6f2ceb16638c` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: fila reaproveitada, causa `not_evaluated`, migration guardada, isolamento e cursor em memoria coerentes; F20E-001 a F20E-003 (`IMPORTANT`); registro da 20D sem finding; 298 s; 138.724 tokens; ledger `ledger-missao-20e` |
+
+## Implementacao
+
+- Domain e migration `20261202_0010`: causa `not_evaluated`; job com
+  `previous_evaluation_id` nulo somente com essa causa unica (validador e
+  check); causas de jobs e tentativas ampliadas; downgrade guardado.
+- Matching inicial: `MatchingService.ensure_pending_match`,
+  `MatchingInvalidationService.inspect_initial` (snapshot desejado extraido
+  para um helper unico), `InitialMatchingScheduler` (snapshot por candidato,
+  chave de idempotencia do hash, rodizio e cota de jobs criados) e ramo do
+  worker para job inicial (`already_current` com avaliacao concorrente); a
+  varredura de reavaliacao ignora match pendente (`unevaluated_count`).
+- Consulta do feed: porta `FeedQuery` e `PostgreSQLFeedQuery` (usuarios com
+  perfil ativo; candidatos visiveis, sem avaliacao corrente, com publicacao
+  fora de `closed`/`unavailable`, sem job ativo).
+- Ausencia: `list_postings_by_source` (memoria e SQL),
+  `CatalogService.list_absent_public_jobs` e `mark_public_job_absent`
+  (observacao `possibly_closed`, idempotente), aplicados por
+  `PublicSourceSyncService` somente em listagem completa, com
+  `absent_count` e `absence_errors`; worker de fonte e `sync-greenhouse`
+  atualizados; mudanca no replay datada pelo sucesso remoto.
+- Feed worker: `FeedWorkerConfig` e `config/feed_worker.example.toml`,
+  `FeedCycleRunner` e `FeedWorkerLoop` (`application/feed_worker.py`),
+  composicao PostgreSQL (`infrastructure/feed_runtime.py`) e comando
+  `run-feed-worker` com `SIGTERM`/`SIGINT` e `--max-cycles`.
+- Documentacao: ADR-0027 aceito, esclarecimentos no plano, `AGENTS.md`
+  (regra de rede e invariante do feed), README e ROADMAP.
 
 ## Gates
 
-Plano somente documentacao; gates de codigo nao se aplicam a este candidato.
-`git diff --check` executado.
+Candidato da implementacao, executados localmente:
+
+- `ruff check .`: sem problemas; `ruff format --check src tests`: 246
+  arquivos formatados.
+- `mypy src tests`: sem problemas em 246 arquivos.
+- `pytest` com PostgreSQL obrigatorio: 927 aprovados, 4 ignorados (3 testes
+  opt-in do sandbox do Codex e 1 limite de memoria somente Linux).
+- `alembic upgrade head`, `alembic check` (sem operacoes novas),
+  `downgrade -1` e `upgrade head`; `pip check` sem dependencias quebradas.
+- Frontend: `npm run generate` sem diff (OpenAPI inalterado), `typecheck`,
+  498 testes, `build` sem diff e `check:generated`.
+- E2E de regressao 20B (`problems: []`; postings=4, decisions=1,
+  applications=1, evaluations=6/6) e 20C (`problems: []`).
+- Execucao local de `run-feed-worker` sem fontes (sem rede) em banco
+  descartavel: 3 vagas importadas, cota de 2 jobs por ciclo, 2 avaliacoes no
+  primeiro ciclo e 1 no segundo, 3 matches `completed` e 3 jobs
+  `not_evaluated` concluidos; `SIGTERM` durante a espera encerrou em 0,21 s
+  com codigo 0 e evento `feed_worker_stop_requested`.
+- Nao executado: coleta real do Greenhouse (rede proibida em testes; o ciclo
+  com fonte usa `httpx.MockTransport` no teste de integracao).
 
 ## Findings
 
@@ -43,12 +89,24 @@ Plano somente documentacao; gates de codigo nao se aplicam a este candidato.
 | F20E-002 | `IMPORTANT` | Corrigido no ADR e no plano: identidades presentes sao a uniao dos `original_id` de `records` e `errors`; teste de erro identificado protegendo a publicacao. |
 | F20E-003 | `IMPORTANT` | Corrigido no ADR e no plano: a ausencia usa sempre a evidencia da listagem remota original; o replay do mesmo lote em cache (retry) reaplica-a com o horario original, de forma idempotente, sem registrar consulta remota; teste de falha transitoria seguida de retry pelo cache. |
 
+## Limitacoes
+
+- A posicao das varreduras por usuario fica em memoria; reiniciar o processo
+  reinicia o percurso, com agendamento idempotente (ADR-0027, decisao 5).
+- Job inicial com falha terminal so e reagendado quando alguma dependencia
+  muda (hash novo); a avaliacao manual continua disponivel no dashboard.
+- Ausencia nunca vira `closed` automaticamente; o fechamento confirmado
+  depende de a fonte informa-lo.
+- O feed e a lista do dashboard ordenada por score; a SPA nao atualiza
+  sozinha (recarregar a lista mostra as vagas novas).
+
 ## Proxima acao
 
-Revisao do delta do plano pelo Codex (chamada 2 de 4).
+Revisao do candidato pelo Codex (chamada 3 de 4).
 
 ## Consumo
 
 | Chamada | Escopo | Esforco | Tokens | Duracao |
 |---|---|---|---|---|
 | 1 | plano e ADR-0027 | `high` | 138.724 | 298 s |
+| 2 | delta do plano | `medium` | 69.920 | 108 s |

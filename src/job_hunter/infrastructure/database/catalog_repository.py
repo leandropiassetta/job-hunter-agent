@@ -372,6 +372,22 @@ class SqlAlchemyJobCatalogRepository:
         records = _store_call(lambda: self._session.scalars(statement).all())
         return [_posting_from_record(record) for record in records]
 
+    def list_postings_by_source(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+    ) -> list[SourcePosting]:
+        statement = (
+            select(CatalogSourcePostingRecord)
+            .where(
+                CatalogSourcePostingRecord.scope_key == scope.key,
+                CatalogSourcePostingRecord.source_id == source_id,
+            )
+            .order_by(CatalogSourcePostingRecord.original_id)
+        )
+        records = _store_call(lambda: self._session.scalars(statement).all())
+        return [_posting_from_record(record) for record in records]
+
     def save_opportunity(self, opportunity: Opportunity) -> None:
         for posting_id in opportunity.source_posting_ids:
             posting = self.get_posting(opportunity.scope, posting_id)

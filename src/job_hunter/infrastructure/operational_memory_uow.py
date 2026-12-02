@@ -248,6 +248,14 @@ class InMemoryMatchReevaluationJobRepository:
     def get_for_update(self, job_id: UUID) -> MatchReevaluationJob | None:
         return self.get(job_id)
 
+    def list_all(self) -> list[MatchReevaluationJob]:
+        """Inspection helper for tests and local development."""
+
+        return [
+            job.model_copy(deep=True)
+            for job in sorted(self._store.match_jobs.values(), key=lambda item: item.created_at)
+        ]
+
     def get_by_idempotency_key(
         self,
         idempotency_key: str,

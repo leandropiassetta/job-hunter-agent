@@ -166,7 +166,8 @@ def test_dependency_diff_reports_each_auditable_cause(
 
     causes = match_invalidation_causes(current, desired)
 
-    assert set(causes) == set(MatchInvalidationCause)
+    # not_evaluated marks initial matching (ADR-0027); it is never a dependency diff.
+    assert set(causes) == set(MatchInvalidationCause) - {MatchInvalidationCause.NOT_EVALUATED}
 
 
 def test_expected_snapshot_detects_profile_race_before_scoring(

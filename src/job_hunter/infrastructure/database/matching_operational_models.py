@@ -53,6 +53,7 @@ class MatchReevaluationJobRecord(Base):
             causes <@ '[
                 "algorithm_changed",
                 "freshness_band_changed",
+                "not_evaluated",
                 "opportunity_evidence_changed",
                 "preference_version_changed",
                 "resume_version_changed",
@@ -60,6 +61,13 @@ class MatchReevaluationJobRecord(Base):
             ]'::jsonb
             """,
             name="ck_matching_reevaluation_job_cause_values",
+        ),
+        CheckConstraint(
+            """
+            (previous_evaluation_id IS NULL)
+            = (causes = '["not_evaluated"]'::jsonb)
+            """,
+            name="ck_matching_reevaluation_job_initial_evaluation",
         ),
         CheckConstraint(
             "status IN ('pending', 'running', 'retry_scheduled', 'succeeded', 'failed')",
@@ -196,9 +204,9 @@ class MatchReevaluationJobRecord(Base):
         nullable=False,
     )
     opportunity_scope_key: Mapped[str] = mapped_column(String(64), nullable=False)
-    previous_evaluation_id: Mapped[UUID] = mapped_column(
+    previous_evaluation_id: Mapped[UUID | None] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
-        nullable=False,
+        nullable=True,
     )
     expected_dependency_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     causes: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
@@ -289,6 +297,7 @@ class MatchReevaluationAttemptRecord(Base):
             actual_causes <@ '[
                 "algorithm_changed",
                 "freshness_band_changed",
+                "not_evaluated",
                 "opportunity_evidence_changed",
                 "preference_version_changed",
                 "resume_version_changed",

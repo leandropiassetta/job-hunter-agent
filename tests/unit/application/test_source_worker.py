@@ -5,12 +5,14 @@ from datetime import datetime, timedelta
 
 from pydantic import AnyHttpUrl, AwareDatetime
 
-from job_hunter.application.catalog import CatalogService
+from job_hunter.application.catalog import CatalogService, MarkPublicJobAbsentCommand
+from job_hunter.application.catalog_errors import CatalogPersistenceError
 from job_hunter.application.operations import SourceOperationsService
 from job_hunter.application.public_sources import (
     PublicCollectionBatch,
     PublicJobRecord,
     PublicSourceConnectorError,
+    PublicSourceSyncService,
 )
 from job_hunter.application.source_worker import (
     PublicSourceJobWorker,
@@ -195,3 +197,78 @@ def test_one_source_failure_does_not_block_an_independent_source(
     assert failed.error_code == "network_error"
     assert succeeded.status is SourceWorkerRunStatus.SUCCEEDED
     assert healthy_connector.calls == 1
+
+
+class _FlakyAbsenceCatalog(CatalogService):
+    """Fails the first absence write transiently (ADR-0027, decision 4)."""
+
+    def __init__(self, factory: InMemoryCatalogUnitOfWorkFactory) -> None:
+        super().__init__(factory)
+        self.failures = 1
+
+    def mark_public_job_absent(self, command: MarkPublicJobAbsentCommand) -> bool:
+        if self.failures:
+            self.failures -= 1
+            raise CatalogPersistenceError("falha transitoria ficticia")
+        return super().mark_public_job_absent(command)
+
+
+def test_transient_absence_failure_retries_from_the_cached_remote_listing(
+    reference_time: datetime,
+) -> None:
+    operations_factory = InMemoryOperationalUnitOfWorkFactory()
+    operations = SourceOperationsService(operations_factory)
+    catalog_factory = InMemoryCatalogUnitOfWorkFactory()
+    old_record = PublicJobRecord(
+        original_id="job-0",
+        original_url=AnyHttpUrl("https://source-a.example.test/jobs/0"),
+        payload_sha256="f" * 64,
+        artifact_sha256="f" * 64,
+        content=SourcePostingContent(
+            availability=JobAvailability.OPEN,
+            title="Vaga Antiga Ficticia",
+            company="Empresa Ficticia",
+            description="Descricao inteiramente ficticia.",
+        ),
+    )
+    connector = _FictitiousConnector("source-a")
+    previous = asyncio.run(connector.collect(retrieved_at=reference_time - timedelta(hours=1)))
+    PublicSourceSyncService(connector, CatalogService(catalog_factory)).import_batch(
+        previous.model_copy(update={"records": (old_record,), "response_sha256": "9" * 64})
+    )
+    connector.calls = 0
+    runtime = _runtime("source-a", connector)
+    clock = _MutableClock(reference_time)
+    worker = PublicSourceJobWorker(
+        operations,
+        _FlakyAbsenceCatalog(catalog_factory),
+        runtime,
+        clock=clock,
+    )
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=clock.current)
+
+    first = asyncio.run(worker.run_once(worker_id="worker-a"))
+    clock.current += timedelta(seconds=10)
+    retried = asyncio.run(worker.run_once(worker_id="worker-a"))
+
+    assert first.status is SourceWorkerRunStatus.RETRY_SCHEDULED
+    assert first.error_code == "retryable_import_failure"
+    assert first.absent_count == 0
+    assert retried.status is SourceWorkerRunStatus.SUCCEEDED
+    assert retried.served_from_cache
+    assert not retried.remote_requested
+    assert retried.absent_count == 1
+    assert connector.calls == 1
+    absent = catalog_factory.catalog_repository.get_posting_by_identity(
+        CatalogScope.shared(), "source-a", "job-0"
+    )
+    assert absent is not None
+    assert absent.availability is JobAvailability.POSSIBLY_CLOSED
+    assert absent.last_observed_at == reference_time
+    assert absent.last_confirmed_open_at == reference_time - timedelta(hours=1)
+    state = operations_factory.states.get(runtime.source_id)
+    assert state is not None
+    # The replayed change is dated by the remote success that obtained it.
+    assert state.last_remote_success_at == reference_time
+    assert state.last_data_change_at == reference_time
+    assert state.last_cache_hit_at == clock.current

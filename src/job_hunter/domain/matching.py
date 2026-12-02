@@ -135,6 +135,8 @@ class MatchInvalidationCause(StrEnum):
     SCORING_POLICY_CHANGED = "scoring_policy_changed"
     ALGORITHM_CHANGED = "algorithm_changed"
     FRESHNESS_BAND_CHANGED = "freshness_band_changed"
+    # ADR-0027: the opportunity has never been evaluated for this user.
+    NOT_EVALUATED = "not_evaluated"
 
 
 class MatchDependencySnapshot(ImmutableMatchRecord):

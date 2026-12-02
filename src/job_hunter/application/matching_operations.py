@@ -34,7 +34,7 @@ class ScheduleMatchReevaluationCommand(ImmutableMatchingOperation):
     user_id: UUID
     opportunity_id: UUID
     opportunity_scope: CatalogScope
-    previous_evaluation_id: UUID
+    previous_evaluation_id: UUID | None
     expected_dependency_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     causes: tuple[MatchInvalidationCause, ...] = Field(min_length=1)
     scheduled_at: AwareDatetime

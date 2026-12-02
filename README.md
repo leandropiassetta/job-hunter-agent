@@ -23,8 +23,13 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
   stack ou idioma diferente nunca elimina a vaga; dados ausentes permanecem
   desconhecidos e nao ha indicador de entrevista estimado.
 - Avaliacoes append-only e reproduziveis; mudancas de perfil, vaga, politica
-  ou algoritmo invalidam a avaliacao, e a reavaliacao e executada por comandos
-  one-shot de agendamento e worker (o feed continuo esta planejado).
+  ou algoritmo invalidam a avaliacao.
+- Feed automatico (`run-feed-worker`, ADR-0027): ciclos continuos que
+  sincronizam as fontes Greenhouse aprovadas, avaliam vagas novas para cada
+  usuario sem comando manual, reavaliam as obsoletas e respeitam cotas por
+  usuario; uma vaga ausente de uma listagem completa passa a "possivelmente
+  encerrada" e pede revisao. Falha de uma fonte ou usuario nao interrompe os
+  demais.
 - Dashboard autenticado (SPA React servida pela propria API): perfil e
   preferencias por formulario, curriculo por texto colado ou extraido
   localmente de PDF ou DOCX (sem IA, revisado pela pessoa antes de salvar; o
@@ -41,8 +46,7 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
 As entregas de valor do [ADR-0023](docs/adr/0023-v2-reconciliation-value-deliveries.md)
 agrupam as etapas do roadmap:
 
-- **Discovery**: SPA, upload de curriculo, calibracao do matching, feed
-  automatico, Lever e Ashby, aceite local, endurecimento e lancamento,
+- **Discovery**: Lever e Ashby, aceite local, endurecimento e lancamento,
   descoberta real de fontes e acompanhamento manual.
 - **Intelligence**: IA em shadow mode e estimativa de mercado salarial.
 - **Agent**: navegacao Playwright somente leitura, preparacao assistida de
@@ -112,6 +116,13 @@ DOCX de ate 2 MiB e revise o texto extraido) e as competencias confirmadas;
 em "Importar vaga", cole uma vaga para importa-la e avalia-la. Dados reais
 ficam em `config/local/`, ignorado pelo Git. `.venv/bin/job-hunter --help`
 lista os demais comandos.
+
+Manter o feed atualizado: copie `config/feed_worker.example.toml` para
+`config/local/feed_worker.toml`, liste fontes Greenhouse revisadas, habilitadas
+e aprovadas (tambem em `config/local/`) e execute
+`.venv/bin/job-hunter run-feed-worker` (`--max-cycles 1` para um ciclo; `Ctrl+C`
+ou `SIGTERM` encerra apos o passo atual). Sem fontes listadas, o comando nao
+acessa a rede e apenas avalia as vagas ja importadas.
 
 O bundle do dashboard (`src/job_hunter/api/static/`) e versionado. Os contratos
 da API usados pela SPA sao gerados a partir do FastAPI

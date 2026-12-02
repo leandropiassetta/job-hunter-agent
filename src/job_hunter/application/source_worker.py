@@ -66,6 +66,7 @@ class SourceWorkerRunResult(DomainModel):
     created_count: int = Field(default=0, ge=0)
     updated_count: int = Field(default=0, ge=0)
     unchanged_count: int = Field(default=0, ge=0)
+    absent_count: int = Field(default=0, ge=0)
     error_count: int = Field(default=0, ge=0)
     error_code: str | None = None
 
@@ -200,11 +201,12 @@ class PublicSourceJobWorker:
                 recovered_leases=len(recovered.recovered_job_ids),
             )
 
-        retryable_failure = any(error.retryable for error in sync_result.errors)
+        all_errors = sync_result.all_errors
+        retryable_failure = any(error.retryable for error in all_errors)
         error_code = None
         if retryable_failure:
             error_code = "retryable_import_failure"
-        elif sync_result.errors:
+        elif all_errors:
             error_code = "partial_source_records"
         completed = self._operations.complete(
             CompleteSourceSyncCommand(
@@ -215,16 +217,20 @@ class PublicSourceJobWorker:
                 remote_requested=not batch.served_from_cache,
                 remote_succeeded=not batch.served_from_cache,
                 served_from_cache=batch.served_from_cache,
-                data_changed=(sync_result.created_count > 0 or sync_result.updated_count > 0),
+                data_changed=(
+                    sync_result.created_count > 0
+                    or sync_result.updated_count > 0
+                    or sync_result.absent_count > 0
+                ),
                 response_sha256=sync_result.response_sha256,
                 created_count=sync_result.created_count,
                 updated_count=sync_result.updated_count,
                 unchanged_count=sync_result.unchanged_count,
-                error_count=len(sync_result.errors),
+                error_count=len(all_errors),
                 retryable_failure=retryable_failure,
                 error_code=error_code,
                 error_message=(
-                    "one or more source records require attention" if sync_result.errors else None
+                    "one or more source records require attention" if all_errors else None
                 ),
             )
         )
@@ -239,7 +245,8 @@ class PublicSourceJobWorker:
             created_count=sync_result.created_count,
             updated_count=sync_result.updated_count,
             unchanged_count=sync_result.unchanged_count,
-            error_count=len(sync_result.errors),
+            absent_count=sync_result.absent_count,
+            error_count=len(all_errors),
             error_code=error_code,
         )
 
@@ -293,6 +300,7 @@ class PublicSourceJobWorker:
         created_count: int = 0,
         updated_count: int = 0,
         unchanged_count: int = 0,
+        absent_count: int = 0,
         error_count: int = 0,
         error_code: str | None = None,
     ) -> SourceWorkerRunResult:
@@ -312,6 +320,7 @@ class PublicSourceJobWorker:
             created_count=created_count,
             updated_count=updated_count,
             unchanged_count=unchanged_count,
+            absent_count=absent_count,
             error_count=error_count,
             error_code=error_code,
         )

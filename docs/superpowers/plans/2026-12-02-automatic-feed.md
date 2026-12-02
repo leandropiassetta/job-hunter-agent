@@ -97,6 +97,37 @@ altera schema persistido (migration) e adiciona um comando com efeito externo
    `run-feed-worker`; invariante do worker continuo); README (comando);
    ROADMAP (10C); registro.
 
+## Esclarecimentos da implementacao
+
+Sem desvio de decisao; registrados para revisao:
+
+- Erros ao gravar ausencia ficam em `PublicSourceSyncResult.absence_errors`
+  (e `all_errors`), separados de `errors`, porque o validador existente limita
+  `outcomes + errors` ao total informado pela fonte; o worker de fonte usa
+  `all_errors` para retry, contagem e codigo de erro, e `sync-greenhouse`
+  mostra `Absent:` e todos os erros.
+- `SourceSyncState` exige que a ultima mudanca de dados nao seja posterior ao
+  ultimo sucesso remoto. Uma mudanca aplicada no replay do lote em cache
+  (ausencia ou importacao no retry) passa a ser datada pelo sucesso remoto que
+  obteve o lote (`_last_data_change_at` em `operations.py`), sem nova consulta
+  remota. Antes, um retry pelo cache que criasse registros violava o
+  invariante; o teste do worker cobre o caso.
+- O worker de matching recalcula as dependencias desejadas no momento da
+  execucao (como na reavaliacao); `matching_concurrency` ocorre quando elas
+  mudam entre a inspecao e a gravacao, coberto por teste.
+- `FeedCycleResult` registra `cache_purge_error` e `user_listing_error`, sem
+  inventar identidade de usuario quando a listagem falha.
+- A configuracao do feed segue o padrao de `--operations`
+  (`load_toml_model`); cada fonte listada continua carregada pelo carregador
+  limitado de fontes, dentro de `--allowed-root`, e exige fonte habilitada e
+  aprovada.
+- `InMemoryMatchReevaluationJobRepository.list_all` e auxiliar de inspecao do
+  adaptador em memoria; os testes unitarios do ciclo usam um duble da consulta
+  do feed sobre os repositorios em memoria, e a consulta SQL e testada no
+  PostgreSQL.
+- A execucao local do comando ocorreu sem fontes (sem rede); o ciclo com fonte
+  Greenhouse usa `httpx.MockTransport` no teste de integracao.
+
 ## Testes
 
 - Domain: job com `previous_evaluation_id` nulo exige causa unica

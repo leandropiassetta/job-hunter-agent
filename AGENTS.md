@@ -51,6 +51,12 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
 - A invalidacao de matches existentes e versionada, com jobs e tentativas
   persistentes independentes, scheduler paginado por usuario explicito e worker
   one-shot com revalidacao sob lock.
+- O feed automatico compoe os casos de uso existentes em ciclos continuos: o
+  matching inicial usa a mesma fila (causa `not_evaluated`, sem avaliacao
+  anterior), cotas por usuario limitam o trabalho e falhas ficam isoladas por
+  fonte e usuario. Ausencia so e inferida de listagem remota completa, como
+  observacao imutavel `possibly_closed`; o replay do mesmo lote em cache nunca
+  e registrado como nova consulta remota.
 - Operacoes privadas usam principal autenticado e uma porta de autenticacao
   substituivel. O bearer local permanece restrito a desenvolvimento e nao e
   autenticacao SaaS.
@@ -76,8 +82,8 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
 - Nao antecipar Playwright, navegacao por IA ou envio de candidatura fora da
   ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Coleta externa exige
-  `sync-greenhouse` ou `run-greenhouse-worker` e uma fonte local habilitada e
-  aprovada. `preflight-private-deployment` acessa somente a origem HTTPS
+  `sync-greenhouse`, `run-greenhouse-worker` ou `run-feed-worker` e uma fonte
+  local habilitada e aprovada. `preflight-private-deployment` acessa somente a origem HTTPS
   informada pelo operador, limita respostas e nunca segue o redirect OIDC.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Toda operacao HTTP privada deriva `user_id` do principal autenticado; valores

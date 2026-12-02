@@ -170,6 +170,13 @@ class InMemoryJobCatalogRepository:
         )
         return [_copy(item) for item in postings]
 
+    def list_postings_by_source(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+    ) -> list[SourcePosting]:
+        return [item for item in self.list_postings(scope) if item.source_id == source_id]
+
     def save_opportunity(self, opportunity: Opportunity) -> None:
         for posting_id in opportunity.source_posting_ids:
             posting = self._postings.get(posting_id)

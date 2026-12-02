@@ -29,7 +29,7 @@ class MatchReevaluationJob(DomainModel):
     user_id: UUID
     opportunity_id: UUID
     opportunity_scope: CatalogScope
-    previous_evaluation_id: UUID
+    previous_evaluation_id: UUID | None
     expected_dependency_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     causes: tuple[MatchInvalidationCause, ...] = Field(min_length=1)
     status: OperationalJobStatus = OperationalJobStatus.PENDING
@@ -75,6 +75,11 @@ class MatchReevaluationJob(DomainModel):
             and self.opportunity_scope.owner_user_id != self.user_id
         ):
             raise ValueError("matching job cannot use another user's private opportunity")
+        initial = self.causes == (MatchInvalidationCause.NOT_EVALUATED,)
+        if initial != (self.previous_evaluation_id is None):
+            raise ValueError(
+                "only a not_evaluated job, with that single cause, has no previous evaluation"
+            )
 
         lease_values = (self.lease_owner, self.leased_until, self.active_attempt_id)
         if self.status is OperationalJobStatus.RUNNING:

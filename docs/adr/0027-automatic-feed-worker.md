@@ -1,6 +1,6 @@
 # ADR-0027: Feed automatico e worker continuo (10C)
 
-- Status: Proposto
+- Status: Aceito
 - Data: 2026-12-02
 - Complementa: ADR-0012 (invalidacao), ADR-0021 e ADR-0023 (10C)
 
