@@ -39,3 +39,4 @@ Estados utilizados:
 - [ADR-0023: Reconciliacao V2, entregas de valor e sequencia](0023-v2-reconciliation-value-deliveries.md)
 - [ADR-0024: Contratos da API gerados a partir do FastAPI](0024-generated-api-contracts.md)
 - [ADR-0025: Extracao local do texto de curriculos PDF e DOCX](0025-resume-document-extraction.md)
+- [ADR-0026: Calibracao do matching (politica 4, `deterministic-scorer-5`)](0026-matching-calibration.md)

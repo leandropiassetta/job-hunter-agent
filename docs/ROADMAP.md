@@ -26,10 +26,10 @@ Isolamento por `user_id`, idempotencia, proveniencia, auditoria, privacidade, re
 Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
-- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A e a 10B
-  estao concluidas; a 10B2 esta implementada e em revisao (20C).
+- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B e a
+  10B2 estao concluidas; a 10B3 esta em planejamento (20D).
 - Registro ativo:
-  [work/2026-12-02-resume-document-upload.md](work/2026-12-02-resume-document-upload.md).
+  [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
@@ -40,8 +40,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20C, revisao do candidato (upload de curriculo, ADR-0025);
-  depois 20D, 20E e 20F.
+- Proxima acao: 20D, revisao do plano e do ADR-0026 (calibracao do
+  matching); depois 20E e 20F.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
@@ -762,7 +762,7 @@ sem etapa propria ate priorizacao do Product Owner):
 
 #### Etapa 10B2 - Upload de curriculo
 
-**Status:** implementada, em revisao (20C, ADR-0025).
+**Status:** concluida (20C, ADR-0025, publicada com CI verde em `76ec342`).
 
 Escopo: upload PDF e DOCX com extracao local, sem IA externa, e confirmacao e
 correcao pelo usuario antes de criar uma `ResumeVersion`; exige ADR propria
@@ -778,7 +778,7 @@ Criterios de aceite:
 
 #### Etapa 10B3 - Calibracao do matching
 
-**Status:** planejada (ADR-0023).
+**Status:** em planejamento (20D, ADR-0026).
 
 Escopo: F19A-001 (estudo e interesse versus experiencia profissional), F19A-002
 (modalidade e localidade) e o restante de V2-01 da

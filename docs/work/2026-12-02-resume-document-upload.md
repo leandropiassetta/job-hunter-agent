@@ -1,6 +1,6 @@
 # Upload de curriculo PDF e DOCX (20C, Etapa 10B2)
 
-- Status: `APPROVED` (chamada 5)
+- Status: `DONE` (publicada com CI verde); `APPROVED` na chamada 5
 - Branch: `agent/saas-mvp`
 - Base: `ac9dc6db879ece6c97461068a49c7c538a9a30c4` (20B publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -174,5 +174,6 @@ Capturas `20c-01` a `20c-04` fora do repositorio.
 
 ## Proxima acao
 
-Publicar `agent/saas-mvp`, confirmar o CI integralmente verde e iniciar a 20D;
-a nota de conclusao da 20C entra no primeiro commit da 20D.
+Concluida. Push de `76ec3426f412c040b97a322949484c1d3af5f548` confirmado por
+`git ls-remote` e `FETCH_HEAD`; CI Quality 46816525481 verde nos jobs `test` e
+`frontend`, com o passo de extracao na imagem (73 aprovados). Segue a 20D.
