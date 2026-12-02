@@ -41,8 +41,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20D, chamada 7 (revisao da correcao final de F20D-006,
-  autorizada pelo Product Owner); depois 20E e 20F.
+- Proxima acao: decisao do Product Owner sobre repetir a revisao da 20D: a
+  chamada 7 falhou por limite de uso do Codex (restabelecido as 11:49) com o
+  orcamento esgotado (7 de 7); depois 20E e 20F.
 - Pendencia menor: F20D-008 (`DEFERRED`) do incremento
   [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md):
   separar score absoluto e ajuste em `ScoreReason.impact` na proxima revisao

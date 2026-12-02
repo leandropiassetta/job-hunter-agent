@@ -1,6 +1,6 @@
 # Calibracao do matching (20D, Etapa 10B3)
 
-- Status: `READY_FOR_REVIEW` (correcao final de F20D-006; chamada 7 autorizada)
+- Status: `BLOCKED` (chamada 7 sem parecer por limite de uso do Codex; orcamento da 20D esgotado)
 - Branch: `agent/saas-mvp`
 - Base: `76ec3426f412c040b97a322949484c1d3af5f548` (20C publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -43,7 +43,7 @@ nova revisao da politica (ADR-0026).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 7 (delta final de F20D-006) | `7affb9534b640b69d107fa76676458590092bc1a..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20d-c7` |
+| 7 (delta final de F20D-006) | `7affb9534b640b69d107fa76676458590092bc1a..1509cff1a916dea6b713bc2705f63e5fe92aaaec` | `gpt-5.6-sol`, `high` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 11:49 AM"); 4 s; sem tokens registrados; ledger `ledger-missao-20d-c7` |
 | 6 (delta de F20D-006) | `8dd235bfb34859db32db54f2a80035fb6d1a6be4..7affb9534b640b69d107fa76676458590092bc1a` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: autorizacao coerente, expectativas neutras presentes; F20D-006 reaberto (`IMPORTANT`): a verificacao de motivos novos com impacto negativo exclui `RuleCategory.LOCATION`; 118 s; 71.333 tokens; ledger `ledger-missao-20d-c6` |
 | 5 (delta das correcoes) | `5009a6770137a3114c78021e00f58181bd95b653..8dd235bfb34859db32db54f2a80035fb6d1a6be4` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-003, F20D-004, F20D-005 e F20D-007 resolvidos, autorizacao coerente; F20D-006 reaberto (`IMPORTANT`): a matriz aceitava penalidade parcial para campo desconhecido; 190 s; 77.888 tokens; ledger `ledger-missao-20d-c5` |
 | 4 (candidato) | `9c29cced720b9f4e75043b2a6d21c883a36eea42..5009a6770137a3114c78021e00f58181bd95b653` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: implementacao alinhada ao ADR-0026 por inspecao; F20D-004 reaberto (`BLOCKING`), F20D-003 reaberto, F20D-005 e F20D-006 (`IMPORTANT`), F20D-007 (`MINOR`); limitacao declarada: sem ambiente para Ruff, MyPy, Pytest ou PostgreSQL no sandbox; 419 s; 176.439 tokens; ledger `ledger-missao-20d-c2` |
@@ -179,9 +179,10 @@ arquitetural apresentada ao Product Owner:
 `location.compatibility` e `freshness.*`; ajuste ou pontos nos demais
 motivos), por isso a verificacao de "impacto negativo" exigiu excecao por
 categoria. Sem a excecao, o teste atual passa (21 aprovados, verificado sem
-commit). Chamada 7 (autorizada): revisao da correcao final de F20D-006
-(esforco `high`), a ultima do orcamento da 20D (7 de 7). Depois de `APPROVED`:
-push, CI verde e inicio da 20E. Nada foi publicado; a branch remota continua em
+commit). A chamada 7 (revisao da correcao final de F20D-006) falhou sem
+parecer por limite de uso do Codex, restabelecido as 11:49, e conta no
+orcamento (7 de 7). Repetir a revisao exige autorizacao do Product Owner
+(secao 15). Nada foi publicado; a branch remota continua em
 `76ec3426f412c040b97a322949484c1d3af5f548`.
 
 ## Consumo
@@ -194,4 +195,5 @@ push, CI verde e inicio da 20E. Nada foi publicado; a branch remota continua em
 | 4 | candidato | `high` | 176.439 | 419 s |
 | 5 | delta das correcoes | `high` | 77.888 | 190 s |
 | 6 | delta de F20D-006 | `high` | 71.333 | 118 s |
-| Total | 6 chamadas | | 518.446 | 1.156 s |
+| 7 | delta final de F20D-006 | `high` | 0 (falha por limite) | 4 s |
+| Total | 7 chamadas | | 518.446 | 1.160 s |
