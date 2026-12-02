@@ -72,8 +72,11 @@ publicacao vira uma oportunidade propria, sem agrupamento entre fontes.
    observacao corrente apos `normalize_text`, produzido por uma unica funcao
    da aplicacao e atualizado a cada observacao (publicacoes existentes
    recebem a chave na proxima confirmacao ou mudanca). O repositorio apenas
-   compara a chave por igualdade. Ao criar uma publicacao compartilhada, o
-   catalogo serializa a decisao por um lock pela chave e escopo, procura as
+   compara a chave por igualdade. Todo caminho que grava publicacao
+   compartilhada (criacao, nova observacao, confirmacao e ausencia) bloqueia,
+   depois da identidade da publicacao e antes de buscar ou gravar, as chaves
+   afetadas (a gravada e a nova) por escopo, em ordem fixa. Ao criar uma
+   publicacao compartilhada, o catalogo, sob esse lock, procura as
    oportunidades com publicacao da mesma chave e de outra fonte e descarta as
    que ja tenham publicacao da mesma fonte da nova. Havendo exatamente uma, a
    nova publicacao entra nessa oportunidade (append-only),

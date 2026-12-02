@@ -39,9 +39,13 @@ pelo Codex antes da implementacao (secao 5).
    limites, monitoramento e validacoes do Greenhouse (habilitada exige
    aprovacao; lease maior que timeout). `GreenhouseSourceConfig` ganha
    `connector = "greenhouse"` com default, mantendo os arquivos existentes
-   validos. `CuratedSourceList` (`schema_version`, `revision`,
-   `reviewed_at`, `sources` como uniao discriminada por `connector`, ate 500,
-   `source_id` unico).
+   validos. `CuratedSourceEnvelope` (`schema_version`, `revision`,
+   `reviewed_at`, `sources` como lista de ate 500 tabelas brutas, sem validar
+   o conteudo de cada uma) e `CuratedSourceEntry` (uniao discriminada por
+   `connector`, usada somente ao carregar cada entrada isoladamente; ver
+   decisao 5). Nenhum modelo valida as entradas em conjunto; a repeticao de
+   `source_id` e detectada sobre os valores extraiveis das tabelas brutas e
+   afeta somente as entradas envolvidas.
 3. **Completude** (`application/public_sources.py`): `PublicCollectionBatch.
    complete_listing: bool = False`; `_mark_absences` exige
    `complete_listing` alem da contagem e dos erros identificados. Greenhouse
@@ -96,18 +100,27 @@ pelo Codex antes da implementacao (secao 5).
    repositorios, migration `20261202_0012`): `catalog_duplicate_key(content)`
    (sha256 de `normalize_text(company)` e `normalize_text(title)`, ou nulo se
    algum ficar vazio) e a unica fonte da chave; `SourcePosting.duplicate_key`
-   e definido na criacao, em toda nova observacao (inclusive ausencia) e na
-   confirmacao sem mudanca quando ainda nulo. Repositorio:
+   e definido somente para publicacoes do escopo compartilhado (as privadas
+   nunca sao agrupadas e ficam com chave nula), na criacao, em toda nova
+   observacao (inclusive ausencia) e na confirmacao sem mudanca quando ainda
+   nulo; nenhum outro caminho grava a chave. Repositorio:
    `lock_duplicate_key(scope, key)` (advisory lock transacional, no-op em
    memoria), `list_postings_by_duplicate_key(scope, key)` (igualdade exata) e
-   `get_opportunity_for_update(scope, opportunity_id)`. Em
-   `import_public_job`, depois do lock da identidade e somente para
-   publicacao nova: lock da chave, busca, regra da decisao 6 do ADR
-   (exatamente uma oportunidade candidata, sem publicacao da mesma fonte),
-   anexacao com `deduplication_confidence = low`, motivo "Same company and
-   title published by another source." e revisao humana. Toda escrita em
-   oportunidade existente (nova observacao, ausencia, anexacao) usa
-   `get_opportunity_for_update`. Migration: coluna anulavel com check de hash
+   `get_opportunity_for_update(scope, opportunity_id)`. Protocolo de lock,
+   aplicado por um unico auxiliar do `CatalogService` em todo caminho que
+   grava publicacao compartilhada (`import_public_job`, criacao ou
+   atualizacao, e `mark_public_job_absent`): (1) lock da identidade da
+   publicacao (existente); (2) leitura da publicacao; (3) lock de todas as
+   chaves afetadas, a chave atual gravada e a nova calculada do conteudo,
+   sem nulos e sem repeticao, em ordem lexicografica; (4) somente entao busca
+   de candidatas e escrita; (5) lock da linha de cada oportunidade alterada
+   (`get_opportunity_for_update`, relida). A ordem fixa (identidade, chaves
+   ordenadas, oportunidades) evita deadlock, porque nenhum caminho adquire
+   identidade depois de chave nem chave depois de oportunidade. Para
+   publicacao nova, a busca aplica a regra da decisao 6 do ADR (exatamente
+   uma oportunidade candidata, sem publicacao da mesma fonte) e a anexacao
+   usa `deduplication_confidence = low`, motivo "Same company and title
+   published by another source." e revisao humana. Migration: coluna anulavel com check de hash
    e indice `(scope_key, duplicate_key)`; rollback remove a coluna (derivada).
 7. **Documentacao**: ADR-0028 e indice; `AGENTS.md` (regra de rede e
    invariante dos conectores); README; ROADMAP (10D); registro.
@@ -152,8 +165,14 @@ pelo Codex antes da implementacao (secao 5).
   reavaliado; ausencia de uma publicacao nao altera a outra.
 - Concorrencia (PostgreSQL): duas fontes importam simultaneamente a mesma
   vaga e terminam com uma unica oportunidade com as duas publicacoes;
+  atualizacao que troca o titulo de uma publicacao (chave antiga para a
+  chave de uma vaga nova) concorrendo com a criacao dessa vaga em outra
+  fonte serializa pelo lock e termina com resultado deterministico (a
+  criacao ve a chave nova somente depois da atualizacao confirmada);
   agrupamento concorrente com nova observacao de outra publicacao da mesma
-  oportunidade nao perde nenhuma das escritas.
+  oportunidade nao perde nenhuma das escritas; um teste verifica, com lock
+  mantido por outra transacao, que atualizacao e ausencia esperam o lock da
+  chave antes de gravar.
 - Migration: upgrade, `alembic check`, downgrade e upgrade.
 - Matching inalterado: politica e versao do algoritmo iguais; cenarios da
   19A inalterados.
