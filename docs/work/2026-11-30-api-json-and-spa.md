@@ -1,10 +1,10 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `READY_FOR_REVIEW` (correcao da reprodutibilidade do CI; chamada 11)
+- Status: `APPROVED` (chamada 11, correcao da reprodutibilidade do CI)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: `4fdd6cb3470656752cfa1917456d7a694568b3a2` (chamada 10)
+- Ultimo SHA aprovado: `c01f58b307bd27dadcb65d9f2c5b7cf3cca65794` (chamada 11)
 
 ## Objetivo e autorizacao
 
@@ -268,6 +268,7 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 8 (plano e ADR-0024) | `9127dacc228804e3ef21cf2cc1d23a156d2703d1..a6e31199003531d5fb57ba95204a3de546b5cc2b` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: alternativa A e separacao das responsabilidades adequadas; F20B-012 (contrato fechado de `auth/config`), F20B-013 e F20B-014 `IMPORTANT`; 324 s; 107.595 tokens; 16 comandos; resposta revalidada; ledger `ledger-missao-20b-c8` com `prior_calls` 7 |
 | 9 (candidato e delta do plano) | `a6e31199003531d5fb57ba95204a3de546b5cc2b..9f4706a8cdb6d271b3f435434a2064a720826d0c` | `gpt-5.6-sol`, `high` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 10:40 PM"); 33 s; 32.473 tokens; ledger `ledger-missao-20b-c8` |
 | 10 (repeticao autorizada da 9) | `a6e31199003531d5fb57ba95204a3de546b5cc2b..4fdd6cb3470656752cfa1917456d7a694568b3a2` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; F20B-012 a F20B-014 resolvidos pela arquitetura (schemas de saida fechados, contratos e validadores gerados, transporte unico, exportacao sem banco, gates de artefatos no CI); limitacoes declaradas: sandbox sem Node, Pytest, Ruff ou MyPy para reexecutar os gates e E2E fora do clone; 362 s; 120.647 tokens; ledger `ledger-missao-20b-c10` |
+| 11 (correcao da reprodutibilidade do CI) | `4fdd6cb3470656752cfa1917456d7a694568b3a2..c01f58b307bd27dadcb65d9f2c5b7cf3cca65794` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; lock como fonte unica na imagem, no CI e no desenvolvimento, sem atualizacao silenciosa de pins, gates preservados; limitacoes declaradas: clone sem Python 3.12, ferramentas, Node, Docker e rede para reexecutar os gates, e CI futuro nao presumido; 139 s; 67.623 tokens; ledger `ledger-missao-20b-c11` |
 
 ## Findings
 
@@ -315,7 +316,8 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 | 8 | plano e ADR-0024 | `high` | 107.595 | 324 s | 16 | 2 (F20B-013, F20B-014) e F20B-012 no plano |
 | 9 | candidato | `high` | 32.473 | 33 s | 8 | falha de processo (limite de uso) |
 | 10 | candidato (repeticao) | `high` | 120.647 | 362 s | 21 | 0 (`APPROVED`) |
-| Total | 10 chamadas | | 966.836 | 2.051 s | 165 | 14 |
+| 11 | correcao do CI | `high` | 67.623 | 139 s | 16 | 0 (`APPROVED`) |
+| Total | 11 chamadas | | 1.034.459 | 2.190 s | 181 | 14 |
 
 ## Publicacao e CI
 
@@ -409,9 +411,8 @@ antes; nao afetam o OpenAPI nem as versoes de producao.
 
 ## Proxima acao
 
-Chamada 11 (esforco `high`): revisao da correcao sobre
-`4fdd6cb3470656752cfa1917456d7a694568b3a2`. Apos `APPROVED`, publicar,
-confirmar o CI integralmente verde e seguir para 20C.
+Publicar a correcao aprovada na chamada 11, confirmar o CI integralmente verde
+e seguir para 20C; a nota de conclusao da 20B entra no primeiro commit da 20C.
 
 ## Analise arquitetural do contrato HTTP
 
