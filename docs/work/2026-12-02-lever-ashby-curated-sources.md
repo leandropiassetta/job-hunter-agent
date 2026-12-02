@@ -1,10 +1,10 @@
 # Lever, Ashby e lista curada de fontes (20F, Etapa 10D)
 
-- Status: `READY_FOR_REVIEW` (delta de F20F-008, chamada 7 autorizada)
+- Status: `APPROVED` (chamada 7)
 - Branch: `agent/saas-mvp`
 - Base: `925723a72141357bf8b1e964687b07a20c21ccf1` (20E publicada com CI verde)
 - Candidato atual: informado no handoff
-- Ultimo SHA aprovado: `a1b8e280477c010568dad0a58114f6ef2efcd0e0` (plano, chamada 4)
+- Ultimo SHA aprovado: `5dc46683fe1baef546e184eacec0b9df46ef2fef` (chamada 7)
 
 ## Objetivo e autorizacao
 
@@ -44,7 +44,7 @@ conferidos na documentacao oficial publica da Lever
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 7 (delta de F20F-008) | `a28e8beb244a129fb8ca53852eba15bf4c73c360..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20f-c7` |
+| 7 (delta de F20F-008) | `a28e8beb244a129fb8ca53852eba15bf4c73c360..5dc46683fe1baef546e184eacec0b9df46ef2fef` | `gpt-5.6-sol`, `high` | `APPROVED`: corte derivado do lease reivindicado, sem coleta apos o corte e sem registrar requisicao remota, todos os conectores limitados ao orcamento restante, timeout retryable, mutante do prazo relativo detectado; documentacao e autorizacao coerentes; limitacao declarada: testes nao reexecutados no sandbox; 177 s; 76.787 tokens; ledger `ledger-missao-20f-c7` |
 | 6 (delta de F20F-006 a F20F-008) | `b6881734f4019ac4bd9acee94edab3fb0b05b8ac..a28e8beb244a129fb8ca53852eba15bf4c73c360` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20F-006 e F20F-007 resolvidos; F20F-008 reaberto (`IMPORTANT`): o prazo da paginacao comeca em `collect()`, nao no lease reivindicado no claim; limitacao declarada: gates nao reexecutados no sandbox; 158 s; 65.760 tokens; ledger `ledger-missao-20f-c5` |
 | 5 (candidato) | `a1b8e280477c010568dad0a58114f6ef2efcd0e0..b6881734f4019ac4bd9acee94edab3fb0b05b8ac` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: matching, API, OpenAPI e frontend inalterados; F20F-006, F20F-007 e F20F-008 (`IMPORTANT`); limitacao declarada: sem Python 3.12, PostgreSQL nem `node_modules` no sandbox; 333 s; 144.335 tokens; ledger `ledger-missao-20f-c5` |
 | 4 (delta de F20F-003 e F20F-004) | `ea9723cd73bc5b9d2275c7b6fd712043c26347d9..a1b8e280477c010568dad0a58114f6ef2efcd0e0` | `gpt-5.6-sol`, `high` | `APPROVED`: protocolo unico e ordenado em todas as escritas compartilhadas, `duplicate_key` restrita aos caminhos e escopo corretos, testes concorrentes previstos; envelope com tabelas brutas e validacao por entrada; autorizacao coerente; 235 s; 76.129 tokens; ledger `ledger-missao-20f-c4` |
@@ -127,8 +127,9 @@ demais gates):
 
 ## Proxima acao
 
-Revisao do delta de F20F-008 pelo Codex (chamada 7 de 7, autorizada pelo
-Product Owner).
+Publicar `agent/saas-mvp`, confirmar o CI integralmente verde e encerrar o
+lote no gate humano da 10E; a nota de conclusao da 20F entra no proximo commit
+que altere o registro ou o roadmap.
 
 ## Consumo
 
@@ -140,3 +141,4 @@ Product Owner).
 | 4 | delta de F20F-003 e F20F-004 | `high` | 76.129 | 235 s |
 | 5 | candidato | `high` | 144.335 | 333 s |
 | 6 | delta de F20F-006 a F20F-008 | `high` | 65.760 | 158 s |
+| 7 | delta de F20F-008 | `high` | 76.787 | 177 s |
