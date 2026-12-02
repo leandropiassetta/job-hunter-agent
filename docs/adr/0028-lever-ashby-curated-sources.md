@@ -23,13 +23,20 @@ publicacao vira uma oportunidade propria, sem agrupamento entre fontes.
    sem rede. A leitura HTTP limitada do Greenhouse passa a ser um auxiliar
    comum dos conectores, sem mudar o comportamento nem a versao do adaptador
    Greenhouse.
-2. **Listagem completa e consistente.** A documentacao da Lever nao garante
-   que uma chamada sem `limit` devolva todas as vagas; o conector faz uma
-   unica chamada com `skip=0` e `limit = max_jobs + 1` e recusa a resposta se
-   ela exceder `max_jobs`, de modo que o lote e sempre uma resposta unica e
-   completa (ADR-0027, decisao 4). A Ashby devolve todas as vagas publicadas
-   numa resposta; vagas com `isListed = false` (somente link direto) nao
-   entram no lote nem no total.
+2. **Completude declarada, nunca deduzida da contagem.** O lote ganha
+   `complete_listing` (padrao falso). O conector so o declara verdadeiro
+   quando o contrato oficial garante que uma unica resposta e a listagem
+   publicada inteira: Greenhouse (lista de vagas do quadro) e Ashby ("all
+   currently published Job Postings"). A inferencia de ausencia (ADR-0027,
+   decisao 4) passa a exigir `complete_listing` alem da contagem. A Lever
+   documenta apenas listagem paginada (`skip`, `limit`) sem prova de
+   exaustao: o conector pagina (`limit` = tamanho da pagina configurado,
+   `skip` acumulado) ate uma pagina menor que o limite, recusa o lote acima
+   de `max_jobs` ou com paginas que se sobrepoem (identificador repetido) e
+   nunca declara completude; vagas da Lever nao sao inferidas como ausentes.
+   Lotes antigos em cache ou retidos, sem o campo, valem como incompletos.
+   Na Ashby, vagas com `isListed = false` (somente link direto) nao entram no
+   lote nem no total.
 3. **Normalizacao conservadora e documentada.** Somente campos documentados:
    Lever `id`, `text`, `categories.location`, `country` (ISO alfa-2),
    `workplaceType`, `description`, `lists`, `additional` e `hostedUrl`; Ashby
@@ -42,33 +49,51 @@ publicacao vira uma oportunidade propria, sem agrupamento entre fontes.
    (`PartTime`, `Intern`, `Contract`, `Temporary`, `FullTime`), senao
    desconhecido; `commitment` da Lever nao tem valores documentados e fica
    desconhecido. Salario anunciado nao e importado nesta etapa.
-4. **Lista curada de fontes.** Um arquivo local revisado
+4. **Lista curada de fontes, isolada por entrada.** Um arquivo local revisado
    (`config/local/curated_sources.toml`, exemplo ficticio em `config/`) lista
    as fontes por empresa com `connector` (`greenhouse`, `lever` ou `ashby`),
    identificador do quadro, empresa, aprovacao de acesso, URL oficial da
-   politica e data de revisao. Somente entradas habilitadas e aprovadas sao
-   coletadas; entradas desabilitadas permanecem como registro da curadoria.
-   `source_id` e unico. O feed passa a ler essa lista (`curated_sources`) em
-   vez de caminhos Greenhouse avulsos; `sync-greenhouse` e
-   `run-greenhouse-worker` continuam com o arquivo Greenhouse individual.
-5. **Possiveis duplicidades preservam canais.** Ao criar a primeira
-   observacao de uma publicacao compartilhada, o catalogo procura outra
-   oportunidade compartilhada com publicacao de outra fonte cuja observacao
-   corrente tem a mesma empresa e o mesmo titulo apos normalizacao e que nao
-   tenha nenhuma publicacao da mesma fonte da nova. Havendo exatamente uma, a
+   politica e data de revisao. O envelope (versao, revisao e lista) e validado
+   separadamente; cada entrada vira uma fonte do feed que valida a propria
+   configuracao ao carregar e falha sozinha, sem rede (configuracao invalida,
+   conector desconhecido, nao habilitada ou nao aprovada); entradas com
+   `source_id` repetido falham todas, e somente elas. Envelope invalido gera
+   um unico erro de fonte e nao impede o processamento dos usuarios.
+   Entradas desabilitadas permanecem como registro da curadoria.
+   `sync-greenhouse` e `run-greenhouse-worker` continuam com o arquivo
+   Greenhouse individual.
+5. **Configuracao do feed versionada.** `FeedWorkerConfig` passa a
+   `schema_version = 2` com `curated_sources`; a versao 1, com
+   `greenhouse_sources`, continua aceita deliberadamente com o significado
+   atual; cada versao aceita somente os seus campos, e outras versoes sao
+   recusadas.
+6. **Possiveis duplicidades preservam canais.** Cada publicacao guarda uma
+   chave de duplicidade (`duplicate_key`): hash de empresa e titulo da
+   observacao corrente apos `normalize_text`, produzido por uma unica funcao
+   da aplicacao e atualizado a cada observacao (publicacoes existentes
+   recebem a chave na proxima confirmacao ou mudanca). O repositorio apenas
+   compara a chave por igualdade. Ao criar uma publicacao compartilhada, o
+   catalogo serializa a decisao por um lock pela chave e escopo, procura as
+   oportunidades com publicacao da mesma chave e de outra fonte e descarta as
+   que ja tenham publicacao da mesma fonte da nova. Havendo exatamente uma, a
    nova publicacao entra nessa oportunidade (append-only),
    com confianca de deduplicacao baixa, motivo registrado e revisao humana;
    havendo zero ou mais de uma, cria-se oportunidade propria. Nenhuma
    publicacao, URL ou observacao e removida ou sobrescrita; a projecao do
    matching ja consolida os campos entre publicacoes e sinaliza conflitos
-   (ADR-0026). Publicacoes da mesma fonte nunca sao agrupadas.
-6. **Matching inalterado.** Nenhuma regra, politica ou versao do scorer muda;
+   (ADR-0026). Publicacoes da mesma fonte nunca sao agrupadas. Toda escrita
+   numa oportunidade compartilhada (nova observacao, ausencia ou agrupamento)
+   bloqueia antes a linha da oportunidade e a rele, para que escritas
+   concorrentes de publicacoes diferentes nao se percam.
+7. **Matching inalterado.** Nenhuma regra, politica ou versao do scorer muda;
    os conectores produzem `SourcePostingContent` como o Greenhouse.
 
 ## Alternativas consideradas
 
-- Paginar a Lever com `skip` e `limit`: paginas podem se deslocar entre
-  chamadas e uma vaga omitida seria inferida como ausente.
+- Uma unica chamada da Lever com `limit` alto: o servidor pode aplicar teto
+  menor sem aviso, e a contagem da propria resposta nao prova exaustao.
+- Comparar empresa e titulo no SQL com `lower`: semantica diferente de
+  `normalize_text` e regra de negocio no repositorio.
 - Usar `id` da Ashby: nao documentado; a identidade ficaria dependente de um
   campo que pode mudar sem aviso.
 - Incluir vagas nao listadas da Ashby: contraria a intencao do anunciante.
@@ -82,6 +107,10 @@ publicacao vira uma oportunidade propria, sem agrupamento entre fontes.
 ## Consequencias
 
 - O feed coleta das tres plataformas a partir de uma lista revisada.
+- Uma migration acrescenta `duplicate_key` (anulavel, com indice por escopo)
+  a `catalog_source_postings`; o rollback remove a coluna, que e derivada.
+- Vagas ausentes da Lever nao viram `possibly_closed`; o fechamento depende de
+  informacao explicita da fonte.
 - Uma oportunidade pode reunir publicacoes de fontes diferentes, com revisao
   humana; a avaliacao existente fica obsoleta pela nova evidencia e e
   reavaliada pelo mecanismo de invalidacao.

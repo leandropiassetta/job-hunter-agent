@@ -1,6 +1,6 @@
 # Lever, Ashby e lista curada de fontes (20F, Etapa 10D)
 
-- Status: `PLAN_REVIEW`
+- Status: `PLAN_REVIEW` (delta das correcoes do plano)
 - Branch: `agent/saas-mvp`
 - Base: `925723a72141357bf8b1e964687b07a20c21ccf1` (20E publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -31,7 +31,8 @@ conferidos na documentacao oficial publica da Lever
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 1 (plano e ADR-0028) | `925723a72141357bf8b1e964687b07a20c21ccf1..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20f` |
+| 2 (delta do plano) | `71061c5cc6c2684b26f037fbb393aeddfdf40940..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente; ledger `ledger-missao-20f` |
+| 1 (plano e ADR-0028) | `925723a72141357bf8b1e964687b07a20c21ccf1..71061c5cc6c2684b26f037fbb393aeddfdf40940` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: regras de matching preservadas, mapeamentos conservadores, identidade e `isListed` da Ashby e lote retido coerentes; F20F-001 a F20F-005 (`IMPORTANT`); 351 s; 134.244 tokens; ledger `ledger-missao-20f` |
 
 ## Gates
 
@@ -40,8 +41,20 @@ Plano somente documentacao; gates de codigo nao se aplicam a este candidato.
 
 ## Findings
 
-Nenhum ainda.
+| ID | Severidade | Disposicao |
+|---|---|---|
+| F20F-001 | `IMPORTANT` | Corrigido no ADR e no plano: completude declarada no lote (`complete_listing`), nunca deduzida da contagem; somente Greenhouse e Ashby, cujo contrato garante a listagem inteira, a declaram; a Lever pagina, recusa paginas sobrepostas e nunca infere ausencia. |
+| F20F-002 | `IMPORTANT` | Corrigido: chave de duplicidade (`duplicate_key`) produzida por uma unica funcao da aplicacao e persistida na publicacao; o repositorio compara igualdade; testes de paridade memoria e PostgreSQL com caixa, acentos e espacos. |
+| F20F-003 | `IMPORTANT` | Corrigido: lock transacional pela chave e escopo antes da busca e da escrita, e lock da linha da oportunidade em toda escrita; teste concorrente no PostgreSQL. |
+| F20F-004 | `IMPORTANT` | Corrigido: envelope validado a parte e cada entrada carregada e validada isoladamente, com erro proprio e sem rede; `source_id` repetido afeta somente as entradas envolvidas; envelope invalido vira um unico erro de fonte. |
+| F20F-005 | `IMPORTANT` | Corrigido: `FeedWorkerConfig` versao 2 com `curated_sources`, versao 1 mantida deliberadamente com `greenhouse_sources`, campos exclusivos por versao e demais versoes recusadas. |
 
 ## Proxima acao
 
-Revisao do plano e do ADR-0028 pelo Codex (chamada 1 de 4).
+Revisao do delta do plano pelo Codex (chamada 2 de 4).
+
+## Consumo
+
+| Chamada | Escopo | Esforco | Tokens | Duracao |
+|---|---|---|---|---|
+| 1 | plano e ADR-0028 | `high` | 134.244 | 351 s |

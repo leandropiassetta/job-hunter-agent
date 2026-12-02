@@ -1,20 +1,23 @@
 # Lever, Ashby e lista curada de fontes (20F, Etapa 10D) - Plano
 
 Implementa o [ADR-0028](../../adr/0028-lever-ashby-curated-sources.md). Cria
-ADR e novos conectores com efeito externo (coleta), logo passa pelo Codex
-antes da implementacao (secao 5). Nao ha migration.
+ADR, novos conectores com efeito externo (coleta) e uma migration, logo passa
+pelo Codex antes da implementacao (secao 5).
 
 ## Contratos, regras duplicadas e responsabilidades transversais
 
-- Contratos compartilhados: `PublicSourceConnector` e `PublicCollectionBatch`
-  (inalterados), `SourcePostingContent`, a configuracao do feed
-  (`FeedWorkerConfig.curated_sources` substitui `greenhouse_sources`) e o
-  novo modelo da lista curada. API, OpenAPI, frontend e scorer nao mudam.
+- Contratos compartilhados: `PublicSourceConnector` (inalterado),
+  `PublicCollectionBatch` (novo `complete_listing`, padrao falso),
+  `SourcePosting` (novo `duplicate_key`), `SourcePostingContent`, a
+  configuracao do feed (versao 2 com `curated_sources`; versao 1 mantida) e a
+  lista curada. API, OpenAPI, frontend e scorer nao mudam.
 - Regras que nao podem ser duplicadas: leitura HTTP limitada (host fixo, sem
   redirect, status, tipo, tamanho) num auxiliar unico de `collectors/`;
   normalizacao de texto HTML, senioridade, hash canonico e mensagens de erro
   limitadas compartilhadas pelos tres conectores; localidade em
-  `location_text`; deduplicacao somente no `CatalogService`.
+  `location_text`; chave de duplicidade numa unica funcao da aplicacao e
+  decisao de agrupamento somente no `CatalogService` (o repositorio compara
+  igualdade e aplica locks).
 - Responsabilidades transversais: aprovacao explicita por fonte, rede somente
   pelo feed e pelos comandos Greenhouse existentes, testes sem rede,
   idempotencia e append-only do catalogo, isolamento por escopo.
@@ -39,10 +42,19 @@ antes da implementacao (secao 5). Nao ha migration.
    validos. `CuratedSourceList` (`schema_version`, `revision`,
    `reviewed_at`, `sources` como uniao discriminada por `connector`, ate 500,
    `source_id` unico).
-3. **Lever** (`collectors/lever.py`, `LEVER_ADAPTER_VERSION = "lever-postings-1"`):
-   `GET https://{host}/v0/postings/{site}?mode=json&skip=0&limit={max_jobs+1}`;
-   resposta deve ser lista JSON; mais de `max_jobs` itens recusa o lote
-   (`job_limit_exceeded`). Por vaga: `id` (texto ate 200), `text`,
+3. **Completude** (`application/public_sources.py`): `PublicCollectionBatch.
+   complete_listing: bool = False`; `_mark_absences` exige
+   `complete_listing` alem da contagem e dos erros identificados. Greenhouse
+   (sem mudar a versao do adaptador, pois o conteudo das publicacoes nao
+   muda) e Ashby declaram verdadeiro; Lever, falso.
+   **Lever** (`collectors/lever.py`, `LEVER_ADAPTER_VERSION = "lever-postings-1"`):
+   paginas `GET https://{host}/v0/postings/{site}?mode=json&skip={n}&limit={page_size}`
+   (`page_size` 1..1000, padrao 100) ate uma pagina com menos de `page_size`
+   itens; cada pagina com o mesmo limite de bytes; resposta de cada pagina
+   deve ser lista JSON; total acima de `max_jobs` recusa o lote
+   (`job_limit_exceeded`); identificador repetido entre paginas recusa o lote
+   (`unstable_pagination`); `response_sha256` e o hash da sequencia dos hashes
+   das paginas. Por vaga: `id` (texto ate 200), `text`,
    `hostedUrl` no host `jobs.lever.co` ou `jobs.eu.lever.co` conforme a
    regiao, `categories.location`, `country` alfa-2 (prevalece sobre o texto
    da localidade quando informado), `workplaceType` (`remote`, `hybrid`,
@@ -65,20 +77,38 @@ antes da implementacao (secao 5). Nao ha migration.
 5. **Runtime e feed** (`infrastructure/public_source_runtime.py`,
    `local_curated_sources.py`, `feed_runtime.py`): `build_public_source_runtime(
    config, transport=None)` por tipo de conector (reaproveita a chave de
-   cache e o hash de configuracao do Greenhouse, generalizados);
-   `load_local_curated_sources(path, allowed_root)` com o mesmo limite de
-   tamanho e raiz do carregador Greenhouse; `curated_feed_sources(list,
-   transport)` gera um `FeedSource` por entrada habilitada e aprovada (uma
-   entrada nao aprovada vira resultado `source_not_approved` sem rede).
-   `FeedWorkerConfig.curated_sources: Path | None`.
-6. **Duplicidade** (`application/catalog.py`, repositorios):
-   `JobCatalogRepository.list_current_observations_for_company(scope,
-   company)` (comparacao por `casefold`/`lower`, memoria e SQL) e, em
-   `_create_public_job`, a regra da decisao 5 do ADR com igualdade por
-   `normalize_text` de empresa e titulo, exigindo exatamente uma oportunidade
-   candidata e nenhuma publicacao da mesma fonte nela; a oportunidade
-   recebe a publicacao, `deduplication_confidence = low`, motivo
-   "Same company and title published by another source." e revisao humana.
+   cache e o hash de configuracao do Greenhouse, generalizados; recusa fonte
+   nao habilitada ou nao aprovada com `source_not_approved`);
+   `load_local_curated_sources(path, allowed_root)` le o arquivo com o mesmo
+   limite de tamanho e raiz e valida somente o envelope (`schema_version`,
+   `revision`, `reviewed_at`, `sources` como lista de tabelas);
+   `curated_feed_sources(path, allowed_root, transport)` gera um `FeedSource`
+   por entrada, cujo `load` valida a entrada (uniao discriminada por
+   `connector`) e falha sozinho com `invalid_source_config`,
+   `duplicate_source_id` (todas as entradas com o mesmo `source_id`) ou
+   `source_not_approved`, sem rede; envelope invalido vira um unico
+   `FeedSource` que falha com `curated_sources_invalid`. A lista e lida na
+   inicializacao do worker. `FeedWorkerConfig`: `schema_version` 1 exige
+   `greenhouse_sources` e proibe `curated_sources`; 2 exige `curated_sources`
+   e proibe `greenhouse_sources`; outras versoes recusadas; exemplo na versao
+   2.
+6. **Duplicidade** (`application/catalog.py`, `domain/catalog.py`,
+   repositorios, migration `20261202_0012`): `catalog_duplicate_key(content)`
+   (sha256 de `normalize_text(company)` e `normalize_text(title)`, ou nulo se
+   algum ficar vazio) e a unica fonte da chave; `SourcePosting.duplicate_key`
+   e definido na criacao, em toda nova observacao (inclusive ausencia) e na
+   confirmacao sem mudanca quando ainda nulo. Repositorio:
+   `lock_duplicate_key(scope, key)` (advisory lock transacional, no-op em
+   memoria), `list_postings_by_duplicate_key(scope, key)` (igualdade exata) e
+   `get_opportunity_for_update(scope, opportunity_id)`. Em
+   `import_public_job`, depois do lock da identidade e somente para
+   publicacao nova: lock da chave, busca, regra da decisao 6 do ADR
+   (exatamente uma oportunidade candidata, sem publicacao da mesma fonte),
+   anexacao com `deduplication_confidence = low`, motivo "Same company and
+   title published by another source." e revisao humana. Toda escrita em
+   oportunidade existente (nova observacao, ausencia, anexacao) usa
+   `get_opportunity_for_update`. Migration: coluna anulavel com check de hash
+   e indice `(scope_key, duplicate_key)`; rollback remove a coluna (derivada).
 7. **Documentacao**: ADR-0028 e indice; `AGENTS.md` (regra de rede e
    invariante dos conectores); README; ROADMAP (10D); registro.
 
@@ -90,23 +120,41 @@ antes da implementacao (secao 5). Nao ha migration.
   tamanho declarado e real acima do limite, JSON invalido, envelope
   invalido, limite de vagas, registro invalido identificado, duplicado na
   resposta, normalizacao do HTML sem script e estilo.
-- Lever: `limit` e `skip` enviados; `country` prevalece; `workplaceType` e
+- Lever: paginacao ate pagina curta com `skip` acumulado; limite total;
+  identificador repetido entre paginas recusa o lote; `complete_listing`
+  falso e nenhuma ausencia inferida; `country` prevalece; `workplaceType` e
   host do `hostedUrl` por regiao; `lists` e `additional` na descricao.
+- Completude: lote com contagem fechada mas `complete_listing` falso nao
+  infere ausencia; Greenhouse e Ashby declaram verdadeiro; lote antigo sem o
+  campo (cache ou retido) vale como incompleto.
 - Ashby: `isListed` falso omitido do lote e do total; identidade por
   `jobUrl`; `employmentType` e `workplaceType` mapeados; `publishedAt`.
 - Greenhouse: testes de contrato existentes passam sem alteracao.
-- Lista curada: exemplo valido; `source_id` duplicado, conector
-  desconhecido, politica fora do host oficial, entrada habilitada sem
-  aprovacao, arquivo fora da raiz ou grande demais recusados.
+- Lista curada: exemplo valido; entradas malformadas, com conector
+  desconhecido, politica fora do host oficial, nao habilitadas, nao
+  aprovadas e com `source_id` repetido falham cada uma com seu codigo e sem
+  rede, enquanto as validas da mesma lista coletam; envelope invalido, arquivo
+  fora da raiz ou grande demais viram um unico erro de fonte e os usuarios
+  continuam processados.
+- Configuracao do feed: versao 1 com `greenhouse_sources` continua aceita;
+  versao 2 com `curated_sources`; campos trocados entre versoes e versao 3
+  recusados.
 - Feed: ciclo PostgreSQL com Greenhouse, Lever e Ashby falsos
   (`httpx.MockTransport`) coloca as vagas das tres no dashboard avaliadas;
   falha de um conector nao afeta os outros; entrada nao aprovada nao acessa
   a rede.
-- Duplicidade (memoria e PostgreSQL): mesma empresa e titulo em duas fontes
-  formam uma oportunidade com as duas publicacoes, URLs e observacoes, com
-  revisao humana; mesma fonte nunca agrupa; duas candidatas nao agrupam;
-  titulo diferente nao agrupa; o match existente fica obsoleto e e
+- Duplicidade (memoria e PostgreSQL, mesma bateria): mesma empresa e titulo
+  em duas fontes, inclusive com caixa, acentos e espacos diferentes, formam
+  uma oportunidade com as duas publicacoes, URLs e observacoes, com revisao
+  humana; mesma fonte nunca agrupa; duas candidatas nao agrupam; titulo
+  diferente nao agrupa; publicacao antiga sem chave recebe a chave na
+  confirmacao e passa a ser candidata; o match existente fica obsoleto e e
   reavaliado; ausencia de uma publicacao nao altera a outra.
+- Concorrencia (PostgreSQL): duas fontes importam simultaneamente a mesma
+  vaga e terminam com uma unica oportunidade com as duas publicacoes;
+  agrupamento concorrente com nova observacao de outra publicacao da mesma
+  oportunidade nao perde nenhuma das escritas.
+- Migration: upgrade, `alembic check`, downgrade e upgrade.
 - Matching inalterado: politica e versao do algoritmo iguais; cenarios da
   19A inalterados.
 - Gates completos, OpenAPI e frontend inalterados, E2E de regressao.
