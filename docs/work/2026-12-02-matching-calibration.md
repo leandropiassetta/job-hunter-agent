@@ -1,6 +1,6 @@
 # Calibracao do matching (20D, Etapa 10B3)
 
-- Status: `READY_FOR_REVIEW` (correcoes da chamada 4; chamada 5 autorizada)
+- Status: `CHANGES_REQUESTED` (chamada 5; F20D-006 corrigido localmente sem revisao; orcamento da 20D esgotado)
 - Branch: `agent/saas-mvp`
 - Base: `76ec3426f412c040b97a322949484c1d3af5f548` (20C publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -35,7 +35,7 @@ nova revisao da politica (ADR-0026).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 5 (delta das correcoes) | `5009a6770137a3114c78021e00f58181bd95b653..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20d-c5` |
+| 5 (delta das correcoes) | `5009a6770137a3114c78021e00f58181bd95b653..8dd235bfb34859db32db54f2a80035fb6d1a6be4` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-003, F20D-004, F20D-005 e F20D-007 resolvidos, autorizacao coerente; F20D-006 reaberto (`IMPORTANT`): a matriz aceitava penalidade parcial para campo desconhecido; 190 s; 77.888 tokens; ledger `ledger-missao-20d-c5` |
 | 4 (candidato) | `9c29cced720b9f4e75043b2a6d21c883a36eea42..5009a6770137a3114c78021e00f58181bd95b653` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: implementacao alinhada ao ADR-0026 por inspecao; F20D-004 reaberto (`BLOCKING`), F20D-003 reaberto, F20D-005 e F20D-006 (`IMPORTANT`), F20D-007 (`MINOR`); limitacao declarada: sem ambiente para Ruff, MyPy, Pytest ou PostgreSQL no sandbox; 419 s; 176.439 tokens; ledger `ledger-missao-20d-c2` |
 | 3 (delta do plano) | `41b3e77bfc2f62f6b69909bfc382487a0b738a39..9c29cced720b9f4e75043b2a6d21c883a36eea42` | `gpt-5.6-sol`, `medium` | `CHANGES_REQUESTED`: F20D-001 a F20D-003 resolvidos no plano, decisao 4 e regras de consolidacao coerentes; F20D-004 `BLOCKING` (registro sem gates); 136 s; 64.654 tokens |
 | 2 (repeticao autorizada da 1) | `76ec3426f412c040b97a322949484c1d3af5f548..41b3e77bfc2f62f6b69909bfc382487a0b738a39` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-001 a F20D-003; 290 s; 128.132 tokens; ledger `ledger-missao-20d-c2` |
@@ -110,6 +110,13 @@ Correcoes dos findings da chamada 4 (commit local seguinte, sem revisao):
 - Frontend e ponta a ponta nao foram repetidos: as correcoes alteram somente
   testes e documentacao, sem codigo de producao, contrato ou bundle.
 
+Correcao de F20D-006 reaberto na chamada 5 (commit local seguinte, sem
+revisao): `ruff check`, `ruff format --check`, `mypy` (236 arquivos) sem
+problemas; `pytest` com PostgreSQL obrigatorio: 892 aprovados e 4 ignorados
+(os mesmos). Mutacao: penalidade de senioridade desconhecida, penalidade
+parcial de idioma desconhecido e localidade nao informada abaixo do neutro
+foram detectadas; um controle sem alteracao sobreviveu, como esperado.
+
 ## Findings
 
 | ID | Severidade | Resumo | Tratamento |
@@ -119,7 +126,7 @@ Correcoes dos findings da chamada 4 (commit local seguinte, sem revisao):
 | F20D-003 | IMPORTANT | testes nao provavam que as chaves novas governam o comportamento; reaberto na chamada 4: faltava provar que um termo removido de `mandatory_relocation_terms` deixa de produzir o risco | sensibilidade de pontos, teto, revisao por modalidade e listas de realocacao; teste novo: vaga com `Relocation required` perde somente `risk.mandatory-relocation` e o ajuste correspondente apos a troca da lista |
 | F20D-004 | BLOCKING | o registro nao informava gates executados nem omitidos (secoes 6, 9 e 10); reaberto na chamada 4: o candidato `5009a67` declarou os gates completos, mas o script de edicao nao inseriu o texto (substituicao sem ancora encontrada) | gates do plano em `3e5d169`; gates do candidato e das correcoes registrados no commit local seguinte; substituicoes do registro agora verificadas |
 | F20D-005 | IMPORTANT | o modelo de referencia nao comparava empresa, descricao e referencias salariais | modelo e comparacao estendidos a empresa, descricao e uniao de referencias salariais (duplicatas e ordem da mais recente para a mais antiga), nas combinacoes e nos 400 casos aleatorios |
-| F20D-006 | IMPORTANT | sensibilidade cobria seis entradas, localidade agregada e sem verificar motivos | matriz com pais, estado, cidade e regiao separados, modalidade, senioridade, contrato, idioma, publicacao, referencias salariais, titulo, descricao e requisitos; verifica dimensoes e motivos alterados, e desconhecido sem penalidade nem risco novo (listas e textos obrigatorios nao tem estado desconhecido) |
+| F20D-006 | IMPORTANT | sensibilidade cobria seis entradas, localidade agregada e sem verificar motivos | matriz com pais, estado, cidade e regiao separados, modalidade, senioridade, contrato, idioma, publicacao, referencias salariais, titulo, descricao e requisitos; verifica dimensoes e motivos alterados, e desconhecido sem penalidade nem risco novo (listas e textos obrigatorios nao tem estado desconhecido); reaberto na chamada 5: `>=` em relacao ao valor incompativel aceitava penalidade parcial | resultado neutro exato por campo desconhecido (mesma prioridade da base para pais, estado, modalidade, senioridade e contrato; localidade igual a da vaga sem localidade informada; idioma com o bonus configurado de idioma desconhecido; publicacao com `freshness_unknown.score`), nenhum motivo novo de risco e nenhum motivo novo com impacto negativo; teste garante uma expectativa neutra para cada campo com estado desconhecido |
 | F20D-007 | MINOR | status `REVIEW` fora do vocabulario da secao 10 | status `CHANGES_REQUESTED` |
 
 Ao tratar F20D-003, a sondagem do analisador de listas mostrou falsos
@@ -141,10 +148,10 @@ por clausula com negacoes configuraveis (`relocation_negation_terms`).
 
 ## Proxima acao
 
-Chamada 5 (autorizada): revisao do delta das correcoes de F20D-003 a
-F20D-007 (esforco `high`), a ultima do orcamento ampliado da 20D (5 de 5).
-Depois de `APPROVED`: push, CI verde e inicio da 20E. Nada foi publicado; a
-branch remota continua em `76ec3426f412c040b97a322949484c1d3af5f548`.
+Lote interrompido (secao 14): orcamento ampliado da 20D esgotado (5 de 5) com
+F20D-006 corrigido localmente e sem revisao. Decisao do Product Owner. Nada foi
+publicado; a branch remota continua em
+`76ec3426f412c040b97a322949484c1d3af5f548`.
 
 ## Consumo
 
@@ -154,4 +161,5 @@ branch remota continua em `76ec3426f412c040b97a322949484c1d3af5f548`.
 | 2 | plano e ADR | `high` | 128.132 | 290 s |
 | 3 | delta do plano | `medium` | 64.654 | 136 s |
 | 4 | candidato | `high` | 176.439 | 419 s |
-| Total | 4 chamadas | | 369.225 | 848 s |
+| 5 | delta das correcoes | `high` | 77.888 | 190 s |
+| Total | 5 chamadas | | 447.113 | 1.038 s |

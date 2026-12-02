@@ -7,6 +7,7 @@ an unknown field never scores below a known incompatible value nor adds a risk.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
@@ -19,6 +20,7 @@ from job_hunter.config.models import BusinessRules
 from job_hunter.domain.enums import (
     ContractType,
     PriorityLevel,
+    RuleCategory,
     SalaryPeriod,
     SalaryReferenceType,
     Seniority,
@@ -34,6 +36,7 @@ from job_hunter.domain.models import (
     SalaryRange,
     SalaryReference,
     ScoreEvaluation,
+    ScoreReason,
     TechnologyPreference,
 )
 from job_hunter.scoring.scorer import DeterministicScorer
@@ -187,6 +190,47 @@ _JOB_FIELDS: dict[str, _Field] = {
 }
 
 
+# Neutral result of each unknown field (F20D-006): the exact value the scorer
+# must give when the field is not informed, never a partial penalty.
+_Neutral = Callable[[BusinessRules, ScoreEvaluation, ScoreEvaluation], dict[str, float]]
+_SAME_PRIORITY: _Neutral = lambda rules, base, uninformed: {  # noqa: E731
+    "priority_score": base.priority_score
+}
+_UNINFORMED_LOCATION: _Neutral = lambda rules, base, uninformed: {  # noqa: E731
+    "location_score": uninformed.location_score
+}
+_NEUTRAL: dict[str, _Neutral] = {
+    "country_code": _SAME_PRIORITY,
+    "state_code": _SAME_PRIORITY,
+    "city": _UNINFORMED_LOCATION,
+    "region": _UNINFORMED_LOCATION,
+    "work_mode": _SAME_PRIORITY,
+    "seniority": _SAME_PRIORITY,
+    "contract_type": _SAME_PRIORITY,
+    "job_language": lambda rules, base, uninformed: {
+        "priority_score": base.priority_score
+        - rules.job_language.preferred_priority_bonus
+        + rules.job_language.unknown_language_priority_bonus
+    },
+    "published_at": lambda rules, base, uninformed: {
+        "freshness_score": rules.freshness_unknown.score
+    },
+}
+
+
+def test_every_unknown_field_has_a_neutral_expectation() -> None:
+    assert set(_NEUTRAL) == {name for name, spec in _JOB_FIELDS.items() if spec.unknown}
+
+
+def _new_reasons(base: ScoreEvaluation, changed: ScoreEvaluation) -> list[ScoreReason]:
+    before = {(item.rule_id, item.impact, item.explanation) for item in base.reasons}
+    return [
+        item
+        for item in changed.reasons
+        if (item.rule_id, item.impact, item.explanation) not in before
+    ]
+
+
 def _allowed(rule_ids: set[str], prefixes: tuple[str, ...]) -> bool:
     return all(rule_id.startswith(prefixes) for rule_id in rule_ids)
 
@@ -210,9 +254,18 @@ def test_each_job_field_moves_only_its_dimensions_and_reasons(
         with_unknown = _score(base_job.model_copy(update=spec.unknown), rules, candidate)
         assert _moved(base, with_unknown) <= spec.dimensions
         assert _allowed(_reason_delta(base, with_unknown), spec.rules)
-        # Unknown is not negative: never below a known incompatible value, no new risk.
+        # Unknown is not negative: exactly the neutral result, never below a known
+        # incompatible value, no new risk and no new penalizing reason.
+        uninformed = _score(base_job.model_copy(update={"location": Location()}), rules, candidate)
+        for attribute, expected in _NEUTRAL[name](rules, base, uninformed).items():
+            assert getattr(with_unknown, attribute) == pytest.approx(expected), attribute
         assert with_unknown.priority_score >= with_known.priority_score
         assert set(with_unknown.risks) <= set(base.risks)
+        new_reasons = _new_reasons(base, with_unknown)
+        assert all(item.category is not RuleCategory.RISK for item in new_reasons)
+        assert all(
+            item.impact >= 0 for item in new_reasons if item.category is not RuleCategory.LOCATION
+        )
 
 
 def _preferences(candidate: CandidateProfileVersion, **changes: Any) -> CandidateProfileVersion:
