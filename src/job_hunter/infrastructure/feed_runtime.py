@@ -31,6 +31,7 @@ from job_hunter.infrastructure.database import (
 )
 from job_hunter.infrastructure.database.feed_query import PostgreSQLFeedQuery
 from job_hunter.infrastructure.greenhouse_runtime import build_greenhouse_runtime
+from job_hunter.infrastructure.local_curated_sources import curated_feed_sources
 from job_hunter.infrastructure.local_greenhouse_source import load_local_greenhouse_source
 
 
@@ -49,6 +50,27 @@ def greenhouse_feed_sources(
         )
 
     return [FeedSource(name=str(path), load=loader(path)) for path in paths]
+
+
+def configured_feed_sources(
+    config: FeedWorkerConfig,
+    *,
+    allowed_root: Path,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> list[FeedSource]:
+    """Version 2 reads the curated list; version 1 keeps Greenhouse files."""
+
+    if config.curated_sources is not None:
+        return curated_feed_sources(
+            config.curated_sources,
+            allowed_root=allowed_root,
+            transport=transport,
+        )
+    return greenhouse_feed_sources(
+        config.greenhouse_sources,
+        allowed_root=allowed_root,
+        transport=transport,
+    )
 
 
 def build_feed_cycle_runner(

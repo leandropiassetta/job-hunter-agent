@@ -13,8 +13,11 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
 - Perfil versionado: curriculo, experiencias e preferencias (cargos,
   tecnologias, senioridade, contrato, localidade, modalidade, idioma e
   salario), com historico auditavel.
-- Catalogo de vagas com proveniencia por fonte, importacao manual privada e o
-  conector publico do Greenhouse.
+- Catalogo de vagas com proveniencia por fonte, importacao manual privada e
+  conectores publicos de Greenhouse, Lever e Ashby a partir de uma lista
+  curada e revisada de empresas (ADR-0028); a mesma vaga publicada em fontes
+  diferentes vira uma oportunidade com todos os canais e URLs, marcada para
+  revisao humana.
 - Matching deterministico e explicavel (`deterministic-scorer-5`, politica 4):
   requisitos obrigatorios, opcionais, negados e ambiguos; somente evidencia
   profissional validada soma aderencia direta (estudo e projeto entram como
@@ -25,7 +28,7 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
 - Avaliacoes append-only e reproduziveis; mudancas de perfil, vaga, politica
   ou algoritmo invalidam a avaliacao.
 - Feed automatico (`run-feed-worker`, ADR-0027): ciclos continuos que
-  sincronizam as fontes Greenhouse aprovadas, avaliam vagas novas para cada
+  sincronizam as fontes aprovadas da lista curada, avaliam vagas novas para cada
   usuario sem comando manual, reavaliam as obsoletas e respeitam cotas por
   usuario; uma vaga ausente de uma listagem completa passa a "possivelmente
   encerrada" e pede revisao. Falha de uma fonte ou usuario nao interrompe os
@@ -118,11 +121,15 @@ ficam em `config/local/`, ignorado pelo Git. `.venv/bin/job-hunter --help`
 lista os demais comandos.
 
 Manter o feed atualizado: copie `config/feed_worker.example.toml` para
-`config/local/feed_worker.toml`, liste fontes Greenhouse revisadas, habilitadas
-e aprovadas (tambem em `config/local/`) e execute
+`config/local/feed_worker.toml` e `config/curated_sources.example.toml` para
+`config/local/curated_sources.toml`, mantenha na lista somente empresas cujo
+quadro publico (Greenhouse, Lever ou Ashby) foi revisado, habilite e aprove
+cada uma e execute
 `.venv/bin/job-hunter run-feed-worker` (`--max-cycles 1` para um ciclo; `Ctrl+C`
-ou `SIGTERM` encerra apos o passo atual). Sem fontes listadas, o comando nao
-acessa a rede e apenas avalia as vagas ja importadas.
+ou `SIGTERM` encerra apos o passo atual). Entradas desabilitadas ou nao
+aprovadas nao acessam a rede; sem fontes aprovadas, o comando apenas avalia as
+vagas ja importadas. A configuracao na versao 1 (`greenhouse_sources`) continua
+aceita.
 
 O bundle do dashboard (`src/job_hunter/api/static/`) e versionado. Os contratos
 da API usados pela SPA sao gerados a partir do FastAPI

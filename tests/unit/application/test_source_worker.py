@@ -70,6 +70,7 @@ class _FictitiousConnector:
             schema_version="1",
             response_sha256="a" * 64,
             total_reported=1,
+            complete_listing=True,
             records=(
                 PublicJobRecord(
                     original_id="job-1",

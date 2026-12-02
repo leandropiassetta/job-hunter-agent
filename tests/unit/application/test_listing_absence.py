@@ -52,6 +52,7 @@ def _batch(
     source_id: str = SOURCE_ID,
     response_sha256: str = "c" * 64,
     cached_at: datetime | None = None,
+    complete_listing: bool = True,
 ) -> PublicCollectionBatch:
     return PublicCollectionBatch(
         source_id=source_id,
@@ -64,6 +65,7 @@ def _batch(
         total_reported=len(records) + len(errors) if total is None else total,
         served_from_cache=cached_at is not None,
         cache_stored_at=cached_at,
+        complete_listing=complete_listing,
         records=tuple(_record(item) for item in records),
         errors=errors,
     )
@@ -160,6 +162,29 @@ def test_incomplete_listing_never_infers_absence(reference_time: datetime) -> No
     assert short.absent_count == 0
     assert unidentified.absent_count == 0
     assert env.history("102") == [JobAvailability.OPEN]
+
+
+def test_listing_without_declared_completeness_never_infers_absence(
+    reference_time: datetime,
+) -> None:
+    """ADR-0028, decision 2: a closed count alone does not prove a full listing."""
+
+    env = _Env()
+    env.sync(_batch(reference_time, ("101", "102")))
+
+    result = env.sync(_batch(reference_time + timedelta(hours=1), ("101",), complete_listing=False))
+
+    assert result.absent_count == 0
+    assert env.history("102") == [JobAvailability.OPEN]
+
+
+def test_batch_stored_before_the_completeness_field_counts_as_incomplete(
+    reference_time: datetime,
+) -> None:
+    stored = _batch(reference_time, ("101",)).model_dump(mode="json")
+    del stored["complete_listing"]
+
+    assert PublicCollectionBatch.model_validate(stored).complete_listing is False
 
 
 def test_cached_replay_reapplies_the_original_evidence_idempotently(

@@ -125,6 +125,36 @@ pelo Codex antes da implementacao (secao 5).
 7. **Documentacao**: ADR-0028 e indice; `AGENTS.md` (regra de rede e
    invariante dos conectores); README; ROADMAP (10D); registro.
 
+## Esclarecimentos da implementacao
+
+Sem desvio de decisao; registrados para revisao:
+
+- O hash de configuracao das fontes omite `connector` quando ele e
+  `greenhouse`; o hash do exemplo Greenhouse ficou identico ao anterior
+  (`116f68d9...`, fixado em teste), para que jobs agendados e chaves de cache
+  existentes continuem validos. As configuracoes compartilham
+  `PublicSourceConfigBase` (mesmos campos, limites e validacoes, mensagens por
+  conector); `GreenhouseMonitoringConfig` continua como nome do mesmo modelo.
+- `FeedWorkerConfig` sem `schema_version` vale como versao 1 (compatibilidade
+  deliberada); o exemplo declara a versao 2. A lista curada e lida na
+  inicializacao do worker; mudar a lista exige reiniciar o processo.
+- Lever: `page_size` configuravel; `source_reference` e o endpoint sem `skip`
+  e `limit`; `response_sha256` e o hash da sequencia dos hashes das paginas.
+  Pais documentado so e aceito no formato alfa-2; caso contrario, vale o texto
+  da localidade ou desconhecido. Ashby: vagas nao listadas sao removidas antes
+  do limite de quantidade.
+- O lock das chaves inclui tambem a chave do conteudo da observacao corrente
+  (superconjunto seguro), porque o replay de cache antigo e a confirmacao sem
+  mudanca gravam a chave dela; a confirmacao sem mudanca grava a chave mesmo
+  sem nova confirmacao remota quando ela falta ou difere.
+- O agrupamento substitui o motivo "No cross-source grouping was performed."
+  pelo motivo de duplicidade; `updated_at` da oportunidade passa a usar o
+  maior horario (nunca regride) tambem na atualizacao de publicacao.
+- Os testes concorrentes no PostgreSQL seguram o lock numa transacao externa,
+  iniciam os escritores em ordem e exigem que todos esperem; mutantes sem o
+  lock das chaves, sem o lock da ausencia ou sem a releitura bloqueada da
+  oportunidade sao detectados.
+
 ## Testes
 
 - Contrato sem rede para os tres conectores (mesma bateria parametrizada):

@@ -74,7 +74,7 @@ from job_hunter.infrastructure.deployment_preflight import (
 )
 from job_hunter.infrastructure.feed_runtime import (
     build_feed_cycle_runner,
-    greenhouse_feed_sources,
+    configured_feed_sources,
 )
 from job_hunter.infrastructure.greenhouse_runtime import build_greenhouse_runtime
 from job_hunter.infrastructure.local_greenhouse_source import load_local_greenhouse_source
@@ -834,16 +834,13 @@ def run_feed_worker(
             config=config,
             rules=rules,
             matching_operations=matching_operations,
-            sources=greenhouse_feed_sources(
-                config.greenhouse_sources,
-                allowed_root=allowed_root,
-            ),
+            sources=configured_feed_sources(config, allowed_root=allowed_root),
             worker_id=effective_worker_id,
             should_stop=stop_event.is_set,
         )
         _emit_operational_event(
             "feed_worker_started",
-            sources=len(config.greenhouse_sources),
+            schema_version=config.schema_version,
             worker_id=effective_worker_id,
         )
         cycles = FeedWorkerLoop(

@@ -77,6 +77,7 @@ class _Connector:
             schema_version="1",
             response_sha256=format(len(self.job_ids) + 1, "064x"),
             total_reported=len(self.job_ids),
+            complete_listing=True,
             records=tuple(
                 PublicJobRecord(
                     original_id=job_id,

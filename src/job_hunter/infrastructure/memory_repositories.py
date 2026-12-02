@@ -177,6 +177,23 @@ class InMemoryJobCatalogRepository:
     ) -> list[SourcePosting]:
         return [item for item in self.list_postings(scope) if item.source_id == source_id]
 
+    def lock_duplicate_key(self, scope: CatalogScope, duplicate_key: str) -> None:
+        """Concurrency locks are not modeled by this test adapter."""
+
+    def list_postings_by_duplicate_key(
+        self,
+        scope: CatalogScope,
+        duplicate_key: str,
+    ) -> list[SourcePosting]:
+        return [item for item in self.list_postings(scope) if item.duplicate_key == duplicate_key]
+
+    def get_opportunity_for_update(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None:
+        return self.get_opportunity(scope, opportunity_id)
+
     def save_opportunity(self, opportunity: Opportunity) -> None:
         for posting_id in opportunity.source_posting_ids:
             posting = self._postings.get(posting_id)

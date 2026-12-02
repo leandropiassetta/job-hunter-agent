@@ -1,0 +1,38 @@
+# FICTIONAL EXAMPLE ONLY (ADR-0028). Copy to config/local/curated_sources.toml
+# and list only companies whose public job board was reviewed. Listing an entry
+# does not authorize access: it is collected only when enabled and approved.
+
+schema_version = 1
+revision = 1
+reviewed_at = 2026-12-02
+
+[[sources]]
+connector = "greenhouse"
+source_id = "greenhouse-empresa-ficticia"
+enabled = false
+access_approved = false
+board_token = "empresa-ficticia"
+company_name = "Empresa Ficticia"
+policy_documentation_url = "https://developers.greenhouse.io/job-board.html"
+policy_reviewed_at = 2026-12-02
+
+[[sources]]
+connector = "lever"
+source_id = "lever-empresa-ficticia"
+enabled = false
+access_approved = false
+site = "empresa-ficticia"
+region = "global"
+company_name = "Empresa Ficticia"
+policy_documentation_url = "https://github.com/lever/postings-api"
+policy_reviewed_at = 2026-12-02
+
+[[sources]]
+connector = "ashby"
+source_id = "ashby-empresa-ficticia"
+enabled = false
+access_approved = false
+job_board_name = "EmpresaFicticia"
+company_name = "Empresa Ficticia"
+policy_documentation_url = "https://developers.ashbyhq.com/docs/public-job-posting-api"
+policy_reviewed_at = 2026-12-02

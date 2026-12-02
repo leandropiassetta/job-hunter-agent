@@ -177,6 +177,9 @@ class SourcePosting(DomainModel):
     last_confirmed_open_at: AwareDatetime | None = None
     availability: JobAvailability = JobAvailability.UNKNOWN
     current_observation_id: UUID
+    # ADR-0028, decision 6: derived from the current observation by the
+    # catalog use case; compared only by equality.
+    duplicate_key: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
     @model_validator(mode="after")
     def valid_projection(self) -> SourcePosting:

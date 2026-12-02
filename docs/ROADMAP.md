@@ -27,7 +27,7 @@ Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B, a
-  10B2, a 10B3 e a 10C estao concluidas; a 10D esta em revisao do plano (20F).
+  10B2, a 10B3 e a 10C estao concluidas; a 10D esta em revisao do candidato (20F).
 - Registro ativo:
   [work/2026-12-02-lever-ashby-curated-sources.md](work/2026-12-02-lever-ashby-curated-sources.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
@@ -41,8 +41,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20F, revisao do delta do plano (chamada 4 de 6); depois
-  implementacao e gate humano da 10E.
+- Proxima acao: 20F, revisao do candidato (chamada 5 de 6); depois gate
+  humano da 10E.
 - Pendencia menor: F20D-008 (`DEFERRED`) do incremento
   [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md):
   separar score absoluto e ajuste em `ScoreReason.impact` na proxima revisao
@@ -815,7 +815,7 @@ Criterios de aceite:
 
 #### Etapa 10D - Lever, Ashby e registro curado de fontes
 
-**Status:** em revisao do plano (20F, ADR-0028).
+**Status:** em revisao do candidato (20F, ADR-0028).
 
 Escopo: conectores Lever e Ashby e registro de fontes com lista curada e revisada
 de empresas, validando que o contrato nao depende da primeira plataforma e

@@ -69,6 +69,20 @@ class JobCatalogRepository(Protocol):
         source_id: str,
     ) -> list[SourcePosting]: ...
 
+    def lock_duplicate_key(self, scope: CatalogScope, duplicate_key: str) -> None: ...
+
+    def list_postings_by_duplicate_key(
+        self,
+        scope: CatalogScope,
+        duplicate_key: str,
+    ) -> list[SourcePosting]: ...
+
+    def get_opportunity_for_update(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None: ...
+
     def save_opportunity(self, opportunity: Opportunity) -> None: ...
 
     def get_opportunity(

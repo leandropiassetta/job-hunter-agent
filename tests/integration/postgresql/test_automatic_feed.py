@@ -71,6 +71,7 @@ from job_hunter.infrastructure.database.dashboard_query import SqlAlchemyDashboa
 from job_hunter.infrastructure.database.feed_query import PostgreSQLFeedQuery
 from job_hunter.infrastructure.feed_runtime import (
     build_feed_cycle_runner,
+    configured_feed_sources,
     greenhouse_feed_sources,
 )
 from job_hunter.infrastructure.local_job_import import build_local_manual_job_import
@@ -235,6 +236,7 @@ def _public_batch(
         total_reported=len(records) + len(errors),
         served_from_cache=cached,
         cache_stored_at=retrieved_at if cached else None,
+        complete_listing=True,
         records=records,
         errors=errors,
     )
@@ -480,7 +482,7 @@ def test_initial_job_shape_is_enforced_and_downgrade_is_guarded(
         ).one()
         revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
     assert remaining == (["not_evaluated"], None)
-    assert revision == "20261202_0011"
+    assert revision == "20261202_0012"
 
     with postgresql_engine.begin() as connection:
         connection.execute(text("TRUNCATE TABLE matching_reevaluation_jobs CASCADE"))
@@ -660,3 +662,152 @@ def test_late_retention_waits_for_terminal_recovery_and_never_writes(
             text("SELECT count(*) FROM source_sync_retained_batches")
         ).scalar_one()
     assert retained == 0
+
+
+_CURATED = """
+schema_version = 1
+revision = 1
+reviewed_at = 2026-12-02
+
+[[sources]]
+connector = "greenhouse"
+source_id = "greenhouse-ficticia"
+enabled = true
+access_approved = true
+board_token = "empresa-gh"
+company_name = "Empresa GH Ficticia"
+policy_documentation_url = "https://developers.greenhouse.io/job-board.html"
+policy_reviewed_at = 2026-12-02
+[sources.monitoring]
+poll_interval_seconds = 60
+cache_ttl_seconds = 0
+
+[[sources]]
+connector = "lever"
+source_id = "lever-ficticia"
+enabled = true
+access_approved = true
+site = "empresa-lv"
+company_name = "Empresa LV Ficticia"
+policy_documentation_url = "https://github.com/lever/postings-api"
+policy_reviewed_at = 2026-12-02
+[sources.monitoring]
+poll_interval_seconds = 60
+cache_ttl_seconds = 0
+
+[[sources]]
+connector = "ashby"
+source_id = "ashby-ficticia"
+enabled = true
+access_approved = true
+job_board_name = "EmpresaAB"
+company_name = "Empresa AB Ficticia"
+policy_documentation_url = "https://developers.ashbyhq.com/docs/public-job-posting-api"
+policy_reviewed_at = 2026-12-02
+[sources.monitoring]
+poll_interval_seconds = 60
+cache_ttl_seconds = 0
+
+[[sources]]
+connector = "workday"
+source_id = "conector-desconhecido"
+"""
+
+
+def test_curated_list_feeds_all_three_connectors_and_isolates_failures(
+    postgresql_engine: Engine,
+    reference_time: datetime,
+    rules: BusinessRules,
+    tmp_path: Path,
+) -> None:
+    user_id = _import_user(postgresql_engine, reference_time)
+    curated = tmp_path / "curated_sources.toml"
+    curated.write_text(_CURATED, encoding="utf-8")
+    lever_down = False
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        host = request.url.host
+        if host == "boards-api.greenhouse.io":
+            return httpx.Response(200, json={"jobs": [_greenhouse_job(201)]})
+        if host == "api.lever.co":
+            if lever_down:
+                return httpx.Response(503, headers={"content-type": "application/json"})
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": "lv-1",
+                        "text": "Pessoa Desenvolvedora Python",
+                        "hostedUrl": "https://jobs.lever.co/empresa-lv/lv-1",
+                        "categories": {"location": "Remote - Brazil"},
+                        "workplaceType": "remote",
+                        "description": "<p>Vaga ficticia com Python.</p>",
+                    }
+                ],
+            )
+        if host == "api.ashbyhq.com":
+            return httpx.Response(
+                200,
+                json={
+                    "apiVersion": "1",
+                    "jobs": [
+                        {
+                            "title": "Pessoa Engenheira de Dados",
+                            "jobUrl": "https://jobs.ashbyhq.com/EmpresaAB/ab-1",
+                            "location": "Remote - Brazil",
+                            "workplaceType": "Remote",
+                            "descriptionHtml": "<p>Vaga ficticia com dados.</p>",
+                            "isListed": True,
+                        }
+                    ],
+                },
+            )
+        raise AssertionError(f"unexpected host {host}")
+
+    clock = _Clock(reference_time + timedelta(minutes=5))
+    config = FeedWorkerConfig(schema_version=2, curated_sources=curated, cycle_interval_seconds=10)
+    runner = build_feed_cycle_runner(
+        postgresql_engine,
+        config=config,
+        rules=rules,
+        matching_operations=_OPERATIONS,
+        sources=configured_feed_sources(
+            config, allowed_root=tmp_path, transport=httpx.MockTransport(handle)
+        ),
+        worker_id="feed-worker-ficticio",
+        clock=clock,
+    )
+    dashboard = SqlAlchemyDashboardQueryRepository(postgresql_engine)
+
+    first = runner.run_cycle()
+    lever_down = True
+    clock.value += timedelta(minutes=2)
+    second = runner.run_cycle()
+
+    assert [item.error_code for item in first.sources] == [
+        None,
+        None,
+        None,
+        "invalid_source_config",
+    ]
+    assert [item.source_id for item in first.sources[:3]] == [
+        "greenhouse-ficticia",
+        "lever-ficticia",
+        "ashby-ficticia",
+    ]
+    assert first.users[0].evaluations_created == 3
+    page = dashboard.list_opportunities(user_id, filters=DashboardFilters(), cursor=None, limit=10)
+    assert {item.source_id for item in page.items} == {
+        "greenhouse-ficticia",
+        "lever-ficticia",
+        "ashby-ficticia",
+    }
+    assert all(item.analysis_status is MatchAnalysisStatus.COMPLETED for item in page.items)
+    assert [item.error_code for item in second.sources] == [
+        None,
+        "http_status",
+        None,
+        "invalid_source_config",
+    ]
+    page = dashboard.list_opportunities(user_id, filters=DashboardFilters(), cursor=None, limit=10)
+    assert {item.availability for item in page.items} == {JobAvailability.OPEN}

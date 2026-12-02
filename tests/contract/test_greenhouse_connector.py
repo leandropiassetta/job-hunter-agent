@@ -239,3 +239,11 @@ def test_http_status_retry_classification_is_explicit(
 
     assert captured.value.code == "http_status"
     assert captured.value.retryable is retryable
+
+
+def test_board_listing_is_declared_complete(reference_time: datetime) -> None:
+    """The Job Board API lists every published job of the board (ADR-0028)."""
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"jobs": [_job(1)]}))
+
+    assert _collect(transport, reference_time).complete_listing

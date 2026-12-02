@@ -43,8 +43,16 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
   paginado e imports privados; esse bearer de loopback nao e autenticacao SaaS.
 - `UserOpportunityState` e revisionado; candidaturas manuais sao recibos
   imutaveis por canal e `APPLIED` continua derivado.
-- O conector Greenhouse usa a Job Board API publica oficial; e generico,
-  somente leitura, acionado manualmente e testado sem rede.
+- Os conectores Greenhouse, Lever e Ashby usam as APIs publicas oficiais de
+  vagas; sao somente leitura, com host fixo, sem credenciais nem redirects,
+  limitados em tamanho e quantidade, protegidos pela mesma bateria de
+  contrato sem rede, e so declaram listagem completa quando o contrato
+  oficial a garante (ADR-0028).
+- A lista curada de fontes e validada por entrada: uma entrada invalida,
+  desabilitada ou nao aprovada falha sozinha e sem rede. Publicacoes de
+  fontes diferentes com a mesma empresa e titulo normalizados podem formar
+  uma oportunidade (append-only, revisao humana); toda escrita de publicacao
+  compartilhada segue o protocolo de lock da chave de duplicidade.
 - A sincronizacao de fontes usa fila transacional no PostgreSQL, scheduler e
   worker one-shot, leases recuperaveis, retries com backoff e jitter, cache
   recriavel e estado operacional por fonte.
@@ -84,7 +92,7 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
   ordem aprovada no roadmap.
 - Comandos ficticios e testes permanecem sem rede. Coleta externa exige
   `sync-greenhouse`, `run-greenhouse-worker` ou `run-feed-worker` e uma fonte
-  local habilitada e aprovada. `preflight-private-deployment` acessa somente a origem HTTPS
+  local habilitada e aprovada (Greenhouse, Lever ou Ashby). `preflight-private-deployment` acessa somente a origem HTTPS
   informada pelo operador, limita respostas e nunca segue o redirect OIDC.
 - Vagas, publicacoes e evidencias publicas podem ser compartilhadas; perfis, matches, candidaturas e memoria privada devem ser isolados por `user_id`.
 - Toda operacao HTTP privada deriva `user_id` do principal autenticado; valores

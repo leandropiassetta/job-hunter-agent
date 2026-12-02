@@ -1,6 +1,6 @@
 # ADR-0028: Lever, Ashby e lista curada de fontes (10D)
 
-- Status: Proposto
+- Status: Aceito
 - Data: 2026-12-02
 - Complementa: ADR-0021 (fontes do MVP), ADR-0023 (10D) e ADR-0027 (feed)
 

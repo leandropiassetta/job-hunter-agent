@@ -61,6 +61,9 @@ class PublicCollectionBatch(ImmutablePublicSourceModel):
     total_reported: int = Field(ge=0)
     served_from_cache: bool = False
     cache_stored_at: AwareDatetime | None = None
+    # ADR-0028, decision 2: set only by a connector whose official contract
+    # guarantees that one response is the entire published listing.
+    complete_listing: bool = False
     records: tuple[PublicJobRecord, ...] = ()
     errors: tuple[PublicCollectionError, ...] = ()
 
@@ -292,8 +295,10 @@ class PublicSourceSyncService:
 
         present = {record.original_id for record in batch.records}
         present.update(error.original_id for error in batch.errors if error.original_id)
-        complete = len(batch.records) + len(batch.errors) == batch.total_reported and all(
-            error.original_id for error in batch.errors
+        complete = (
+            batch.complete_listing
+            and len(batch.records) + len(batch.errors) == batch.total_reported
+            and all(error.original_id for error in batch.errors)
         )
         if not complete:
             return 0, ()
