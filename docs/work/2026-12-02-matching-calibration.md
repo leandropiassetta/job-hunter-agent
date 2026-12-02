@@ -1,6 +1,6 @@
 # Calibracao do matching (20D, Etapa 10B3)
 
-- Status: `PLAN_REVIEW` (delta do plano; chamada 3)
+- Status: `IN_PROGRESS` (plano revisado; implementacao)
 - Branch: `agent/saas-mvp`
 - Base: `76ec3426f412c040b97a322949484c1d3af5f548` (20C publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -32,9 +32,20 @@ nova revisao da politica (ADR-0026).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 3 (delta do plano) | `41b3e77bfc2f62f6b69909bfc382487a0b738a39..<candidato do handoff>` | `gpt-5.6-sol`, `medium` | pendente; ledger `ledger-missao-20d-c2` |
+| 4 (candidato) | `9c29cced720b9f4e75043b2a6d21c883a36eea42..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20d-c2` |
+| 3 (delta do plano) | `41b3e77bfc2f62f6b69909bfc382487a0b738a39..9c29cced720b9f4e75043b2a6d21c883a36eea42` | `gpt-5.6-sol`, `medium` | `CHANGES_REQUESTED`: F20D-001 a F20D-003 resolvidos no plano, decisao 4 e regras de consolidacao coerentes; F20D-004 `BLOCKING` (registro sem gates); 136 s; 64.654 tokens |
 | 2 (repeticao autorizada da 1) | `76ec3426f412c040b97a322949484c1d3af5f548..41b3e77bfc2f62f6b69909bfc382487a0b738a39` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-001 a F20D-003; 290 s; 128.132 tokens; ledger `ledger-missao-20d-c2` |
 | 1 (plano e ADR-0026) | `76ec3426f412c040b97a322949484c1d3af5f548..a1314ef7fa45c2a0e90c15257cc2ad772adfc707` | `gpt-5.6-sol`, `high` | status `PROCESS_FAILED`, sem parecer: `codex exited with code 1` por limite de uso da conta ("try again at 6:48 AM"); 3 s; sem tokens registrados; ledger `ledger-missao-20d` |
+
+## Gates
+
+Plano (ate `9c29cced720b9f4e75043b2a6d21c883a36eea42`, somente documentacao):
+`git diff --check 76ec3426f412c040b97a322949484c1d3af5f548..9c29cced720b9f4e75043b2a6d21c883a36eea42`
+sem problemas; arquivos alterados restritos a ADR-0026 e indice, plano, este
+registro, `ROADMAP.md` e a nota DONE da 20C; links relativos dos documentos
+alterados existem; ADR, plano e registro descrevem as mesmas decisoes. Ruff,
+MyPy, Pytest, migrations e frontend nao se aplicavam ao plano (nenhum codigo
+alterado).
 
 ## Findings
 
@@ -43,6 +54,7 @@ nova revisao da politica (ADR-0026).
 | F20D-001 | IMPORTANT | a projecao do perfil descarta a evidencia profissional de uma experiencia quando o nome ja existe em `skills` com outro tipo; "evidencia mais forte" nao cobria isso | projecao preserva toda evidencia distinta; scorer agrupa por tecnologia canonica (aliases) e uma evidencia profissional validada basta; rotulo lista todas as origens; testes de sobreposicao, caixa e aliases |
 | F20D-002 | IMPORTANT | downgrade exigido sem estrategia: `NOT NULL` nao pode voltar depois de gravar nulos | downgrade guardado: falha sem alterar dados quando ha nulo, restaura `NOT NULL` sem nulos; fixture trunca antes do `downgrade base`; testes de ambos os caminhos |
 | F20D-003 | IMPORTANT | testes nao provavam que as chaves novas governam o comportamento | testes de sensibilidade da politica para pontos, teto, revisao por modalidade e listas de realocacao |
+| F20D-004 | BLOCKING | o registro nao informava gates executados nem omitidos (secoes 6, 9 e 10) | secao "Gates" com os gates documentais do plano e, no candidato, os gates completos |
 
 Ao tratar F20D-003, a sondagem do analisador de listas mostrou falsos
 positivos de realocacao (`No relocation required.`; em requisitos,
@@ -51,6 +63,6 @@ por clausula com negacoes configuraveis (`relocation_negation_terms`).
 
 ## Proxima acao
 
-Chamada 3: delta do plano (F20D-001 a F20D-003 e decisao 4), esforco
-`medium`. Depois, implementacao e chamada 4 (candidato, `high`). Orcamento da
-20D: 2 de 4 usadas.
+Implementacao conforme o plano revisado e chamada 4 (candidato, `high`), a
+ultima do orcamento da 20D (3 de 4 usadas). Qualquer finding `BLOCKING` ou
+`IMPORTANT` na chamada 4 interrompe o lote para decisao do Product Owner.
