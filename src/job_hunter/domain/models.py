@@ -43,7 +43,14 @@ def utc_now() -> datetime:
 
 
 class DomainModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, validate_assignment=True)
+    # Serialization schemas require every field: responses always serialize all
+    # fields, so the generated API contracts reject a missing one.
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        validate_assignment=True,
+        json_schema_serialization_defaults_required=True,
+    )
 
 
 class Location(DomainModel):

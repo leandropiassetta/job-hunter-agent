@@ -32,12 +32,15 @@ unica.
    do frontend regenera tipos, validadores e bundle e exige diff vazio.
 5. Nenhuma dependencia nova roda em producao: o Ajv e o `openapi-typescript`
    sao dependencias de desenvolvimento, os helpers de runtime do Ajv sao
-   embutidos no codigo gerado e o bundle continua sem `eval` ou
-   `new Function`, compativel com a CSP atual. Continua nao havendo servidor
-   Node em producao.
-6. Formatos de string (`uuid`, `date-time`, `uri`) sao validados como string;
-   obrigatoriedade, nulos, enums, arrays, objetos aninhados e propriedades
+   embutidos no codigo gerado, que nao tem `import` nem `require`, e o bundle
+   continua sem `eval` ou `new Function`, compativel com a CSP atual. Continua
+   nao havendo servidor Node em producao.
+6. Os formatos `uuid`, `date-time` e `uri` sao registrados como conhecidos e
+   validados apenas como string; qualquer outro formato falha a geracao.
+   Obrigatoriedade, nulos, enums, arrays, objetos aninhados e propriedades
    adicionais sao validados.
+7. A exportacao do OpenAPI nao acessa o banco: o engine de exportacao recusa
+   qualquer conexao.
 
 ## Alternativas consideradas
 

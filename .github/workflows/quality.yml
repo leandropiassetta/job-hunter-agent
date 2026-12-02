@@ -28,6 +28,13 @@ jobs:
         working-directory: frontend
         run: npm ci --no-audit --no-fund
 
+      - name: Verify the generated API contracts
+        working-directory: frontend
+        run: |
+          npm run generate
+          git diff --exit-code -- src/generated
+          test -z "$(git status --porcelain -- src/generated)"
+
       - name: Type check frontend
         working-directory: frontend
         run: npm run typecheck
@@ -42,6 +49,10 @@ jobs:
           npm run build
           git diff --exit-code -- ../src/job_hunter/api/static
           test -z "$(git status --porcelain -- ../src/job_hunter/api/static)"
+
+      - name: Check generated validators and bundle
+        working-directory: frontend
+        run: npm run check:generated
 
   test:
     runs-on: ubuntu-latest

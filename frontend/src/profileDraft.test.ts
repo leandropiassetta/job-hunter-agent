@@ -20,9 +20,18 @@ const resume: ResumeContent = {
       skills: ["Python"],
     },
   ],
-  education: [{ education_id: "fictional-education", institution: "Instituicao", program: "Curso" }],
+  education: [
+    {
+      education_id: "fictional-education",
+      institution: "Instituicao",
+      program: "Curso",
+      started_at: null,
+      ended_at: null,
+      completed: null,
+    },
+  ],
   skills: [
-    { skill: "Python", evidence_type: "professional", professionally_validated: true },
+    { skill: "Python", evidence_type: "professional", professionally_validated: true, years_of_experience: 3 },
     { skill: "Kotlin", evidence_type: "study", professionally_validated: false, years_of_experience: null },
   ],
   languages: [{ language: "Ingles", proficiency: "intermediate", validated: false }],
@@ -41,7 +50,9 @@ const preferences: PreferenceContent = {
   accepted_seniorities: ["mid", "senior"],
   accepted_contract_types: ["clt"],
   required_criteria: [{ criterion_id: "fictional", description: "Criterio ficticio" }],
-  salary_expectation: { configured: false },
+  preferred_criteria: [],
+  exclusion_criteria: [],
+  salary_expectation: { configured: false, ranges: [] },
 };
 
 describe("profile draft round trip", () => {
@@ -49,8 +60,8 @@ describe("profile draft round trip", () => {
     const payload = toPayload(toDraft("Pessoa Ficticia", resume, preferences));
     expect(payload.resume.location).toEqual(resume.location);
     expect(payload.resume.education).toEqual(resume.education);
-    expect(payload.resume.experiences[0]?.achievements).toEqual(["Resultado ficticio"]);
-    expect(payload.resume.skills.map((skill) => skill.evidence_type)).toEqual([
+    expect(payload.resume.experiences?.[0]?.achievements).toEqual(["Resultado ficticio"]);
+    expect(payload.resume.skills?.map((skill) => skill.evidence_type)).toEqual([
       "professional",
       "study",
     ]);

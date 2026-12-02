@@ -106,15 +106,21 @@ confirmadas; em "Importar vaga", cole uma vaga para importa-la e avalia-la. Dado
 reais ficam em `config/local/`, ignorado pelo Git. `.venv/bin/job-hunter --help`
 lista os demais comandos.
 
-O bundle do dashboard (`src/job_hunter/api/static/`) e versionado. Para alterar
-a SPA, com Node 22 ou superior:
+O bundle do dashboard (`src/job_hunter/api/static/`) e versionado. Os contratos
+da API usados pela SPA sao gerados a partir do FastAPI
+([ADR-0024](docs/adr/0024-generated-api-contracts.md)): depois de alterar um
+modelo de requisicao ou resposta, exporte o OpenAPI e regenere os tipos e
+validadores. Para alterar a SPA, com Node 22 ou superior:
 
 ```bash
+.venv/bin/job-hunter export-openapi   # regrava frontend/openapi.json
 cd frontend
 npm ci
+npm run generate   # regrava src/generated/ a partir de openapi.json
 npm run typecheck
 npm test
-npm run build   # regrava src/job_hunter/api/static/
+npm run build      # regrava src/job_hunter/api/static/
+npm run check:generated
 ```
 
 Durante o desenvolvimento, `npx vite` serve a SPA com proxy para a API em
@@ -129,8 +135,9 @@ Durante o desenvolvimento, `npx vite` serve a SPA com proxy para a API em
 .venv/bin/pytest
 ```
 
-O CI tambem executa `npm run typecheck` e `npm test` e confere que `npm run build` reproduz
-exatamente o bundle versionado.
+O CI tambem confere que `frontend/openapi.json`, os contratos gerados e o bundle
+estao atualizados, executa `npm run typecheck`, `npm test` e
+`npm run check:generated`.
 
 Os testes PostgreSQL usam `JOB_HUNTER_TEST_DATABASE_URL` apontando para um
 banco de teste, nunca para `job_hunter`.

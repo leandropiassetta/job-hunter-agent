@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from pydantic import AnyHttpUrl, AwareDatetime, BaseModel, ConfigDict, Field
 
+from job_hunter.api.settings import AuthenticationMode
 from job_hunter.domain.catalog import SourcePostingContent
 from job_hunter.domain.enums import (
     MatchRecommendation,
@@ -16,7 +17,12 @@ from job_hunter.domain.profile import PreferenceContent, ResumeContent
 
 
 class ApiModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # Serialization schemas require every field (see DomainModel).
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+
+class AuthenticationConfigurationResponse(ApiModel):
+    mode: AuthenticationMode
 
 
 class ProfileImportResponse(ApiModel):

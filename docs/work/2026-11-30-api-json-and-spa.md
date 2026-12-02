@@ -209,7 +209,8 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | 5 (delta, autorizada) | `98e9c913425bdd0ae2a1e77f86fec3e253960dc9..38bd3de5655b1e8266c4e2d11076926a98e22605` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: F20B-008 resolvido; F20B-012 `IMPORTANT`; 124 s; 84.658 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c5` com `prior_calls` 4 |
 | 6 (delta, autorizada) | `38bd3de5655b1e8266c4e2d11076926a98e22605..ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: `send()` unico, timeout do corpo, bootstrap, 5xx e reuso de `request_id` confirmados; F20B-012 aberto para 204 inesperado; 114 s; 95.359 tokens; 8 comandos; resposta revalidada; ledger `ledger-missao-20b-c6` com `prior_calls` 5 |
 | 7 (delta, autorizada) | `ad9ab88dfa7daf57019f7a3ea0ebde67bec993ac..9127dacc228804e3ef21cf2cc1d23a156d2703d1` | `gpt-5.6-sol`, `medium` | status `ACCEPTED`, `CHANGES_REQUESTED`: transporte unico, timeout, recusas e retencao de `request_id` coerentes; F20B-012 reaberto por validadores parciais; 117 s; 91.814 tokens; 10 comandos; resposta revalidada; ledger `ledger-missao-20b-c7` com `prior_calls` 6 |
-| 8 (plano e ADR-0024) | `9127dacc228804e3ef21cf2cc1d23a156d2703d1..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 8 (plano e ADR-0024) | `9127dacc228804e3ef21cf2cc1d23a156d2703d1..a6e31199003531d5fb57ba95204a3de546b5cc2b` | `gpt-5.6-sol`, `high` | status `ACCEPTED`, `CHANGES_REQUESTED`: alternativa A e separacao das responsabilidades adequadas; F20B-012 (contrato fechado de `auth/config`), F20B-013 e F20B-014 `IMPORTANT`; 324 s; 107.595 tokens; 16 comandos; resposta revalidada; ledger `ledger-missao-20b-c8` com `prior_calls` 7 |
+| 9 (candidato e delta do plano) | `a6e31199003531d5fb57ba95204a3de546b5cc2b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
 
 ## Findings
 
@@ -226,6 +227,8 @@ Corrigido com associacao explicita (`components/Field.tsx`, `htmlFor`).
 | F20B-009 | `MINOR` | Falha ao registrar candidatura apagava a observacao | corrigido: limpa somente apos sucesso; E2E com 503 |
 | F20B-010 | `MINOR` | SPA ignorava `auth_error` do callback OIDC | corrigido: mensagem acessivel na tela de acesso e remocao da query; testes |
 | F20B-011 | `MINOR` | Status `REVIEW` inexistente na secao 10 | corrigido: `READY_FOR_REVIEW` |
+| F20B-013 | `IMPORTANT` | Plano nao comprovava validadores autocontidos nem definia formatos no Ajv estrito | corrigido no plano e na ADR: helpers embutidos por lista fechada, falha diante de `import` ou `require`, importacao sem `node_modules`, formatos `uuid`, `date-time` e `uri` registrados e demais rejeitados |
+| F20B-014 | `IMPORTANT` | Plano nao provava exportacao sem banco | corrigido no plano e na ADR: engine de exportacao recusa conexao; teste em subprocesso sem variavel de banco com bytes identicos em duas execucoes |
 | F20B-012 | `IMPORTANT` | `authMode()` chamava `fetch` sem timeout; o registro afirmava timeout em toda requisicao; na chamada 6, 204 vazio aceito como sucesso em qualquer mutacao; na chamada 7, validadores parciais (`nullable()` aceita `undefined`; itens aninhados validados apenas como objeto) aceitam respostas incompativeis como sucesso | aberto: transporte, timeout, recusas e `request_id` confirmados na chamada 7; a validacao de estrutura depende da decisao arquitetural abaixo |
 
 Causa de F20B-012: as garantias de falha foram enumeradas caso a caso
@@ -256,8 +259,8 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 
 ## Proxima acao
 
-Chamada 8: revisao do plano dos contratos gerados e da ADR-0024 (esforco
-`high`: ADR, dependencias novas e contrato entre modulos).
+Implementacao dos contratos gerados com o plano corrigido; chamada 9 revisa o
+candidato e o delta do plano (esforco `high`).
 
 ## Analise arquitetural do contrato HTTP
 

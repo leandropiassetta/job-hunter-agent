@@ -1,22 +1,31 @@
-import { type Contract, REFUSAL_STATUSES, contracts } from "./contracts";
+import { type OperationId, operations } from "./generated/operations";
 import type {
   AuthMode,
   Decision,
   Filters,
-  JobContent,
+  JobRequest,
   JobImportResponse,
   OpportunityDetail,
   OpportunityPage,
-  PreferenceContent,
+  ProfileRequest,
   ProfileResponse,
   ProfileSaveResponse,
-  ResumeContent,
   Session,
 } from "./types";
 
 const CSRF_COOKIE = "__Host-job_hunter_csrf";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export const REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * HTTP statuses the API emits to refuse a request without writing anything:
+ * raised before the Unit of Work commits, by the request limit or host
+ * middleware, or by a commit that failed and was rolled back (integrity or
+ * serialization conflicts). Any other non-success status to a mutation
+ * (5xx, including 502 and 504 from intermediaries, or a status the API does
+ * not emit) leaves the outcome unknown. This is transport policy, not schema.
+ */
+export const REFUSAL_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 409, 413, 422]);
 
 const UNKNOWN_OUTCOME =
   "O resultado da operacao e desconhecido. Repetir e seguro: a operacao nao sera duplicada.";
@@ -38,9 +47,9 @@ export class ApiError extends Error {
 export class UnauthorizedError extends ApiError {}
 
 /**
- * No answer satisfying the operation contract: network failure, interruption,
- * timeout, redirect, or a success status or body other than the contracted
- * one. For a mutation the outcome is unknown and the retry is safe.
+ * No answer satisfying the generated operation contract: network failure,
+ * interruption, timeout, redirect, or a success status or body other than the
+ * contracted one. For a mutation the outcome is unknown and the retry is safe.
  */
 export class TransportError extends Error {
   constructor(readonly outcomeUnknown: boolean) {
@@ -90,26 +99,51 @@ function errorMessage(text: string, status: number): string {
   return `Falha HTTP ${status}`;
 }
 
+type Result<Id extends OperationId> = (typeof operations)[Id]["validate"] extends (
+  data: unknown,
+) => data is infer T
+  ? T
+  : null;
+
+interface Call {
+  params?: Record<string, string>;
+  query?: URLSearchParams;
+  headers?: Headers;
+  body?: unknown;
+}
+
+function url<Id extends OperationId>(id: Id, call: Call): string {
+  const path = operations[id].path.replace(/\{(\w+)\}/g, (_match, name: string) => {
+    const value = call.params?.[name];
+    if (value === undefined) throw new Error(`missing path parameter ${name}`);
+    return encodeURIComponent(value);
+  });
+  const query = call.query?.toString();
+  return query ? `${path}?${query}` : path;
+}
+
 /**
- * The single HTTP transport of the SPA. Every request, including the
- * bootstrap, runs under one timeout signal that also covers reading the body,
- * never follows redirects, and succeeds only when the status and the body
- * satisfy the operation contract.
+ * The single HTTP transport of the SPA. Method, path, success status and body
+ * structure come from the contract generated for the operation; every request
+ * runs under one timeout signal that also covers reading the body and never
+ * follows redirects.
  */
-async function exchange<T>(
-  path: string,
-  init: RequestInit,
-  contract: Contract<T>,
+async function exchange<Id extends OperationId>(
+  id: Id,
+  call: Call,
   timeoutMs: number,
-): Promise<T> {
-  const method = (init.method ?? "GET").toUpperCase();
-  const mutation = !SAFE_METHODS.has(method);
+): Promise<Result<Id>> {
+  const contract = operations[id];
+  const mutation = !SAFE_METHODS.has(contract.method);
+  const headers = new Headers(call.headers);
+  if (call.body !== undefined) headers.set("Content-Type", "application/json");
   let status: number;
   let text: string;
   try {
-    const response = await fetch(path, {
-      ...init,
-      method,
+    const response = await fetch(url(id, call), {
+      method: contract.method,
+      headers,
+      body: call.body === undefined ? undefined : JSON.stringify(call.body),
       credentials: "same-origin",
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
@@ -122,9 +156,10 @@ async function exchange<T>(
 
   if (status >= 200 && status < 300) {
     if (status === contract.status) {
-      if (contract.body === null) return null as T;
+      const validate = contract.validate as ((data: unknown) => boolean) | null;
+      if (validate === null) return null as Result<Id>;
       const parsed = parseJson(text);
-      if (parsed.valid && contract.body(parsed.value)) return parsed.value;
+      if (parsed.valid && validate(parsed.value)) return parsed.value as Result<Id>;
     }
     throw new TransportError(mutation);
   }
@@ -149,19 +184,15 @@ export class ApiClient {
     private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
   ) {}
 
-  private request<T>(path: string, contract: Contract<T>, init: RequestInit = {}): Promise<T> {
-    const method = (init.method ?? "GET").toUpperCase();
-    const headers = new Headers(init.headers);
+  private request<Id extends OperationId>(id: Id, call: Call = {}): Promise<Result<Id>> {
+    const headers = new Headers();
     if (this.mode === "local" && this.token) {
       headers.set("Authorization", `Bearer ${this.token}`);
-    } else if (!SAFE_METHODS.has(method)) {
+    } else if (!SAFE_METHODS.has(operations[id].method)) {
       const csrf = csrfToken();
       if (csrf) headers.set("X-CSRF-Token", csrf);
     }
-    if (init.body !== undefined && !headers.has("Content-Type")) {
-      headers.set("Content-Type", "application/json");
-    }
-    return exchange(path, { ...init, method, headers }, contract, this.timeoutMs);
+    return exchange(id, { ...call, headers }, this.timeoutMs);
   }
 
   private async withRequestId<T>(scope: string, run: (requestId: string) => Promise<T>): Promise<T> {
@@ -178,69 +209,52 @@ export class ApiClient {
   }
 
   session(): Promise<Session> {
-    return this.request("/api/v1/session", contracts.session);
+    return this.request("session");
   }
 
   profile(): Promise<ProfileResponse> {
-    return this.request("/api/v1/profile", contracts.profile);
+    return this.request("get_profile");
   }
 
   // Idempotent by content on the server: same content, source and actor
   // return the active versions without creating new ones.
-  saveProfile(payload: {
-    display_name: string | null;
-    resume: ResumeContent;
-    preferences: PreferenceContent;
-  }): Promise<ProfileSaveResponse> {
-    return this.request("/api/v1/profile", contracts.profileSave, {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    });
+  saveProfile(payload: ProfileRequest): Promise<ProfileSaveResponse> {
+    return this.request("save_profile", { body: payload });
   }
 
   // Idempotent by content on the server: the key is the canonical content,
   // URL and owner, so the same paste returns the same posting.
-  importJob(payload: { original_url: string | null; job: JobContent }): Promise<JobImportResponse> {
-    return this.request("/api/v1/opportunities/manual", contracts.jobImport, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+  importJob(payload: JobRequest): Promise<JobImportResponse> {
+    return this.request("import_pasted_opportunity", { body: payload });
   }
 
   opportunities(filters: Filters, cursor: string | null): Promise<OpportunityPage> {
-    const params = new URLSearchParams();
-    if (filters.search.trim()) params.set("search", filters.search.trim());
-    if (filters.decision) params.set("decision", filters.decision);
-    if (filters.availability) params.set("availability", filters.availability);
-    if (cursor) params.set("cursor", cursor);
-    return this.request(`/api/v1/opportunities?${params.toString()}`, contracts.opportunityPage);
+    const query = new URLSearchParams();
+    if (filters.search.trim()) query.set("search", filters.search.trim());
+    if (filters.decision) query.set("decision", filters.decision);
+    if (filters.availability) query.set("availability", filters.availability);
+    if (cursor) query.set("cursor", cursor);
+    return this.request("list_opportunities", { query });
   }
 
   opportunity(id: string): Promise<OpportunityDetail> {
-    return this.request(
-      `/api/v1/opportunities/${encodeURIComponent(id)}`,
-      contracts.opportunityDetail,
-    );
+    return this.request("get_opportunity", { params: { opportunity_id: id } });
   }
 
   evaluate(id: string): Promise<unknown> {
     return this.withRequestId(`evaluate:${id}`, (requestId) =>
-      this.request(`/api/v1/opportunities/${encodeURIComponent(id)}/evaluate`, contracts.evaluation, {
-        method: "POST",
-        body: JSON.stringify({ request_id: requestId }),
+      this.request("evaluate_opportunity", {
+        params: { opportunity_id: id },
+        body: { request_id: requestId },
       }),
     );
   }
 
   setDecision(id: string, decision: Decision, expectedRevision: number): Promise<unknown> {
     return this.withRequestId(`decision:${id}:${decision}:${expectedRevision}`, (requestId) =>
-      this.request(`/api/v1/opportunities/${encodeURIComponent(id)}/decision`, contracts.decision, {
-        method: "PUT",
-        body: JSON.stringify({
-          request_id: requestId,
-          decision,
-          expected_revision: expectedRevision,
-        }),
+      this.request("set_decision", {
+        params: { opportunity_id: id },
+        body: { request_id: requestId, decision, expected_revision: expectedRevision },
       }),
     );
   }
@@ -253,29 +267,26 @@ export class ApiClient {
   ): Promise<unknown> {
     const scope = `application:${id}:${sourcePostingId}:${appliedAt}:${note ?? ""}`;
     return this.withRequestId(scope, (requestId) =>
-      this.request(
-        `/api/v1/opportunities/${encodeURIComponent(id)}/applications/manual`,
-        contracts.application,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            request_id: requestId,
-            source_posting_id: sourcePostingId,
-            applied_at: appliedAt,
-            note,
-          }),
+      this.request("record_manual_application", {
+        params: { opportunity_id: id },
+        body: {
+          request_id: requestId,
+          source_posting_id: sourcePostingId,
+          applied_at: appliedAt,
+          note,
         },
-      ),
+      }),
     );
   }
 
-  // A repeated logout ends in 204 or, once the session is revoked, in 401.
+  // The logout requires the authenticated principal, so repeating it after the
+  // revocation answers 401, treated as an ended session.
   logout(): Promise<unknown> {
-    return this.request("/api/v1/auth/logout", contracts.logout, { method: "POST" });
+    return this.request("logout");
   }
 }
 
 export async function authMode(timeoutMs: number = REQUEST_TIMEOUT_MS): Promise<AuthMode> {
-  const config = await exchange("/api/v1/auth/config", {}, contracts.authConfig, timeoutMs);
+  const config = await exchange("authentication_configuration", {}, timeoutMs);
   return config.mode;
 }

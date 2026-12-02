@@ -1,173 +1,73 @@
 // Validation matrix of the HTTP contract: every operation of the SPA against
 // every applicable response class, plus the retry identity invariant.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClient, ApiError, TransportError, UnauthorizedError, authMode, isOutcomeUnknown } from "./api";
-import { REFUSAL_STATUSES } from "./contracts";
+import {
+  ApiClient,
+  ApiError,
+  REFUSAL_STATUSES,
+  TransportError,
+  UnauthorizedError,
+  authMode,
+  isOutcomeUnknown,
+} from "./api";
+import { type OperationId, operations as contracts } from "./generated/operations";
+import { samples } from "./testing/samples";
 
 type Identity = "request_id" | "content" | "none";
 
 interface Operation {
-  name: string;
+  name: OperationId;
   mutation: boolean;
   identity: Identity;
-  status: 200 | 204;
+  status: number;
   valid: unknown;
   /** Value returned on success, when it differs from the body. */
   result?: unknown;
   call: (api: ApiClient, timeoutMs: number) => Promise<unknown>;
 }
 
-const summary = {
-  opportunity_id: "opportunity-1",
-  source_posting_id: "posting-1",
-  title: "Vaga Ficticia",
-  company: "Empresa Ficticia",
-  work_mode: "remote",
-  seniority: "mid",
-  availability: "open",
-  first_discovered_at: "2026-11-30T12:00:00Z",
-  overall_score: null,
-  decision: "new",
-  decision_revision: 0,
-  applied: false,
-  human_review_required: false,
-};
-const resume = {
-  candidate_name: "Pessoa Ficticia",
-  location: { country_code: "BR" },
-  experiences: [],
-  education: [],
-  skills: [],
-  languages: [],
-};
-const preferences = {
-  remote_brazil: true,
-  hybrid_enabled: true,
-  onsite_enabled: true,
-  accepted_location_group_ids: [],
-  other_locations_require_review: true,
-  preferred_job_languages: ["pt-BR"],
-  other_job_languages_auto_exclude: false,
-  role_targets: [],
-  technology_targets: [],
-  accepted_seniorities: [],
-  accepted_contract_types: [],
-};
 const job = {
-  availability: "open" as const,
   title: "Vaga Ficticia",
   company: "Empresa Ficticia",
-  work_mode: "unknown" as const,
-  contract_type: "unknown" as const,
-  seniority: "unknown" as const,
   description: "Descricao ficticia.",
-  requirements: [],
 };
 
-const operations: Operation[] = [
-  {
-    name: "auth config",
-    mutation: false,
+const calls: Record<OperationId, Pick<Operation, "identity" | "call"> & { result?: unknown }> = {
+  authentication_configuration: { identity: "none", result: "local", call: (_api, timeoutMs) => authMode(timeoutMs) },
+  session: { identity: "none", call: (api) => api.session() },
+  get_profile: { identity: "none", call: (api) => api.profile() },
+  list_opportunities: {
     identity: "none",
-    status: 200,
-    valid: { mode: "local" },
-    result: "local",
-    call: (_api, timeoutMs) => authMode(timeoutMs),
-  },
-  {
-    name: "session",
-    mutation: false,
-    identity: "none",
-    status: 200,
-    valid: { user_id: "user-1", display_name: "Pessoa", active_resume_version: null, active_preference_version: null },
-    call: (api) => api.session(),
-  },
-  {
-    name: "profile",
-    mutation: false,
-    identity: "none",
-    status: 200,
-    valid: { user_id: "user-1", display_name: "Pessoa", resume_version: 1, preference_version: 1, resume, preferences },
-    call: (api) => api.profile(),
-  },
-  {
-    name: "opportunity page",
-    mutation: false,
-    identity: "none",
-    status: 200,
-    valid: { items: [summary], next_cursor: null },
     call: (api) => api.opportunities({ search: "", decision: "", availability: "" }, null),
   },
-  {
-    name: "opportunity detail",
-    mutation: false,
-    identity: "none",
-    status: 200,
-    valid: {
-      opportunity: summary,
-      description: "Descricao ficticia.",
-      requirements: [],
-      score_reasons: [],
-      strengths: [],
-      transferable_skills: [],
-      gaps: [],
-      risks: [],
-      critical_questions: [],
-      review_reasons: [],
-      recommended_despite_stack_difference: false,
-      applications: [],
-    },
-    call: (api) => api.opportunity("opportunity-1"),
-  },
-  {
-    name: "profile save",
-    mutation: true,
+  get_opportunity: { identity: "none", call: (api) => api.opportunity("opportunity-1") },
+  save_profile: {
     identity: "content",
-    status: 200,
-    valid: { user_id: "user-1", resume_version: 1, preference_version: 1, resume_created: true, preference_created: true },
-    call: (api) => api.saveProfile({ display_name: null, resume, preferences } as never),
+    call: (api) =>
+      api.saveProfile({
+        display_name: null,
+        resume: { candidate_name: "Pessoa Ficticia", location: { country_code: "BR" } },
+        preferences: {},
+      }),
   },
-  {
-    name: "pasted job",
-    mutation: true,
-    identity: "content",
-    status: 200,
-    valid: { opportunity_id: "opportunity-1", source_posting_id: "posting-1", created: true },
-    call: (api) => api.importJob({ original_url: null, job }),
-  },
-  {
-    name: "evaluation",
-    mutation: true,
+  import_pasted_opportunity: { identity: "content", call: (api) => api.importJob({ original_url: null, job }) },
+  evaluate_opportunity: { identity: "request_id", call: (api) => api.evaluate("opportunity-1") },
+  set_decision: { identity: "request_id", call: (api) => api.setDecision("opportunity-1", "saved", 0) },
+  record_manual_application: {
     identity: "request_id",
-    status: 200,
-    valid: { evaluation_id: "evaluation-1", score: 70, priority: "high", recommendation: "recommended", created: true },
-    call: (api) => api.evaluate("opportunity-1"),
-  },
-  {
-    name: "decision",
-    mutation: true,
-    identity: "request_id",
-    status: 200,
-    valid: { decision: "saved", revision: 1, created: true },
-    call: (api) => api.setDecision("opportunity-1", "saved", 0),
-  },
-  {
-    name: "application",
-    mutation: true,
-    identity: "request_id",
-    status: 200,
-    valid: { application_id: "application-1", created: true },
     call: (api) => api.recordApplication("opportunity-1", "posting-1", "2026-11-30T12:00:00Z", "Nota"),
   },
-  {
-    name: "logout",
-    mutation: true,
-    identity: "none",
-    status: 204,
-    valid: null,
-    call: (api) => api.logout(),
-  },
-];
+  logout: { identity: "none", call: (api) => api.logout() },
+};
+
+// Every operation of the generated contract is exercised.
+const operations: Operation[] = (Object.keys(contracts) as OperationId[]).map((name) => ({
+  name,
+  mutation: !["GET", "HEAD", "OPTIONS"].includes(contracts[name].method),
+  status: contracts[name].status,
+  valid: samples[name],
+  ...calls[name],
+}));
 
 type Expectation = "success" | "contract" | "refusal" | "unauthorized" | "ambiguous";
 type Responder = (op: Operation, init: RequestInit) => Promise<Response>;
@@ -271,7 +171,7 @@ afterEach(() => {
 function assertExpectation(op: Operation, expectation: Expectation, outcome: unknown) {
   switch (expectation) {
     case "success":
-      expect(outcome).toEqual("result" in op ? op.result : op.valid);
+      expect(outcome).toEqual(op.result !== undefined ? op.result : op.valid);
       return;
     case "contract":
       expect(outcome).toBeInstanceOf(TransportError);
@@ -332,7 +232,7 @@ describe("retry identity after each response class", () => {
   });
 
   it("binds the application request id to the exact payload", async () => {
-    current = operations.find((op) => op.name === "application") ?? null;
+    current = operations.find((op) => op.name === "record_manual_application") ?? null;
     const calls = stub(() => Promise.reject(new TypeError("Failed to fetch")), validResponse);
     const api = newClient();
     await api

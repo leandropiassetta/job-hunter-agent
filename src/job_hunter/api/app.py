@@ -46,6 +46,7 @@ from job_hunter.api.payloads import (
 )
 from job_hunter.api.request_limits import RequestBodyLimitMiddleware
 from job_hunter.api.schemas import (
+    AuthenticationConfigurationResponse,
     DashboardJobRequest,
     DashboardProfileRequest,
     DashboardProfileResponse,
@@ -362,6 +363,8 @@ def create_app(
         title="Job Hunter Agent",
         version="0.1.0",
         lifespan=lifespan,
+        # Operation ids are the route function names, stable for generated contracts.
+        generate_unique_id_function=lambda route: route.name,
     )
     application.state.container = container
     application.add_middleware(
@@ -450,9 +453,12 @@ def create_app(
             return _json_error(status.HTTP_503_SERVICE_UNAVAILABLE, "database is unavailable")
         return JSONResponse(content={"status": "ready"})
 
-    @application.get("/api/v1/auth/config", include_in_schema=False)
-    def authentication_configuration() -> dict[str, str]:
-        return {"mode": resolved_settings.authentication_mode.value}
+    @application.get(
+        "/api/v1/auth/config",
+        response_model=AuthenticationConfigurationResponse,
+    )
+    def authentication_configuration() -> AuthenticationConfigurationResponse:
+        return AuthenticationConfigurationResponse(mode=resolved_settings.authentication_mode)
 
     @application.get("/auth/login", include_in_schema=False)
     async def login() -> RedirectResponse:

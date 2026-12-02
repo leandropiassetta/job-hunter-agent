@@ -442,6 +442,20 @@ def preflight_private_deployment(
     )
 
 
+@app.command("export-openapi")
+def export_openapi(
+    output: Annotated[
+        Path,
+        typer.Option("--output", help="File that receives the OpenAPI document."),
+    ] = Path("frontend/openapi.json"),
+) -> None:
+    """Write the OpenAPI document used to generate the dashboard contracts."""
+    from job_hunter.api.openapi_export import render_openapi
+
+    output.write_text(render_openapi(), encoding="ascii")
+    typer.echo(f"OpenAPI written to {output}")
+
+
 @app.command("serve")
 def serve(
     port: Annotated[

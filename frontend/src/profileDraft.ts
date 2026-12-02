@@ -4,8 +4,10 @@ import type {
   ContractType,
   EvidenceType,
   PreferenceContent,
+  PreferenceContentInput,
   PriorityLevel,
   ResumeContent,
+  ResumeContentInput,
   Seniority,
 } from "./types";
 
@@ -57,7 +59,7 @@ export interface Draft {
   skills: SkillDraft[];
   experiences: ExperienceDraft[];
   languages: LanguageDraft[];
-  education: unknown[];
+  education: ResumeContent["education"];
   remoteBrazil: boolean;
   hybrid: boolean;
   onsite: boolean;
@@ -174,10 +176,13 @@ function yearMonth(year: string, month: string) {
   return { year: Number(year), month: month ? Number(month) : null };
 }
 
-export function toPayload(draft: Draft): { resume: ResumeContent; preferences: PreferenceContent } {
+export function toPayload(draft: Draft): {
+  resume: ResumeContentInput;
+  preferences: PreferenceContentInput;
+} {
   // Fields this form does not edit are carried over from the loaded version.
   const loaded = draft.preservedResume;
-  const resume: ResumeContent = {
+  const resume: ResumeContentInput = {
     ...(loaded ?? {}),
     candidate_name: draft.candidateName.trim(),
     location: {
@@ -222,7 +227,7 @@ export function toPayload(draft: Draft): { resume: ResumeContent; preferences: P
       })),
     education: draft.education,
   };
-  const preferences: PreferenceContent = {
+  const preferences: PreferenceContentInput = {
     ...(draft.preserved ?? {}),
     remote_brazil: draft.remoteBrazil,
     hybrid_enabled: draft.hybrid,
