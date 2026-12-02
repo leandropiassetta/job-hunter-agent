@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
 from typing import Any
@@ -14,6 +16,10 @@ from job_hunter.application.catalog import ImportManualJobCommand
 from job_hunter.application.profile import ImportProfileCommand
 from job_hunter.domain.enums import ProfileSourceKind
 from job_hunter.domain.profile import ProfileSource
+from job_hunter.infrastructure.resume_document import (
+    RefusalCode,
+    ResumeDocumentRefusedError,
+)
 
 DASHBOARD_PROFILE_SOURCE = "dashboard-form"
 DASHBOARD_JOB_SOURCE = "dashboard-paste"
@@ -94,3 +100,11 @@ def build_dashboard_profile_command(
         ),
         preferences=request.preferences,
     )
+
+
+def decode_resume_document(content_base64: str) -> bytes:
+    """Decode strict base64; invalid input is refused without echoing it."""
+    try:
+        return base64.b64decode(content_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ResumeDocumentRefusedError(RefusalCode.INVALID_BASE64) from None

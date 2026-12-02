@@ -12,7 +12,7 @@ implementacao (secao 5).
   Pydantic, exportada no OpenAPI e gerada no frontend (ADR-0024). Nenhum tipo
   ou validador escrito a mao.
 - Regras que nao podem ser duplicadas: os limites do documento ficam em um
-  unico modulo Python; o limite de corpo HTTP global deriva deles; o SPA nao
+  unico modulo Python; o limite de corpo HTTP da rota deriva deles; o SPA nao
   repete nenhum limite: o servidor recusa (413 pelo `Content-Length`, antes de
   ler o corpo, ou 422) e o SPA exibe o detalhe.
 - Responsabilidades transversais:
@@ -87,9 +87,12 @@ implementacao (secao 5).
    page_count: int | None)` em `schemas.py`; rota sincrona
    `extract_resume_text` em `app.py` (executada no threadpool, fora do event
    loop), mapeando codigos para 413 (`too_large`), 503 (`busy`) e 422
-   (demais) com detalhes fixos em portugues ASCII; o limite global passa a
-   `max(perfil, vaga, requisicao de curriculo)`, com a requisicao maxima
-   derivada do base64 do documento maximo mais o envelope JSON.
+   (demais) com detalhes fixos em portugues ASCII. Limite de corpo por rota
+   no middleware existente (`path_limits`): a rota de extracao aceita a
+   requisicao maxima, derivada do base64 do documento maximo mais o envelope
+   JSON, e as demais rotas mantem 2 MiB. (Desvio registrado na implementacao:
+   elevar o limite global afrouxaria o de todas as rotas, o que os testes de
+   limite existentes detectaram.)
    Handler global de `RequestValidationError` devolvendo 422 com
    `{"detail": [{"loc", "msg", "type"}]}` (F20C-001).
 3. **Dependencia**: `pypdf>=7.2,<8` no `pyproject.toml` e `pypdf==7.2.0` no

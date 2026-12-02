@@ -22,7 +22,9 @@ O estado de cada etapa fica somente no [roadmap](docs/ROADMAP.md).
   ou algoritmo invalidam a avaliacao, e a reavaliacao e executada por comandos
   one-shot de agendamento e worker (o feed continuo esta planejado).
 - Dashboard autenticado (SPA React servida pela propria API): perfil e
-  preferencias por formulario, curriculo por texto colado, vaga colada com
+  preferencias por formulario, curriculo por texto colado ou extraido
+  localmente de PDF ou DOCX (sem IA, revisado pela pessoa antes de salvar; o
+  arquivo nao e guardado), vaga colada com
   avaliacao imediata, lista filtravel, detalhe com aderencia, regras aplicadas,
   pontos fortes, competencias transferiveis, lacunas, riscos e revisao humana,
   decisao pessoal (salva, interessado, ignorada) e registro de candidaturas
@@ -101,9 +103,10 @@ echo "$JOB_HUNTER_LOCAL_API_TOKEN"   # token a informar no navegador
 ```
 
 Acesse `http://127.0.0.1:8000` e informe o token (ele fica somente na memoria
-da aba). Em "Perfil e preferencias", preencha o curriculo e as competencias
-confirmadas; em "Importar vaga", cole uma vaga para importa-la e avalia-la. Dados
-reais ficam em `config/local/`, ignorado pelo Git. `.venv/bin/job-hunter --help`
+da aba). Em "Perfil e preferencias", preencha o curriculo (ou envie um PDF ou
+DOCX de ate 2 MiB e revise o texto extraido) e as competencias confirmadas;
+em "Importar vaga", cole uma vaga para importa-la e avalia-la. Dados reais
+ficam em `config/local/`, ignorado pelo Git. `.venv/bin/job-hunter --help`
 lista os demais comandos.
 
 O bundle do dashboard (`src/job_hunter/api/static/`) e versionado. Os contratos

@@ -113,3 +113,37 @@ def test_invalid_declared_length_is_rejected() -> None:
 
     assert response.status_code == 400
     assert reached == []
+
+
+def test_a_path_limit_applies_only_to_its_exact_path() -> None:
+    larger = 4 * _LIMIT
+    reached: list[int] = []
+    application = FastAPI()
+    application.add_middleware(
+        RequestBodyLimitMiddleware, max_body_bytes=_LIMIT, path_limits={"/large": larger}
+    )
+
+    @application.post("/large")
+    def large_endpoint(payload: dict[str, str]) -> dict[str, int]:
+        reached.append(len(payload["value"]))
+        return {"size": len(payload["value"])}
+
+    @application.post("/json")
+    def json_endpoint(payload: dict[str, str]) -> dict[str, int]:
+        reached.append(len(payload["value"]))
+        return {"size": len(payload["value"])}
+
+    headers = {"Content-Type": "application/json"}
+    with TestClient(application) as client:
+        at_limit = client.post("/large", headers=headers, content=_json_body(larger))
+        declared = client.post("/large", headers=headers, content=_json_body(larger + 1))
+        chunked = client.post("/large", headers=headers, content=_chunks(_json_body(larger + 1)))
+        other = client.post("/json", headers=headers, content=_json_body(_LIMIT + 1))
+        prefix = client.post("/large/x", headers=headers, content=_json_body(_LIMIT + 1))
+
+    assert at_limit.status_code == 200
+    assert declared.status_code == 413
+    assert chunked.status_code == 413
+    assert other.status_code == 413
+    assert prefix.status_code == 413
+    assert reached == [larger - len(b'{"value":""}')]

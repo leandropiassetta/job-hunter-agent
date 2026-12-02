@@ -51,6 +51,10 @@ const calls: Record<OperationId, Pick<Operation, "identity" | "call"> & { result
       }),
   },
   import_pasted_opportunity: { identity: "content", call: (api) => api.importJob({ original_url: null, job }) },
+  extract_resume_text: {
+    identity: "content",
+    call: (api) => api.extractResumeText({ media_type: "application/pdf", content_base64: "JVBERi0=" }),
+  },
   evaluate_opportunity: { identity: "request_id", call: (api) => api.evaluate("opportunity-1") },
   set_decision: { identity: "request_id", call: (api) => api.setDecision("opportunity-1", "saved", 0) },
   record_manual_application: {

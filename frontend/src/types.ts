@@ -24,6 +24,7 @@ export type JobImportResponse = Schemas["JobImportResponse"];
 export type OpportunityPage = Schemas["OpportunityPage"];
 export type OpportunitySummary = Schemas["OpportunitySummary"];
 export type OpportunityDetail = Schemas["OpportunityDetail"];
+export type ResumeTextResponse = Schemas["ResumeTextResponse"];
 
 // Requests (validation schemas: defaults may be omitted).
 export type ProfileRequest = Schemas["DashboardProfileRequest"];
@@ -31,6 +32,8 @@ export type ResumeContentInput = Schemas["ResumeContent-Input"];
 export type PreferenceContentInput = Schemas["PreferenceContent-Input"];
 export type JobRequest = Schemas["DashboardJobRequest"];
 export type JobContent = Schemas["SourcePostingContent"];
+export type ResumeTextRequest = Schemas["ResumeTextRequest"];
+export type ResumeMediaType = ResumeTextRequest["media_type"];
 
 export interface Filters {
   search: string;

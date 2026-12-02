@@ -21,6 +21,7 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
@@ -43,9 +44,11 @@ from job_hunter.api.authentication import (
 from job_hunter.api.payloads import (
     build_dashboard_job_command,
     build_dashboard_profile_command,
+    decode_resume_document,
 )
 from job_hunter.api.request_limits import RequestBodyLimitMiddleware
 from job_hunter.api.schemas import (
+    MAX_RESUME_TEXT_REQUEST_BYTES,
     AuthenticationConfigurationResponse,
     DashboardJobRequest,
     DashboardProfileRequest,
@@ -56,6 +59,8 @@ from job_hunter.api.schemas import (
     ProfileImportResponse,
     RecordManualApplicationRequest,
     RecordManualApplicationResponse,
+    ResumeTextRequest,
+    ResumeTextResponse,
     SetDecisionRequest,
     SetDecisionResponse,
 )
@@ -138,6 +143,7 @@ from job_hunter.domain.enums import (
     MatchAnalysisStatus,
     OpportunityDecision,
 )
+from job_hunter.infrastructure import resume_document
 from job_hunter.infrastructure.authlib_oidc import AuthlibOidcClient
 from job_hunter.infrastructure.database import (
     SqlAlchemyCatalogUnitOfWorkFactory,
@@ -165,10 +171,37 @@ from job_hunter.infrastructure.local_profile_import import (
     build_profile_import_from_toml,
 )
 from job_hunter.infrastructure.oidc_secret_protector import FernetOidcSecretProtector
+from job_hunter.infrastructure.resume_document import (
+    RefusalCode,
+    ResumeDocumentRefusedError,
+)
 
 _bearer = HTTPBearer(auto_error=False)
 _static_root = Path(__file__).with_name("static")
 _max_request_body_bytes = max(MAX_LOCAL_PROFILE_BYTES, MAX_LOCAL_JOB_BYTES)
+_RESUME_TEXT_PATH = "/api/v1/profile/resume-text"
+
+# Fixed refusal details of the resume text extraction; never document content.
+_RESUME_REFUSALS: dict[RefusalCode, tuple[int, str]] = {
+    RefusalCode.INVALID_BASE64: (422, "conteudo do documento invalido"),
+    RefusalCode.UNSUPPORTED_TYPE: (422, "formato nao suportado; envie PDF ou DOCX"),
+    RefusalCode.TYPE_MISMATCH: (422, "o conteudo nao corresponde ao tipo informado"),
+    RefusalCode.ENCRYPTED: (422, "documento protegido por senha"),
+    RefusalCode.MACRO_ENABLED: (422, "documento com macros nao e aceito"),
+    RefusalCode.INVALID_PACKAGE: (422, "documento DOCX invalido"),
+    RefusalCode.TOO_LARGE: (413, "documento acima do tamanho maximo"),
+    RefusalCode.TOO_MANY_PAGES: (422, "documento com paginas demais"),
+    RefusalCode.ARCHIVE_LIMITS: (422, "documento excede os limites de conteudo"),
+    RefusalCode.FORBIDDEN_XML: (422, "documento com estrutura XML nao permitida"),
+    RefusalCode.NO_TEXT: (
+        422,
+        "nenhum texto encontrado; o documento pode ser digitalizado, cole o texto",
+    ),
+    RefusalCode.TEXT_TOO_LONG: (422, "texto extraido acima do tamanho maximo"),
+    RefusalCode.PROCESSING_LIMIT: (422, "documento excedeu o limite de processamento"),
+    RefusalCode.UNREADABLE: (422, "documento nao pode ser lido"),
+    RefusalCode.BUSY: (503, "extracao ocupada; tente novamente em instantes"),
+}
 
 
 class _Container:
@@ -370,6 +403,7 @@ def create_app(
     application.add_middleware(
         RequestBodyLimitMiddleware,
         max_body_bytes=_max_request_body_bytes,
+        path_limits={_RESUME_TEXT_PATH: MAX_RESUME_TEXT_REQUEST_BYTES},
     )
     application.add_middleware(
         TrustedHostMiddleware,
@@ -404,6 +438,23 @@ def create_app(
                 detail="opportunity not found",
             )
         return opportunity
+
+    @application.exception_handler(RequestValidationError)
+    async def request_validation_handler(
+        _: Request,
+        error: RequestValidationError,
+    ) -> Response:
+        # Only location, message and type: never the submitted input or its
+        # context, which may carry documents or personal data (ADR-0025).
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={
+                "detail": [
+                    {"loc": list(item["loc"]), "msg": item["msg"], "type": item["type"]}
+                    for item in error.errors()
+                ]
+            },
+        )
 
     @application.exception_handler(InvalidDashboardCursorError)
     async def invalid_cursor_handler(
@@ -689,6 +740,32 @@ def create_app(
             preference_version=result.preference_version.version_number,
             resume_created=result.resume_created,
             preference_created=result.preference_created,
+        )
+
+    @application.post(_RESUME_TEXT_PATH, response_model=ResumeTextResponse)
+    def extract_resume_text(
+        payload: ResumeTextRequest,
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> ResumeTextResponse:
+        # Synchronous on purpose: runs in the threadpool, off the event loop.
+        # Nothing is stored; the user reviews the text and saves the profile.
+        del principal
+        try:
+            extracted = resume_document.extract_resume_text(
+                payload.media_type,
+                decode_resume_document(payload.content_base64),
+            )
+        except ResumeDocumentRefusedError as error:
+            status_code, detail = _RESUME_REFUSALS[error.code]
+            raise HTTPException(
+                status_code=status_code,
+                detail=detail,
+                headers={"Retry-After": "5"} if error.code is RefusalCode.BUSY else None,
+            ) from None
+        return ResumeTextResponse(
+            media_type=extracted.media_type,
+            text=extracted.text,
+            page_count=extracted.page_count,
         )
 
     @application.post(

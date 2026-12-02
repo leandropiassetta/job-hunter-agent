@@ -4,6 +4,7 @@ export declare const validate_session: (data: unknown) => boolean;
 export declare const validate_get_profile: (data: unknown) => boolean;
 export declare const validate_save_profile: (data: unknown) => boolean;
 export declare const validate_import_pasted_opportunity: (data: unknown) => boolean;
+export declare const validate_extract_resume_text: (data: unknown) => boolean;
 export declare const validate_list_opportunities: (data: unknown) => boolean;
 export declare const validate_get_opportunity: (data: unknown) => boolean;
 export declare const validate_evaluate_opportunity: (data: unknown) => boolean;

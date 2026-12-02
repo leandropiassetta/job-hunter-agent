@@ -134,6 +134,11 @@ export const samples: Record<OperationId, unknown> = {
     opportunity_id: ID,
     source_posting_id: OTHER_ID,
   } satisfies Schemas["JobImportResponse"],
+  extract_resume_text: {
+    media_type: "application/pdf",
+    page_count: 1,
+    text: "Pessoa Ficticia\nBackend Engineer",
+  } satisfies Schemas["ResumeTextResponse"],
   list_opportunities: { items: [summary], next_cursor: null } satisfies Schemas["OpportunityPage"],
   get_opportunity: {
     applications: [

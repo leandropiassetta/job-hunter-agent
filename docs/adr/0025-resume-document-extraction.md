@@ -1,6 +1,6 @@
 # ADR-0025: Extracao local do texto de curriculos PDF e DOCX
 
-- Status: Proposto
+- Status: Aceito
 - Data: 2026-12-02
 - Complementa: ADR-0021 e ADR-0023 (D6)
 
@@ -64,9 +64,10 @@ um container com macros; PDF pode estar cifrado ou ser somente imagem.
    MiB em `word/document.xml`, com leitura limitada que nao confia no tamanho
    declarado; texto final ate 100.000 caracteres; 10 s de parede, 10 s de CPU
    e 512 MiB de memoria; 2 extracoes simultaneas; saida do filho ate 4 bytes
-   por caractere do texto maximo mais 1 KiB. O limite de corpo HTTP global
-   passa a ser o maior payload aceito, derivado dessas constantes. Cada limite
-   aceita o valor maximo e recusa o seguinte.
+   por caractere do texto maximo mais 1 KiB. A rota de extracao tem limite de
+   corpo HTTP proprio, derivado do base64 do documento maximo mais o envelope
+   JSON; as demais rotas mantem o limite atual. Cada limite aceita o valor
+   maximo e recusa o seguinte.
 7. **Recusas.** Documento invalido, protegido, com macros, acima dos limites,
    que excede tempo ou memoria, ou sem texto extraivel (por exemplo,
    digitalizado) e recusado com 413 ou 422, sem gravacao; ocupacao do limite de

@@ -188,6 +188,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/resume-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extract Resume Text */
+        post: operations["extract_resume_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -950,6 +967,34 @@ export interface components {
             /** Years Of Experience */
             years_of_experience: number | null;
         };
+        /**
+         * ResumeTextRequest
+         * @description Resume document whose text is extracted; the document is never stored.
+         */
+        ResumeTextRequest: {
+            /** Content Base64 */
+            content_base64: string;
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        };
+        /**
+         * ResumeTextResponse
+         * @description Text extracted from the document, for the user to review and save.
+         */
+        ResumeTextResponse: {
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            /** Page Count */
+            page_count: number | null;
+            /** Text */
+            text: string;
+        };
         /** RoleTarget */
         "RoleTarget-Input": {
             /** @default medium */
@@ -1586,6 +1631,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extract_resume_text: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeTextRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeTextResponse"];
                 };
             };
             /** @description Validation Error */

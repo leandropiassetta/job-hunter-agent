@@ -15,6 +15,7 @@ export const SPA_OPERATIONS = [
   "get_profile",
   "save_profile",
   "import_pasted_opportunity",
+  "extract_resume_text",
   "list_opportunities",
   "get_opportunity",
   "evaluate_opportunity",

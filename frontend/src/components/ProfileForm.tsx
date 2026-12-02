@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ApiError, type ApiClient } from "../api";
 import type { Notify } from "../App";
 import { Field } from "./Field";
+import { ResumeUpload } from "./ResumeUpload";
 import { CONTRACT_TYPES, EVIDENCE_TYPES, PRIORITIES, SENIORITIES, blankToNull, label } from "../labels";
 import {
   type Draft,
@@ -186,8 +187,14 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             onChange={(event) => update({ summary: event.target.value })}
           />
         </label>
+        <ResumeUpload
+          client={client}
+          currentText={draft.resumeText}
+          onUse={(text) => update({ resumeText: text })}
+          onError={onError}
+        />
         <label className="field">
-          <span>Texto do curriculo (colado)</span>
+          <span>Texto do curriculo (colado ou extraido)</span>
           <textarea
             rows={8}
             value={draft.resumeText}

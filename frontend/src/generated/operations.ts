@@ -36,6 +36,12 @@ export const operations = {
     status: 200,
     validate: validators.validate_import_pasted_opportunity as (data: unknown) => data is Schemas["JobImportResponse"],
   },
+  extract_resume_text: {
+    method: "POST",
+    path: "/api/v1/profile/resume-text",
+    status: 200,
+    validate: validators.validate_extract_resume_text as (data: unknown) => data is Schemas["ResumeTextResponse"],
+  },
   list_opportunities: {
     method: "GET",
     path: "/api/v1/opportunities",

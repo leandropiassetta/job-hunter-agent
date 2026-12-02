@@ -14,6 +14,15 @@ from job_hunter.domain.enums import (
     PriorityLevel,
 )
 from job_hunter.domain.profile import PreferenceContent, ResumeContent
+from job_hunter.infrastructure.resume_document import (
+    MAX_RESUME_DOCUMENT_BYTES,
+    ResumeMediaType,
+)
+
+# Base64 of the largest accepted document, and the largest request body that
+# carries it (the JSON envelope plus room for whitespace).
+MAX_RESUME_BASE64_CHARACTERS = 4 * ((MAX_RESUME_DOCUMENT_BYTES + 2) // 3)
+MAX_RESUME_TEXT_REQUEST_BYTES = MAX_RESUME_BASE64_CHARACTERS + 1024
 
 
 class ApiModel(BaseModel):
@@ -55,6 +64,21 @@ class DashboardJobRequest(ApiModel):
 
     original_url: AnyHttpUrl | None = None
     job: SourcePostingContent
+
+
+class ResumeTextRequest(ApiModel):
+    """Resume document whose text is extracted; the document is never stored."""
+
+    media_type: ResumeMediaType
+    content_base64: str = Field(min_length=1, max_length=MAX_RESUME_BASE64_CHARACTERS)
+
+
+class ResumeTextResponse(ApiModel):
+    """Text extracted from the document, for the user to review and save."""
+
+    media_type: ResumeMediaType
+    text: str
+    page_count: int | None
 
 
 class JobImportResponse(ApiModel):

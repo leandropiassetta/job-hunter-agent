@@ -10,6 +10,8 @@ import type {
   ProfileRequest,
   ProfileResponse,
   ProfileSaveResponse,
+  ResumeTextRequest,
+  ResumeTextResponse,
   Session,
 } from "./types";
 
@@ -226,6 +228,12 @@ export class ApiClient {
   // URL and owner, so the same paste returns the same posting.
   importJob(payload: JobRequest): Promise<JobImportResponse> {
     return this.request("import_pasted_opportunity", { body: payload });
+  }
+
+  // Writes nothing: the server returns the text of the document and keeps
+  // neither the document nor the text; the same document yields the same text.
+  extractResumeText(payload: ResumeTextRequest): Promise<ResumeTextResponse> {
+    return this.request("extract_resume_text", { body: payload });
   }
 
   opportunities(filters: Filters, cursor: string | null): Promise<OpportunityPage> {
