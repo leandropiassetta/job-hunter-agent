@@ -39,10 +39,11 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 20B implementada com contratos gerados (ADR-0024); repeticao
-  da revisao do candidato autorizada (chamada 10, ultima do orcamento). Apos
-  `APPROVED`, push e CI verde, seguir para 20C, 20D, 20E e 20F sem nova
-  autorizacao entre incrementos concluidos.
+- Proxima acao: 20B aprovada na chamada 10 e publicada, mas o CI falhou: o
+  OpenAPI versionado segue o lock da imagem e o CI instala versoes mais novas
+  de FastAPI e Pydantic. Bloqueada ate decisao do Product Owner sobre a
+  correcao (CI instalar o lock) e uma chamada alem do orcamento da 20B; depois,
+  seguir para 20C, 20D, 20E e 20F.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu

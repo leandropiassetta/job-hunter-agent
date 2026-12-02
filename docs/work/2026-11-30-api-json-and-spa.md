@@ -1,6 +1,8 @@
 # API JSON e SPA (20B, Etapa 10B)
 
-- Status: `APPROVED` (chamada 10)
+- Status: `BLOCKED` (candidato aprovado na chamada 10 e publicado em
+  `4a2f4af420c3a3448dde529af79584606d10777b`; CI vermelho; decisao do Product
+  Owner pendente)
 - Branch: `agent/saas-mvp`
 - Base: `db84ca0830d7f540e97f84a8320666f911e2ead4` (20A publicado com CI verde)
 - Candidato atual: informado no handoff
@@ -310,10 +312,39 @@ fluxo, executados no CI, e cenarios de falha no roteiro E2E.
 | 10 | candidato (repeticao) | `high` | 120.647 | 362 s | 21 | 0 (`APPROVED`) |
 | Total | 10 chamadas | | 966.836 | 2.051 s | 165 | 14 |
 
+## Publicacao e CI
+
+- Push de `agent/saas-mvp` em `4a2f4af420c3a3448dde529af79584606d10777b`
+  (commit de evidencia sobre o candidato aprovado), confirmado por
+  `git ls-remote` e `FETCH_HEAD`.
+- CI Quality, execucao 46790140645: job `frontend` verde; job `test` vermelho,
+  com 700 testes aprovados, 3 ignorados e 2 falhas, ambas em
+  `tests/unit/api/test_openapi_contract.py`
+  (`test_committed_openapi_matches_the_backend` e
+  `test_export_runs_offline_and_is_deterministic`).
+- Causa reproduzida localmente: o CI instala `pip install -e ".[dev]"`, que
+  resolve as versoes mais recentes das faixas do `pyproject.toml` (FastAPI
+  0.165.0, Pydantic 2.14.4, pydantic-core 2.50.5, Starlette 1.10.0), enquanto o
+  ambiente local e a imagem instalam `deploy/requirements.lock` (FastAPI
+  0.140.11, Pydantic 2.13.4, pydantic-core 2.46.4, Starlette 1.3.1). Com as
+  versoes do CI o documento exportado perde as 4 ocorrencias de `pattern` dos
+  decimais serializados como texto; o diff e identico ao do CI.
+- Analise: o ADR-0024 trata o OpenAPI como funcao do codigo, mas ele tambem e
+  funcao das versoes de FastAPI e Pydantic. O teste detectou corretamente a
+  divergencia. A lacuna e anterior a 20B: o CI testa um conjunto de
+  dependencias diferente do instalado na imagem. Sem impacto em producao, pois
+  a imagem usa o lock e o artefato versionado corresponde a ele.
+- Correcao proposta, pendente de autorizacao: o job `test` instala
+  `deploy/requirements.lock`, o pacote sem dependencias e as ferramentas de
+  desenvolvimento, testando as mesmas versoes da imagem; o ADR-0024 registra
+  que a exportacao depende do lock. Rejeitadas: normalizar o documento no
+  teste (esconderia divergencias reais) e fixar versoes exatas no
+  `pyproject.toml` (segunda fonte das versoes).
+
 ## Proxima acao
 
-Publicar `agent/saas-mvp`, confirmar o CI verde e iniciar a 20C; a nota de
-conclusao da 20B entra no primeiro commit da 20C.
+Aguardar o Product Owner: a correcao altera o workflow de CI e exige uma
+chamada de revisao alem do orcamento da 20B (10 de 10 usadas).
 
 ## Analise arquitetural do contrato HTTP
 
