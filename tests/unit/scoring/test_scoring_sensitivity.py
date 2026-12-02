@@ -263,9 +263,14 @@ def test_each_job_field_moves_only_its_dimensions_and_reasons(
         assert set(with_unknown.risks) <= set(base.risks)
         new_reasons = _new_reasons(base, with_unknown)
         assert all(item.category is not RuleCategory.RISK for item in new_reasons)
-        assert all(
-            item.impact >= 0 for item in new_reasons if item.category is not RuleCategory.LOCATION
-        )
+        assert all(item.impact >= 0 for item in new_reasons)
+        # ScoreReason.impact is the dimension score itself for these reasons
+        # (F20D-008): an unknown value never takes them below the neutral score.
+        for item in new_reasons:
+            if item.rule_id == "location.compatibility":
+                assert item.impact >= uninformed.location_score
+            if item.rule_id.startswith("freshness."):
+                assert item.impact >= rules.freshness_unknown.score
 
 
 def _preferences(candidate: CandidateProfileVersion, **changes: Any) -> CandidateProfileVersion:

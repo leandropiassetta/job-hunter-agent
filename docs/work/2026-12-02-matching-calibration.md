@@ -1,6 +1,6 @@
 # Calibracao do matching (20D, Etapa 10B3)
 
-- Status: `BLOCKED` (chamada 6; F20D-006 reaberto pela terceira vez; orcamento da 20D esgotado; analise arquitetural ao Product Owner)
+- Status: `READY_FOR_REVIEW` (correcao final de F20D-006; chamada 7 autorizada)
 - Branch: `agent/saas-mvp`
 - Base: `76ec3426f412c040b97a322949484c1d3af5f548` (20C publicada com CI verde)
 - Candidato atual: informado no handoff
@@ -28,6 +28,11 @@ nova revisao da politica (ADR-0026).
 - 2026-12-02: com o orcamento esgotado na chamada 5, o Product Owner autorizou
   mais uma chamada ("+1 chamada na 20D"): 20D ate 6 chamadas e lote ate 34;
   chamada 6 revisa a correcao de F20D-006 com esforco `high`.
+- 2026-12-02: apos a analise arquitetural da chamada 6, o Product Owner
+  escolheu "Fechar na 20D, +1 chamada": remover a excecao por categoria, exigir
+  impacto >= 0 em todo motivo novo, limitar ao score neutro os motivos de score
+  absoluto e registrar a dupla semantica de `ScoreReason.impact` como
+  `DEFERRED`; 20D ate 7 chamadas e lote ate 35.
 
 ## Especificacao
 
@@ -38,6 +43,7 @@ nova revisao da politica (ADR-0026).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
+| 7 (delta final de F20D-006) | `7affb9534b640b69d107fa76676458590092bc1a..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-20d-c7` |
 | 6 (delta de F20D-006) | `8dd235bfb34859db32db54f2a80035fb6d1a6be4..7affb9534b640b69d107fa76676458590092bc1a` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: autorizacao coerente, expectativas neutras presentes; F20D-006 reaberto (`IMPORTANT`): a verificacao de motivos novos com impacto negativo exclui `RuleCategory.LOCATION`; 118 s; 71.333 tokens; ledger `ledger-missao-20d-c6` |
 | 5 (delta das correcoes) | `5009a6770137a3114c78021e00f58181bd95b653..8dd235bfb34859db32db54f2a80035fb6d1a6be4` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F20D-003, F20D-004, F20D-005 e F20D-007 resolvidos, autorizacao coerente; F20D-006 reaberto (`IMPORTANT`): a matriz aceitava penalidade parcial para campo desconhecido; 190 s; 77.888 tokens; ledger `ledger-missao-20d-c5` |
 | 4 (candidato) | `9c29cced720b9f4e75043b2a6d21c883a36eea42..5009a6770137a3114c78021e00f58181bd95b653` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: implementacao alinhada ao ADR-0026 por inspecao; F20D-004 reaberto (`BLOCKING`), F20D-003 reaberto, F20D-005 e F20D-006 (`IMPORTANT`), F20D-007 (`MINOR`); limitacao declarada: sem ambiente para Ruff, MyPy, Pytest ou PostgreSQL no sandbox; 419 s; 176.439 tokens; ledger `ledger-missao-20d-c2` |
@@ -121,6 +127,18 @@ problemas; `pytest` com PostgreSQL obrigatorio: 892 aprovados e 4 ignorados
 parcial de idioma desconhecido e localidade nao informada abaixo do neutro
 foram detectadas; um controle sem alteracao sobreviveu, como esperado.
 
+Correcao final de F20D-006 apos a chamada 6 (commit local seguinte, sem
+revisao): excecao por categoria removida; todo motivo novo de valor
+desconhecido exige impacto >= 0; `location.compatibility` novo exige impacto
+>= score da vaga sem localidade informada e `freshness.*` novo, >=
+`freshness_unknown.score`. `ruff check`, `ruff format --check`, `mypy` (236
+arquivos) sem problemas; `pytest` com PostgreSQL obrigatorio: 892 aprovados e
+4 ignorados (os mesmos). Mutacao: impacto negativo somente no motivo de
+localidade com score inalterado (o exemplo da chamada 6), impacto de
+localidade abaixo do neutro e impacto de publicacao abaixo do neutro, alem
+das tres penalidades parciais anteriores, todos detectados; controle sem
+alteracao sobreviveu.
+
 ## Findings
 
 | ID | Severidade | Resumo | Tratamento |
@@ -132,6 +150,7 @@ foram detectadas; um controle sem alteracao sobreviveu, como esperado.
 | F20D-005 | IMPORTANT | o modelo de referencia nao comparava empresa, descricao e referencias salariais | modelo e comparacao estendidos a empresa, descricao e uniao de referencias salariais (duplicatas e ordem da mais recente para a mais antiga), nas combinacoes e nos 400 casos aleatorios |
 | F20D-006 | IMPORTANT | sensibilidade cobria seis entradas, localidade agregada e sem verificar motivos | matriz com pais, estado, cidade e regiao separados, modalidade, senioridade, contrato, idioma, publicacao, referencias salariais, titulo, descricao e requisitos; verifica dimensoes e motivos alterados, e desconhecido sem penalidade nem risco novo (listas e textos obrigatorios nao tem estado desconhecido); reaberto na chamada 5: `>=` em relacao ao valor incompativel aceitava penalidade parcial | resultado neutro exato por campo desconhecido (mesma prioridade da base para pais, estado, modalidade, senioridade e contrato; localidade igual a da vaga sem localidade informada; idioma com o bonus configurado de idioma desconhecido; publicacao com `freshness_unknown.score`), nenhum motivo novo de risco e nenhum motivo novo com impacto negativo; teste garante uma expectativa neutra para cada campo com estado desconhecido |
 | F20D-007 | MINOR | status `REVIEW` fora do vocabulario da secao 10 | status `CHANGES_REQUESTED` |
+| F20D-008 | MINOR | `ScoreReason.impact` tem dois significados: score absoluto da dimensao em `location.compatibility` e `freshness.*` e ajuste ou pontos nos demais motivos; causa de fundo das tres rodadas de F20D-006 | `DEFERRED` (decisao do Product Owner): separar score e ajuste muda o contrato da API, o JSON persistido em `score_reasons` e o frontend; destino: proxima revisao do contrato de motivos do scorer, com nova revisao da politica (pendencia registrada no `ROADMAP.md`) |
 
 Ao tratar F20D-003, a sondagem do analisador de listas mostrou falsos
 positivos de realocacao (`No relocation required.`; em requisitos,
@@ -153,13 +172,16 @@ por clausula com negacoes configuraveis (`relocation_negation_terms`).
 ## Proxima acao
 
 Lote interrompido (secoes 7 e 14 e instrucao do Product Owner sobre defeitos
-recorrentes da mesma classe): F20D-006 reaberto em tres rodadas e orcamento
-esgotado (6 de 6). Analise arquitetural apresentada ao Product Owner:
+recorrentes da mesma classe), depois retomado por decisao do Product Owner:
+F20D-006 reaberto em tres rodadas e orcamento esgotado (6 de 6). Analise
+arquitetural apresentada ao Product Owner:
 `ScoreReason.impact` tem dois significados (score absoluto da dimensao em
 `location.compatibility` e `freshness.*`; ajuste ou pontos nos demais
 motivos), por isso a verificacao de "impacto negativo" exigiu excecao por
 categoria. Sem a excecao, o teste atual passa (21 aprovados, verificado sem
-commit). Nada foi publicado; a branch remota continua em
+commit). Chamada 7 (autorizada): revisao da correcao final de F20D-006
+(esforco `high`), a ultima do orcamento da 20D (7 de 7). Depois de `APPROVED`:
+push, CI verde e inicio da 20E. Nada foi publicado; a branch remota continua em
 `76ec3426f412c040b97a322949484c1d3af5f548`.
 
 ## Consumo

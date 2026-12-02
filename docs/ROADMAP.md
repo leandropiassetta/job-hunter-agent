@@ -34,16 +34,19 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
   Owner em 2026-11-30 para 10 chamadas na 20B e 30 no total e em 2026-12-02
-  para 11 na 20B e 31 no total, para 5 na 20C e 32 no total e para 6 na 20D
-  e 34 no total), em ordem: 20A
+  para 11 na 20B e 31 no total, para 5 na 20C e 32 no total e para 7 na 20D
+  e 35 no total), em ordem: 20A
   reconciliacao normativa; 20B API JSON e SPA (10B); 20C upload de curriculo;
   20D calibracao do matching; 20E feed automatico (10C); 20F Lever, Ashby e
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: decisao do Product Owner sobre a 20D, bloqueada apos tres
-  rodadas de F20D-006 e orcamento esgotado (6 de 6), com analise arquitetural
-  registrada; depois 20E e 20F.
+- Proxima acao: 20D, chamada 7 (revisao da correcao final de F20D-006,
+  autorizada pelo Product Owner); depois 20E e 20F.
+- Pendencia menor: F20D-008 (`DEFERRED`) do incremento
+  [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md):
+  separar score absoluto e ajuste em `ScoreReason.impact` na proxima revisao
+  do contrato de motivos do scorer, com nova revisao da politica.
 - Pendencia menor: DOC-001 (`DEFERRED`) do incremento
   [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
   a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
