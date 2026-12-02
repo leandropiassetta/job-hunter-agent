@@ -120,6 +120,16 @@ Sem desvio de decisao; registrados para revisao:
   com cache ativo, TTL zero e cache expirado antes do backoff (uma unica
   coleta e horario original), descarte em falha terminal e, no PostgreSQL,
   retry com TTL zero apos a fonte voltar a listar a vaga e downgrade guardado.
+- F20E-004 reaberto e F20E-005 (chamada 4): `retain_batch` recebe
+  `RetainSourceBatchCommand` (job, tentativa, worker e horario), bloqueia o
+  job e reutiliza `_require_live_lease` da conclusao antes de gravar; o worker
+  retem o lote tambem quando ele vem do cache, com a proveniencia remota
+  original. Testes: job iniciado pelo cache com falha transitoria, expiracao
+  do cache e fonte alterada (uma unica coleta, horario original); worker
+  vencido apos recuperacao terminal e apos nova tentativa de outro worker (sem
+  gravar nem sobrescrever); no PostgreSQL, retencao tardia bloqueada pelo lock
+  do job enquanto ele se torna terminal, sem gravar. Mutantes sem a validacao
+  de lease ou sem a retencao do cache sao detectados.
 - O worker de matching recalcula as dependencias desejadas no momento da
   execucao (como na reavaliacao); `matching_concurrency` ocorre quando elas
   mudam entre a inspecao e a gravacao, coberto por teste.

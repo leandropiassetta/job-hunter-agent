@@ -65,10 +65,14 @@ disponibilidade da publicacao nao entra nas dependencias do match.
    publicacao e uma transacao independente; o horario registrado e sempre o
    `retrieved_at` original da listagem, e publicacao com `last_observed_at`
    igual ou posterior a ele e ignorada. Cada job de sincronizacao retem, como
-   estado operacional (`source_sync_retained_batches`), o lote remoto que
-   coletou, com horario e hash originais, independentemente do TTL e do
-   expurgo do cache; o lote e descartado na transacao que torna o job
-   terminal (conclusao ou lease expirado sem retry). O retry reaplica primeiro
+   estado operacional (`source_sync_retained_batches`), o lote usado pela
+   tentativa, vindo da fonte ou do cache, sempre com a proveniencia remota
+   original (horario e hash), independentemente do TTL e do expurgo do cache.
+   A gravacao segue o protocolo de lease da conclusao: bloqueia o job e exige
+   que ele continue `running` com a mesma tentativa, o mesmo worker e lease
+   vigente; assim, recuperacao ou conclusao, que descartam o lote na
+   transacao que torna o job terminal, nunca sao seguidas por uma gravacao
+   tardia de worker vencido. O retry reaplica primeiro
    esse lote, depois o cache, e so entao consulta a fonte; o replay reaplica a
    mesma evidencia de forma idempotente, sem registrar nova consulta remota
    nem nova confirmacao de abertura. Falha ao gravar ausencia entra nos erros do lote

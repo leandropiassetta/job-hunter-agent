@@ -80,6 +80,16 @@ class CompleteSourceSyncCommand(ImmutableOperationalModel):
     error_message: str | None = Field(default=None, max_length=500)
 
 
+class RetainSourceBatchCommand(ImmutableOperationalModel):
+    """Keep the listing used by a running attempt (ADR-0027, decision 4)."""
+
+    job_id: UUID
+    attempt_id: UUID
+    worker_id: str = Field(min_length=1, max_length=200)
+    retained_at: AwareDatetime
+    batch: PublicCollectionBatch
+
+
 class CompleteSourceSyncResult(ImmutableOperationalModel):
     job: SourceSyncJob
     attempt: SourceSyncAttempt
@@ -181,7 +191,13 @@ class SourceOperationsService:
             if job is None:
                 raise OperationalConflictError("source sync job was not found")
             attempt = unit_of_work.attempts.get(command.attempt_id)
-            self._require_live_lease(job, attempt, command)
+            self._require_live_lease(
+                job,
+                attempt,
+                worker_id=command.worker_id,
+                attempt_id=command.attempt_id,
+                at=command.finished_at,
+            )
             assert attempt is not None
 
             can_retry = command.retryable_failure and job.attempt_count < job.max_attempts
@@ -365,26 +381,38 @@ class SourceOperationsService:
                 unit_of_work.commit()
         return RecoverLeasesResult(recovered_job_ids=tuple(recovered))
 
-    def retain_batch(
-        self,
-        *,
-        job_id: UUID,
-        batch: PublicCollectionBatch,
-        stored_at: AwareDatetime,
-    ) -> None:
-        """Keep a remote listing as operational state of a running job.
+    def retain_batch(self, command: RetainSourceBatchCommand) -> None:
+        """Keep the listing of a running attempt as operational state of its job.
 
-        Discarded in the transaction that makes the job terminal (completion or
-        expired lease without retry), independently of the cache TTL.
+        Written under the same job lock and lease checks as completion, so a
+        worker that lost its lease can never write after recovery or completion
+        made the job terminal and discarded the listing. A listing served from
+        the cache keeps its original remote time and hash. Discarded in the
+        transaction that makes the job terminal, independently of the cache TTL.
         """
 
+        batch = command.batch.model_copy(
+            update={"served_from_cache": False, "cache_stored_at": None}
+        )
         entry = RetainedSourceBatch(
-            job_id=job_id,
+            job_id=command.job_id,
             source_id=batch.source_id,
-            stored_at=stored_at,
+            stored_at=command.retained_at,
             batch=batch,
         )
         with self._unit_of_work_factory() as unit_of_work:
+            job = unit_of_work.jobs.get_for_update(command.job_id)
+            if job is None:
+                raise OperationalConflictError("source sync job was not found")
+            if job.source_id != batch.source_id:
+                raise OperationalConflictError("retained batch source must match its job")
+            self._require_live_lease(
+                job,
+                unit_of_work.attempts.get(command.attempt_id),
+                worker_id=command.worker_id,
+                attempt_id=command.attempt_id,
+                at=command.retained_at,
+            )
             unit_of_work.retained_batches.save(entry)
             unit_of_work.commit()
 
@@ -447,16 +475,19 @@ class SourceOperationsService:
     def _require_live_lease(
         job: SourceSyncJob,
         attempt: SourceSyncAttempt | None,
-        command: CompleteSourceSyncCommand,
+        *,
+        worker_id: str,
+        attempt_id: UUID,
+        at: AwareDatetime,
     ) -> None:
         if (
             job.status is not SyncJobStatus.RUNNING
-            or job.lease_owner != command.worker_id
-            or job.active_attempt_id != command.attempt_id
+            or job.lease_owner != worker_id
+            or job.active_attempt_id != attempt_id
             or attempt is None
         ):
             raise OperationalLeaseLostError("worker no longer owns this source sync job")
-        if job.leased_until is None or command.finished_at > job.leased_until:
+        if job.leased_until is None or at > job.leased_until:
             raise OperationalLeaseLostError("source sync job lease expired before completion")
         if attempt.outcome is not SyncAttemptOutcome.RUNNING:
             raise OperationalConflictError("source sync attempt was already completed")

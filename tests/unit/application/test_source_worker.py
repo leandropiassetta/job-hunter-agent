@@ -10,7 +10,12 @@ from pydantic import AnyHttpUrl, AwareDatetime
 
 from job_hunter.application.catalog import CatalogService, MarkPublicJobAbsentCommand
 from job_hunter.application.catalog_errors import CatalogPersistenceError
-from job_hunter.application.operations import SourceOperationsService
+from job_hunter.application.operational_errors import OperationalLeaseLostError
+from job_hunter.application.operations import (
+    ClaimSourceSyncCommand,
+    RetainSourceBatchCommand,
+    SourceOperationsService,
+)
 from job_hunter.application.public_sources import (
     PublicCollectionBatch,
     PublicJobRecord,
@@ -328,3 +333,155 @@ def test_retained_listing_is_discarded_when_the_job_fails_terminally(
     assert result.status is SourceWorkerRunStatus.FAILED
     assert result.job_id is not None
     assert operations_factory.retained_batches.get(UUID(result.job_id)) is None
+
+
+class _NoAbsenceCatalog(CatalogService):
+    """Catalog that infers no absence, so a first job can only fill the cache."""
+
+    def list_absent_public_jobs(
+        self, source_id: str, present_original_ids: frozenset[str]
+    ) -> list[str]:
+        return []
+
+
+def _seed_old_posting(
+    connector: _FictitiousConnector,
+    catalog_factory: InMemoryCatalogUnitOfWorkFactory,
+    reference_time: datetime,
+) -> None:
+    old = PublicJobRecord(
+        original_id="job-0",
+        original_url=AnyHttpUrl("https://source-a.example.test/jobs/0"),
+        payload_sha256="f" * 64,
+        artifact_sha256="f" * 64,
+        content=SourcePostingContent(
+            availability=JobAvailability.OPEN,
+            title="Vaga Antiga Ficticia",
+            company="Empresa Ficticia",
+            description="Descricao inteiramente ficticia.",
+        ),
+    )
+    seed = asyncio.run(connector.collect(retrieved_at=reference_time - timedelta(hours=1)))
+    PublicSourceSyncService(connector, CatalogService(catalog_factory)).import_batch(
+        seed.model_copy(update={"records": (old,), "response_sha256": "9" * 64})
+    )
+    connector.calls = 0
+
+
+def test_job_started_from_the_cache_retains_the_original_remote_listing(
+    reference_time: datetime,
+) -> None:
+    operations_factory = InMemoryOperationalUnitOfWorkFactory()
+    operations = SourceOperationsService(operations_factory)
+    catalog_factory = InMemoryCatalogUnitOfWorkFactory()
+    connector = _FictitiousConnector("source-a")
+    _seed_old_posting(connector, catalog_factory, reference_time)
+    runtime = _runtime("source-a", connector, cache_ttl_seconds=120)
+    clock = _MutableClock(reference_time)
+    scheduler = PublicSourceScheduler(operations)
+    scheduler.schedule(runtime, scheduled_at=clock.current)
+    filled = asyncio.run(
+        PublicSourceJobWorker(
+            operations, _NoAbsenceCatalog(catalog_factory), runtime, clock=clock
+        ).run_once(worker_id="worker-a")
+    )
+    clock.current += timedelta(seconds=60)
+    scheduler.schedule(runtime, scheduled_at=clock.current)
+    worker = PublicSourceJobWorker(
+        operations, _FlakyAbsenceCatalog(catalog_factory), runtime, clock=clock
+    )
+
+    first = asyncio.run(worker.run_once(worker_id="worker-a"))
+    clock.current += timedelta(seconds=130)
+    operations.purge_expired_cache(clock.current)
+    connector.failure = PublicSourceConnectorError("a fonte mudou")
+    retried = asyncio.run(worker.run_once(worker_id="worker-a"))
+
+    assert filled.status is SourceWorkerRunStatus.SUCCEEDED
+    assert first.served_from_cache
+    assert first.status is SourceWorkerRunStatus.RETRY_SCHEDULED
+    assert retried.status is SourceWorkerRunStatus.SUCCEEDED
+    assert retried.absent_count == 1
+    assert connector.calls == 1
+    absent = catalog_factory.catalog_repository.get_posting_by_identity(
+        CatalogScope.shared(), "source-a", "job-0"
+    )
+    assert absent is not None
+    assert absent.availability is JobAvailability.POSSIBLY_CLOSED
+    assert absent.last_observed_at == reference_time
+
+
+def _claim(operations: SourceOperationsService, worker_id: str, at: datetime) -> tuple[UUID, UUID]:
+    claimed = operations.claim(
+        ClaimSourceSyncCommand(source_id="source-a", worker_id=worker_id, claimed_at=at)
+    )
+    assert claimed is not None
+    return claimed.job.job_id, claimed.attempt.attempt_id
+
+
+def _listing(connector: _FictitiousConnector, at: datetime) -> PublicCollectionBatch:
+    return asyncio.run(connector.collect(retrieved_at=at))
+
+
+def test_stale_worker_cannot_retain_after_terminal_recovery(reference_time: datetime) -> None:
+    operations_factory = InMemoryOperationalUnitOfWorkFactory()
+    operations = SourceOperationsService(operations_factory)
+    connector = _FictitiousConnector("source-a")
+    runtime = replace(_runtime("source-a", connector), max_attempts=1)
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=reference_time)
+    job_id, attempt_id = _claim(operations, "worker-a", reference_time)
+    later = reference_time + timedelta(seconds=31)
+    operations.recover_expired_leases("source-a", later)
+
+    with pytest.raises(OperationalLeaseLostError):
+        operations.retain_batch(
+            RetainSourceBatchCommand(
+                job_id=job_id,
+                attempt_id=attempt_id,
+                worker_id="worker-a",
+                retained_at=later,
+                batch=_listing(connector, reference_time),
+            )
+        )
+
+    assert operations_factory.retained_batches.get(job_id) is None
+
+
+def test_stale_worker_cannot_overwrite_the_listing_of_a_later_attempt(
+    reference_time: datetime,
+) -> None:
+    operations_factory = InMemoryOperationalUnitOfWorkFactory()
+    operations = SourceOperationsService(operations_factory)
+    connector = _FictitiousConnector("source-a")
+    runtime = _runtime("source-a", connector)
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=reference_time)
+    job_id, stale_attempt = _claim(operations, "worker-a", reference_time)
+    recovered_at = reference_time + timedelta(seconds=31)
+    operations.recover_expired_leases("source-a", recovered_at)
+    retry_at = recovered_at + timedelta(seconds=10)
+    _, live_attempt = _claim(operations, "worker-b", retry_at)
+    live = _listing(connector, retry_at)
+    operations.retain_batch(
+        RetainSourceBatchCommand(
+            job_id=job_id,
+            attempt_id=live_attempt,
+            worker_id="worker-b",
+            retained_at=retry_at,
+            batch=live,
+        )
+    )
+
+    with pytest.raises(OperationalLeaseLostError):
+        operations.retain_batch(
+            RetainSourceBatchCommand(
+                job_id=job_id,
+                attempt_id=stale_attempt,
+                worker_id="worker-a",
+                retained_at=retry_at,
+                batch=_listing(connector, reference_time),
+            )
+        )
+
+    retained = operations_factory.retained_batches.get(job_id)
+    assert retained is not None
+    assert retained.batch == live

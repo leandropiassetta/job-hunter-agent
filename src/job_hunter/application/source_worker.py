@@ -15,6 +15,7 @@ from job_hunter.application.operational_errors import OperationalError
 from job_hunter.application.operations import (
     ClaimSourceSyncCommand,
     CompleteSourceSyncCommand,
+    RetainSourceBatchCommand,
     ScheduleSourceSyncCommand,
     ScheduleSourceSyncResult,
     SourceOperationsService,
@@ -167,19 +168,24 @@ class PublicSourceJobWorker:
                     self._runtime.cache_key,
                     self._clock(),
                 )
-            if batch is None:
-                batch = await self._runtime.connector.collect(retrieved_at=self._clock())
-                stored_at = self._clock()
+                if batch is None:
+                    batch = await self._runtime.connector.collect(retrieved_at=self._clock())
+                    self._operations.put_cached_batch(
+                        cache_key=self._runtime.cache_key,
+                        batch=batch,
+                        stored_at=self._clock(),
+                        ttl_seconds=self._runtime.cache_ttl_seconds,
+                    )
+                # Remote or cached, the listing this attempt uses is retained
+                # under the job lease before any import.
                 self._operations.retain_batch(
-                    job_id=claim.job.job_id,
-                    batch=batch,
-                    stored_at=stored_at,
-                )
-                self._operations.put_cached_batch(
-                    cache_key=self._runtime.cache_key,
-                    batch=batch,
-                    stored_at=stored_at,
-                    ttl_seconds=self._runtime.cache_ttl_seconds,
+                    RetainSourceBatchCommand(
+                        job_id=claim.job.job_id,
+                        attempt_id=claim.attempt.attempt_id,
+                        worker_id=worker_id,
+                        retained_at=self._clock(),
+                        batch=batch,
+                    )
                 )
             sync_result = PublicSourceSyncService(
                 self._runtime.connector,

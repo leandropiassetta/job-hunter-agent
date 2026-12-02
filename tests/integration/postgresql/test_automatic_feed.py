@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import threading
+import time
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -29,7 +32,12 @@ from job_hunter.application.matching_operations import (
     MatchReevaluationOperationsService,
 )
 from job_hunter.application.matching_worker import InitialMatchingScheduler
-from job_hunter.application.operations import SourceOperationsService
+from job_hunter.application.operational_errors import OperationalLeaseLostError
+from job_hunter.application.operations import (
+    ClaimSourceSyncCommand,
+    RetainSourceBatchCommand,
+    SourceOperationsService,
+)
 from job_hunter.application.profile import ProfileService
 from job_hunter.application.public_sources import (
     PublicCollectionBatch,
@@ -559,6 +567,94 @@ def test_retry_replays_the_retained_listing_with_the_cache_disabled(
     assert posting is not None
     assert posting.availability is JobAvailability.POSSIBLY_CLOSED
     assert posting.last_observed_at == listed_at
+    with postgresql_engine.connect() as connection:
+        retained = connection.execute(
+            text("SELECT count(*) FROM source_sync_retained_batches")
+        ).scalar_one()
+    assert retained == 0
+
+
+def test_late_retention_waits_for_terminal_recovery_and_never_writes(
+    postgresql_engine: Engine,
+    reference_time: datetime,
+    tmp_path: Path,
+) -> None:
+    source_path = tmp_path / "greenhouse.toml"
+    source_path.write_text(_SOURCE_TOML, encoding="utf-8")
+    (source,) = greenhouse_feed_sources(
+        [source_path],
+        allowed_root=tmp_path,
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json={"jobs": [_greenhouse_job(101)]})
+        ),
+    )
+    runtime = replace(source.load(), max_attempts=1)
+    operations = SourceOperationsService(SqlAlchemyOperationalUnitOfWorkFactory(postgresql_engine))
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=reference_time)
+    claimed = operations.claim(
+        ClaimSourceSyncCommand(
+            source_id=runtime.source_id, worker_id="worker-a", claimed_at=reference_time
+        )
+    )
+    assert claimed is not None
+    listing = asyncio.run(runtime.connector.collect(retrieved_at=reference_time))
+    outcome: list[BaseException | None] = []
+
+    def late_retention() -> None:
+        try:
+            operations.retain_batch(
+                RetainSourceBatchCommand(
+                    job_id=claimed.job.job_id,
+                    attempt_id=claimed.attempt.attempt_id,
+                    worker_id="worker-a",
+                    retained_at=reference_time + timedelta(seconds=1),
+                    batch=listing,
+                )
+            )
+            outcome.append(None)
+        except BaseException as error:  # noqa: BLE001 - asserted below
+            outcome.append(error)
+
+    with postgresql_engine.connect() as holder:
+        transaction = holder.begin()
+        holder.execute(
+            text("SELECT 1 FROM source_sync_jobs WHERE job_id = :job_id FOR UPDATE"),
+            {"job_id": claimed.job.job_id},
+        )
+        thread = threading.Thread(target=late_retention)
+        thread.start()
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            with postgresql_engine.connect() as probe:
+                waiting = probe.execute(
+                    text(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE wait_event_type = 'Lock' AND datname = current_database()"
+                    )
+                ).scalar_one()
+            if waiting:
+                break
+            time.sleep(0.05)
+        assert waiting, "the late retention must wait for the job lock"
+        # What recovery does under the same lock: the job becomes terminal and
+        # its retained listing is discarded.
+        holder.execute(
+            text(
+                "UPDATE source_sync_jobs SET status = 'failed', lease_owner = NULL, "
+                "leased_until = NULL, active_attempt_id = NULL, completed_at = :at, "
+                "updated_at = :at, last_error_code = 'lease_expired' WHERE job_id = :job_id"
+            ),
+            {"job_id": claimed.job.job_id, "at": reference_time + timedelta(seconds=61)},
+        )
+        holder.execute(
+            text("DELETE FROM source_sync_retained_batches WHERE job_id = :job_id"),
+            {"job_id": claimed.job.job_id},
+        )
+        transaction.commit()
+    thread.join(timeout=10)
+
+    assert len(outcome) == 1
+    assert isinstance(outcome[0], OperationalLeaseLostError)
     with postgresql_engine.connect() as connection:
         retained = connection.execute(
             text("SELECT count(*) FROM source_sync_retained_batches")
