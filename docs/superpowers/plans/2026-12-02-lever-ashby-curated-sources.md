@@ -158,6 +158,16 @@ Sem desvio de decisao; registrados para revisao:
   `collection_deadline_exceeded`, e a configuracao exige lease maior que o
   dobro do timeout, de modo que a coleta termina antes do lease e nenhum outro
   worker recupera o job durante a paginacao.
+- F20F-008 reaberto (chamada 6): o prazo da coleta passou para o worker, que
+  conhece o lease reivindicado. `PublicSourceJobWorker` calcula o corte como
+  metade do lease depois do claim (`leased_until - lease_seconds / 2`, pelo
+  relogio do worker), falha na hora com `collection_deadline_exceeded`
+  retryable e sem requisicao remota se o corte ja passou, e limita
+  `connector.collect` ao tempo restante para os tres conectores. O prazo
+  interno da Lever continua como defesa adicional. Testes no nivel do worker:
+  consulta lenta entre claim e coleta impede a coleta; fonte lenta e cortada
+  no orcamento restante; o mutante com prazo relativo ao inicio da coleta e
+  detectado.
 - Os testes concorrentes no PostgreSQL seguram o lock numa transacao externa,
   iniciam os escritores em ordem e exigem que todos esperem; mutantes sem o
   lock das chaves, sem o lock da ausencia ou sem a releitura bloqueada da

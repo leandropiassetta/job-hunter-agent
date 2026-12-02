@@ -1,6 +1,7 @@
 """Worker tests covering cache provenance and source failure isolation."""
 
 import asyncio
+import time
 from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -52,13 +53,17 @@ class _FictitiousConnector:
         source_id: str,
         *,
         failure: PublicSourceConnectorError | None = None,
+        delay_seconds: float = 0.0,
     ) -> None:
         self.source_id = source_id
         self.failure = failure
+        self.delay_seconds = delay_seconds
         self.calls = 0
 
     async def collect(self, *, retrieved_at: AwareDatetime) -> PublicCollectionBatch:
         self.calls += 1
+        if self.delay_seconds:
+            await asyncio.sleep(self.delay_seconds)
         if self.failure is not None:
             raise self.failure
         return PublicCollectionBatch(
@@ -486,3 +491,67 @@ def test_stale_worker_cannot_overwrite_the_listing_of_a_later_attempt(
     retained = operations_factory.retained_batches.get(job_id)
     assert retained is not None
     assert retained.batch == live
+
+
+class _SlowLookupOperations(SourceOperationsService):
+    """Time passes between the claim and the collection (slow cache lookup)."""
+
+    def __init__(
+        self,
+        factory: InMemoryOperationalUnitOfWorkFactory,
+        clock: _MutableClock,
+        advance: timedelta,
+    ) -> None:
+        super().__init__(factory)
+        self._clock = clock
+        self._advance = advance
+
+    def get_cached_batch(self, cache_key: str, now: AwareDatetime) -> PublicCollectionBatch | None:
+        self._clock.current += self._advance
+        return super().get_cached_batch(cache_key, now)
+
+
+def _deadline_setup(
+    reference_time: datetime, advance: timedelta, delay_seconds: float
+) -> tuple[PublicSourceJobWorker, _FictitiousConnector, InMemoryOperationalUnitOfWorkFactory]:
+    factory = InMemoryOperationalUnitOfWorkFactory()
+    clock = _MutableClock(reference_time)
+    operations = _SlowLookupOperations(factory, clock, advance)
+    connector = _FictitiousConnector("source-a", delay_seconds=delay_seconds)
+    runtime = _runtime("source-a", connector, cache_ttl_seconds=0)
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=clock.current)
+    worker = PublicSourceJobWorker(
+        operations, CatalogService(InMemoryCatalogUnitOfWorkFactory()), runtime, clock=clock
+    )
+    return worker, connector, factory
+
+
+def test_collection_never_starts_after_the_lease_cutoff(reference_time: datetime) -> None:
+    """The cutoff is anchored on the claimed lease, not on the collection start."""
+
+    # lease 30 s: cutoff at claim + 15 s; the lookup already took 18 s.
+    worker, connector, factory = _deadline_setup(reference_time, timedelta(seconds=18), 0.0)
+
+    result = asyncio.run(worker.run_once(worker_id="worker-a"))
+
+    assert result.status is SourceWorkerRunStatus.RETRY_SCHEDULED
+    assert result.error_code == "collection_deadline_exceeded"
+    assert connector.calls == 0
+    assert result.job_id is not None
+    (attempt,) = factory.attempts.list_for_job(UUID(result.job_id))
+    assert not attempt.remote_requested
+
+
+def test_slow_collection_is_cut_at_the_remaining_lease_budget(reference_time: datetime) -> None:
+    # 14.8 s of the 15 s budget are spent before collecting; the source is slow.
+    worker, connector, _ = _deadline_setup(
+        reference_time, timedelta(seconds=14, milliseconds=800), 5.0
+    )
+    started = time.monotonic()
+
+    result = asyncio.run(worker.run_once(worker_id="worker-a"))
+
+    assert time.monotonic() - started < 2.0
+    assert result.status is SourceWorkerRunStatus.RETRY_SCHEDULED
+    assert result.error_code == "collection_deadline_exceeded"
+    assert connector.calls == 1

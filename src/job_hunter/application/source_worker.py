@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
@@ -21,11 +22,13 @@ from job_hunter.application.operations import (
     SourceOperationsService,
 )
 from job_hunter.application.public_sources import (
+    PublicCollectionBatch,
     PublicSourceConnector,
     PublicSourceConnectorError,
     PublicSourceSyncService,
 )
 from job_hunter.domain.models import DomainModel
+from job_hunter.domain.operations import SourceSyncJob
 
 
 def utc_now() -> datetime:
@@ -45,6 +48,18 @@ class PublicSourceRuntime:
     jitter_seconds: int
     lease_seconds: int
     connector: PublicSourceConnector
+
+
+class CollectionDeadlineError(PublicSourceConnectorError):
+    """The claimed lease leaves no safe time to collect; always retryable."""
+
+    def __init__(self, *, remote_requested: bool) -> None:
+        super().__init__(
+            "source collection exceeded the lease cutoff",
+            code="collection_deadline_exceeded",
+            retryable=True,
+        )
+        self.remote_requested = remote_requested
 
 
 class SourceWorkerRunStatus(StrEnum):
@@ -169,7 +184,7 @@ class PublicSourceJobWorker:
                     self._clock(),
                 )
                 if batch is None:
-                    batch = await self._runtime.connector.collect(retrieved_at=self._clock())
+                    batch = await self._collect_within_lease(claim.job)
                     self._operations.put_cached_batch(
                         cache_key=self._runtime.cache_key,
                         batch=batch,
@@ -266,6 +281,27 @@ class PublicSourceJobWorker:
             error_code=error_code,
         )
 
+    async def _collect_within_lease(self, job: SourceSyncJob) -> PublicCollectionBatch:
+        """Collect only inside the lease that was actually claimed.
+
+        The cutoff is half of the lease after the claim, leaving the other half
+        to import and complete; leases are not renewed, so a collection that
+        could outlive the lease is stopped instead of racing a recovery by
+        another worker (ADR-0028, F20F-008).
+        """
+
+        if job.leased_until is None:
+            raise CollectionDeadlineError(remote_requested=False)
+        cutoff = job.leased_until - timedelta(seconds=job.lease_seconds / 2)
+        remaining = (cutoff - self._clock()).total_seconds()
+        if remaining <= 0:
+            raise CollectionDeadlineError(remote_requested=False)
+        try:
+            async with asyncio.timeout(remaining):
+                return await self._runtime.connector.collect(retrieved_at=self._clock())
+        except TimeoutError as error:
+            raise CollectionDeadlineError(remote_requested=True) from error
+
     def _complete_connector_failure(
         self,
         job_id: UUID,
@@ -276,13 +312,16 @@ class PublicSourceJobWorker:
         *,
         recovered_leases: int,
     ) -> SourceWorkerRunResult:
+        remote_requested = not (
+            isinstance(error, CollectionDeadlineError) and not error.remote_requested
+        )
         completed = self._operations.complete(
             CompleteSourceSyncCommand(
                 job_id=job_id,
                 attempt_id=attempt_id,
                 worker_id=worker_id,
                 finished_at=self._clock(),
-                remote_requested=True,
+                remote_requested=remote_requested,
                 remote_succeeded=False,
                 served_from_cache=False,
                 data_changed=False,
@@ -298,7 +337,7 @@ class PublicSourceJobWorker:
             completed.retry_scheduled,
             failed=completed.job.status.value == "failed",
             recovered_leases=recovered_leases,
-            remote_requested=True,
+            remote_requested=remote_requested,
             error_count=1,
             error_code=error.code,
         )
