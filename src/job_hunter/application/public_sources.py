@@ -94,6 +94,28 @@ class PublicSourceBatchCacheEntry(ImmutablePublicSourceModel):
         return self
 
 
+class RetainedSourceBatch(ImmutablePublicSourceModel):
+    """Remote listing kept as operational state of one job until it ends.
+
+    ADR-0027, decision 4: a retry replays this exact listing (original time and
+    hash) regardless of the recreatable cache, so absence evidence survives a
+    disabled or expired cache.
+    """
+
+    job_id: UUID
+    source_id: str = Field(min_length=1, max_length=100)
+    stored_at: AwareDatetime
+    batch: PublicCollectionBatch
+
+    @model_validator(mode="after")
+    def valid_retained_batch(self) -> RetainedSourceBatch:
+        if self.batch.source_id != self.source_id:
+            raise ValueError("retained batch source must match its job source")
+        if self.batch.served_from_cache:
+            raise ValueError("a retained batch must preserve its original remote origin")
+        return self
+
+
 class PublicSourceConnector(Protocol):
     async def collect(self, *, retrieved_at: AwareDatetime) -> PublicCollectionBatch: ...
 

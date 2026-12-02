@@ -55,8 +55,9 @@ abaixo protegem comportamentos ja implementados e valem em qualquer etapa.
   matching inicial usa a mesma fila (causa `not_evaluated`, sem avaliacao
   anterior), cotas por usuario limitam o trabalho e falhas ficam isoladas por
   fonte e usuario. Ausencia so e inferida de listagem remota completa, como
-  observacao imutavel `possibly_closed`; o replay do mesmo lote em cache nunca
-  e registrado como nova consulta remota.
+  observacao imutavel `possibly_closed`; o lote remoto fica retido por job ate
+  o estado terminal, e seu replay nunca e registrado como nova consulta
+  remota.
 - Operacoes privadas usam principal autenticado e uma porta de autenticacao
   substituivel. O bearer local permanece restrito a desenvolvimento e nao e
   autenticacao SaaS.

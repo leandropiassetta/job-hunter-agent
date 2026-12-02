@@ -64,11 +64,14 @@ disponibilidade da publicacao nao entra nas dependencias do match.
    oportunidade (`updated_at`), sem alterar `last_confirmed_open_at`. Cada
    publicacao e uma transacao independente; o horario registrado e sempre o
    `retrieved_at` original da listagem, e publicacao com `last_observed_at`
-   igual ou posterior a ele e ignorada. O cache preserva o lote remoto
-   original (horario e hash); o replay desse mesmo lote, por exemplo no retry
-   apos falha transitoria ao gravar uma ausencia, reaplica a mesma evidencia
-   de forma idempotente, sem registrar nova consulta remota nem nova
-   confirmacao de abertura. Falha ao gravar ausencia entra nos erros do lote
+   igual ou posterior a ele e ignorada. Cada job de sincronizacao retem, como
+   estado operacional (`source_sync_retained_batches`), o lote remoto que
+   coletou, com horario e hash originais, independentemente do TTL e do
+   expurgo do cache; o lote e descartado na transacao que torna o job
+   terminal (conclusao ou lease expirado sem retry). O retry reaplica primeiro
+   esse lote, depois o cache, e so entao consulta a fonte; o replay reaplica a
+   mesma evidencia de forma idempotente, sem registrar nova consulta remota
+   nem nova confirmacao de abertura. Falha ao gravar ausencia entra nos erros do lote
    e, se transitoria, agenda retry pelo mecanismo existente; o job nao conclui
    com sucesso antes de a ausencia ser gravada ou de a publicacao deixar de
    ser elegivel. Ausencia nunca vira `closed`
@@ -121,6 +124,9 @@ disponibilidade da publicacao nao entra nas dependencias do match.
 
 ## Consequencias
 
+- Uma migration cria `source_sync_retained_batches` (por job, com cascade na
+  exclusao do job); o rollback recusa-se a executar enquanto houver lote
+  retido, sem alterar dados.
 - Uma migration torna `previous_evaluation_id` anulavel nos jobs de matching,
   amplia as causas permitidas em jobs e tentativas e exige a coerencia entre
   causa `not_evaluated` e avaliacao anterior nula; o rollback recusa-se a

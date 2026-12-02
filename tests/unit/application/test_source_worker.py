@@ -1,8 +1,11 @@
 """Worker tests covering cache provenance and source failure isolation."""
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timedelta
+from uuid import UUID
 
+import pytest
 from pydantic import AnyHttpUrl, AwareDatetime
 
 from job_hunter.application.catalog import CatalogService, MarkPublicJobAbsentCommand
@@ -82,13 +85,15 @@ class _FictitiousConnector:
 def _runtime(
     source_id: str,
     connector: _FictitiousConnector,
+    *,
+    cache_ttl_seconds: int = 120,
 ) -> PublicSourceRuntime:
     suffix = "1" if source_id.endswith("a") else "2"
     return PublicSourceRuntime(
         source_id=source_id,
         source_config_sha256=suffix * 64,
         cache_key=("d" if suffix == "1" else "e") * 64,
-        cache_ttl_seconds=120,
+        cache_ttl_seconds=cache_ttl_seconds,
         poll_interval_seconds=60,
         max_attempts=3,
         base_backoff_seconds=10,
@@ -213,8 +218,15 @@ class _FlakyAbsenceCatalog(CatalogService):
         return super().mark_public_job_absent(command)
 
 
-def test_transient_absence_failure_retries_from_the_cached_remote_listing(
+@pytest.mark.parametrize(
+    ("cache_ttl_seconds", "retry_delay_seconds"),
+    [(120, 10), (0, 10), (5, 10)],
+    ids=["cache-alive", "cache-disabled", "cache-expired-before-retry"],
+)
+def test_transient_absence_failure_retries_from_the_job_retained_listing(
     reference_time: datetime,
+    cache_ttl_seconds: int,
+    retry_delay_seconds: int,
 ) -> None:
     operations_factory = InMemoryOperationalUnitOfWorkFactory()
     operations = SourceOperationsService(operations_factory)
@@ -237,7 +249,7 @@ def test_transient_absence_failure_retries_from_the_cached_remote_listing(
         previous.model_copy(update={"records": (old_record,), "response_sha256": "9" * 64})
     )
     connector.calls = 0
-    runtime = _runtime("source-a", connector)
+    runtime = _runtime("source-a", connector, cache_ttl_seconds=cache_ttl_seconds)
     clock = _MutableClock(reference_time)
     worker = PublicSourceJobWorker(
         operations,
@@ -248,7 +260,11 @@ def test_transient_absence_failure_retries_from_the_cached_remote_listing(
     PublicSourceScheduler(operations).schedule(runtime, scheduled_at=clock.current)
 
     first = asyncio.run(worker.run_once(worker_id="worker-a"))
-    clock.current += timedelta(seconds=10)
+    assert first.job_id is not None
+    retained = operations_factory.retained_batches.get(UUID(first.job_id))
+    assert retained is not None
+    clock.current += timedelta(seconds=retry_delay_seconds)
+    operations.purge_expired_cache(clock.current)
     retried = asyncio.run(worker.run_once(worker_id="worker-a"))
 
     assert first.status is SourceWorkerRunStatus.RETRY_SCHEDULED
@@ -272,3 +288,43 @@ def test_transient_absence_failure_retries_from_the_cached_remote_listing(
     assert state.last_remote_success_at == reference_time
     assert state.last_data_change_at == reference_time
     assert state.last_cache_hit_at == clock.current
+    # The job reached a terminal state, so its retained listing is discarded.
+    assert operations_factory.retained_batches.get(UUID(first.job_id)) is None
+
+
+def test_retained_listing_is_discarded_when_the_job_fails_terminally(
+    reference_time: datetime,
+) -> None:
+    operations_factory = InMemoryOperationalUnitOfWorkFactory()
+    operations = SourceOperationsService(operations_factory)
+    catalog_factory = InMemoryCatalogUnitOfWorkFactory()
+    connector = _FictitiousConnector("source-a")
+    runtime = replace(_runtime("source-a", connector, cache_ttl_seconds=0), max_attempts=1)
+    clock = _MutableClock(reference_time)
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=clock.current)
+    old = PublicJobRecord(
+        original_id="job-0",
+        original_url=AnyHttpUrl("https://source-a.example.test/jobs/0"),
+        payload_sha256="f" * 64,
+        artifact_sha256="f" * 64,
+        content=SourcePostingContent(
+            availability=JobAvailability.OPEN,
+            title="Vaga Antiga Ficticia",
+            company="Empresa Ficticia",
+            description="Descricao inteiramente ficticia.",
+        ),
+    )
+    seed = asyncio.run(connector.collect(retrieved_at=reference_time - timedelta(hours=1)))
+    PublicSourceSyncService(connector, CatalogService(catalog_factory)).import_batch(
+        seed.model_copy(update={"records": (old,), "response_sha256": "9" * 64})
+    )
+
+    result = asyncio.run(
+        PublicSourceJobWorker(
+            operations, _FlakyAbsenceCatalog(catalog_factory), runtime, clock=clock
+        ).run_once(worker_id="worker-a")
+    )
+
+    assert result.status is SourceWorkerRunStatus.FAILED
+    assert result.job_id is not None
+    assert operations_factory.retained_batches.get(UUID(result.job_id)) is None

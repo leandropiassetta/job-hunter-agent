@@ -16,6 +16,7 @@ from job_hunter.application.operational_uow import OperationalUnitOfWorkFactory
 from job_hunter.application.public_sources import (
     PublicCollectionBatch,
     PublicSourceBatchCacheEntry,
+    RetainedSourceBatch,
 )
 from job_hunter.domain.catalog import SourceSyncState
 from job_hunter.domain.models import DomainModel
@@ -255,6 +256,8 @@ class SourceOperationsService:
             unit_of_work.attempts.save(completed_attempt)
             unit_of_work.jobs.save(updated_job)
             unit_of_work.states.save(state)
+            if not can_retry:
+                unit_of_work.retained_batches.delete(job.job_id)
             unit_of_work.commit()
             return CompleteSourceSyncResult(
                 job=updated_job,
@@ -355,10 +358,46 @@ class SourceOperationsService:
                 unit_of_work.attempts.save(completed_attempt)
                 unit_of_work.jobs.save(updated_job)
                 unit_of_work.states.save(state)
+                if not can_retry:
+                    unit_of_work.retained_batches.delete(job.job_id)
                 recovered.append(job.job_id)
             if recovered:
                 unit_of_work.commit()
         return RecoverLeasesResult(recovered_job_ids=tuple(recovered))
+
+    def retain_batch(
+        self,
+        *,
+        job_id: UUID,
+        batch: PublicCollectionBatch,
+        stored_at: AwareDatetime,
+    ) -> None:
+        """Keep a remote listing as operational state of a running job.
+
+        Discarded in the transaction that makes the job terminal (completion or
+        expired lease without retry), independently of the cache TTL.
+        """
+
+        entry = RetainedSourceBatch(
+            job_id=job_id,
+            source_id=batch.source_id,
+            stored_at=stored_at,
+            batch=batch,
+        )
+        with self._unit_of_work_factory() as unit_of_work:
+            unit_of_work.retained_batches.save(entry)
+            unit_of_work.commit()
+
+    def get_retained_batch(self, job_id: UUID) -> PublicCollectionBatch | None:
+        """Replay of the job's own remote listing; never a new remote query."""
+
+        with self._unit_of_work_factory() as unit_of_work:
+            entry = unit_of_work.retained_batches.get(job_id)
+        if entry is None:
+            return None
+        return entry.batch.model_copy(
+            update={"served_from_cache": True, "cache_stored_at": entry.stored_at}
+        )
 
     def get_cached_batch(
         self,

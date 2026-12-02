@@ -112,6 +112,14 @@ Sem desvio de decisao; registrados para revisao:
   obteve o lote (`_last_data_change_at` em `operations.py`), sem nova consulta
   remota. Antes, um retry pelo cache que criasse registros violava o
   invariante; o teste do worker cobre o caso.
+- F20E-004 (chamada 3): o lote remoto de cada job fica retido como estado
+  operacional (`RetainedSourceBatch`, tabela `source_sync_retained_batches`,
+  migration `20261202_0011`) ate o job ficar terminal, descartado por
+  `SourceOperationsService.complete` e `recover_expired_leases` na mesma
+  transacao; o worker usa o lote retido, depois o cache, depois a fonte. Testes
+  com cache ativo, TTL zero e cache expirado antes do backoff (uma unica
+  coleta e horario original), descarte em falha terminal e, no PostgreSQL,
+  retry com TTL zero apos a fonte voltar a listar a vaga e downgrade guardado.
 - O worker de matching recalcula as dependencias desejadas no momento da
   execucao (como na reavaliacao); `matching_concurrency` ocorre quando elas
   mudam entre a inspecao e a gravacao, coberto por teste.

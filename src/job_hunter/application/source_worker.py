@@ -159,16 +159,26 @@ class PublicSourceJobWorker:
             )
 
         try:
-            batch = self._operations.get_cached_batch(
-                self._runtime.cache_key,
-                self._clock(),
-            )
+            # ADR-0027, decision 4: a retry replays the job's own remote listing
+            # before the recreatable cache or a new remote query.
+            batch = self._operations.get_retained_batch(claim.job.job_id)
+            if batch is None:
+                batch = self._operations.get_cached_batch(
+                    self._runtime.cache_key,
+                    self._clock(),
+                )
             if batch is None:
                 batch = await self._runtime.connector.collect(retrieved_at=self._clock())
+                stored_at = self._clock()
+                self._operations.retain_batch(
+                    job_id=claim.job.job_id,
+                    batch=batch,
+                    stored_at=stored_at,
+                )
                 self._operations.put_cached_batch(
                     cache_key=self._runtime.cache_key,
                     batch=batch,
-                    stored_at=self._clock(),
+                    stored_at=stored_at,
                     ttl_seconds=self._runtime.cache_ttl_seconds,
                 )
             sync_result = PublicSourceSyncService(

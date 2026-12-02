@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -16,7 +17,8 @@ from pydantic import AnyHttpUrl
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
-from job_hunter.application.catalog import CatalogService
+from job_hunter.application.catalog import CatalogService, MarkPublicJobAbsentCommand
+from job_hunter.application.catalog_errors import CatalogPersistenceError
 from job_hunter.application.dashboard import DashboardFilters
 from job_hunter.application.feed import InitialMatchingCandidate, InitialMatchingCursor
 from job_hunter.application.matching import EvaluateOpportunityCommand, MatchingService
@@ -27,12 +29,18 @@ from job_hunter.application.matching_operations import (
     MatchReevaluationOperationsService,
 )
 from job_hunter.application.matching_worker import InitialMatchingScheduler
+from job_hunter.application.operations import SourceOperationsService
 from job_hunter.application.profile import ProfileService
 from job_hunter.application.public_sources import (
     PublicCollectionBatch,
     PublicCollectionError,
     PublicJobRecord,
     PublicSourceSyncService,
+)
+from job_hunter.application.source_worker import (
+    PublicSourceJobWorker,
+    PublicSourceScheduler,
+    SourceWorkerRunStatus,
 )
 from job_hunter.config.feed_models import FeedWorkerConfig
 from job_hunter.config.matching_operations_models import MatchingOperationsConfig
@@ -464,7 +472,7 @@ def test_initial_job_shape_is_enforced_and_downgrade_is_guarded(
         ).one()
         revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
     assert remaining == (["not_evaluated"], None)
-    assert revision == "20261202_0010"
+    assert revision == "20261202_0011"
 
     with postgresql_engine.begin() as connection:
         connection.execute(text("TRUNCATE TABLE matching_reevaluation_jobs CASCADE"))
@@ -478,3 +486,81 @@ def test_initial_job_shape_is_enforced_and_downgrade_is_guarded(
             )
         ).scalar_one()
     assert nullable == "NO"
+
+
+class _FlakyAbsenceCatalog(CatalogService):
+    def __init__(self, engine: Engine) -> None:
+        super().__init__(SqlAlchemyCatalogUnitOfWorkFactory(engine))
+        self.failures = 1
+
+    def mark_public_job_absent(self, command: MarkPublicJobAbsentCommand) -> bool:
+        if self.failures:
+            self.failures -= 1
+            raise CatalogPersistenceError("falha transitoria ficticia")
+        return super().mark_public_job_absent(command)
+
+
+def test_retry_replays_the_retained_listing_with_the_cache_disabled(
+    postgresql_engine: Engine,
+    migrations: Config,
+    reference_time: datetime,
+    tmp_path: Path,
+) -> None:
+    source_path = tmp_path / "greenhouse.toml"
+    source_path.write_text(_SOURCE_TOML, encoding="utf-8")
+    listed = [101, 102]
+    calls: list[int] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(200, json={"jobs": [_greenhouse_job(job) for job in listed]})
+
+    (source,) = greenhouse_feed_sources(
+        [source_path], allowed_root=tmp_path, transport=httpx.MockTransport(handle)
+    )
+    runtime = source.load()
+    assert runtime.cache_ttl_seconds == 0
+    operations = SourceOperationsService(SqlAlchemyOperationalUnitOfWorkFactory(postgresql_engine))
+    clock = _Clock(reference_time)
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=clock.value)
+    asyncio.run(
+        PublicSourceJobWorker(
+            operations,
+            CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(postgresql_engine)),
+            runtime,
+            clock=clock,
+        ).run_once(worker_id="worker-ficticio")
+    )
+    listed.remove(102)
+    clock.value += timedelta(minutes=2)
+    listed_at = clock.value
+    PublicSourceScheduler(operations).schedule(runtime, scheduled_at=clock.value)
+    worker = PublicSourceJobWorker(
+        operations, _FlakyAbsenceCatalog(postgresql_engine), runtime, clock=clock
+    )
+
+    failed = asyncio.run(worker.run_once(worker_id="worker-ficticio"))
+    with pytest.raises(RuntimeError, match="no data was changed"):
+        command.downgrade(migrations, "20261202_0010")
+    listed.append(102)  # a new remote query would now see the posting again
+    clock.value += timedelta(seconds=30)
+    retried = asyncio.run(worker.run_once(worker_id="worker-ficticio"))
+
+    assert failed.status is SourceWorkerRunStatus.RETRY_SCHEDULED
+    assert retried.status is SourceWorkerRunStatus.SUCCEEDED
+    assert retried.served_from_cache
+    assert not retried.remote_requested
+    assert retried.absent_count == 1
+    assert len(calls) == 2
+    with SqlAlchemyCatalogUnitOfWorkFactory(postgresql_engine)() as unit_of_work:
+        posting = unit_of_work.catalog.get_posting_by_identity(
+            CatalogScope.shared(), "greenhouse-empresa-ficticia", "102"
+        )
+    assert posting is not None
+    assert posting.availability is JobAvailability.POSSIBLY_CLOSED
+    assert posting.last_observed_at == listed_at
+    with postgresql_engine.connect() as connection:
+        retained = connection.execute(
+            text("SELECT count(*) FROM source_sync_retained_batches")
+        ).scalar_one()
+    assert retained == 0

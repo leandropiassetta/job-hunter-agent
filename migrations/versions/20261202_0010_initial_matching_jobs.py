@@ -16,6 +16,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "20261202_0010"
 down_revision: str | None = "20261202_0009"
@@ -53,7 +54,7 @@ def upgrade() -> None:
     op.alter_column(
         _JOB_TABLE,
         "previous_evaluation_id",
-        existing_type=sa.dialects.postgresql.UUID(as_uuid=True),
+        existing_type=postgresql.UUID(as_uuid=True),
         nullable=True,
     )
     _replace_cause_checks(_CURRENT_CAUSES)
@@ -86,6 +87,6 @@ def downgrade() -> None:
     op.alter_column(
         _JOB_TABLE,
         "previous_evaluation_id",
-        existing_type=sa.dialects.postgresql.UUID(as_uuid=True),
+        existing_type=postgresql.UUID(as_uuid=True),
         nullable=False,
     )
