@@ -28,6 +28,11 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
   Product Owner decidiu retomar com novo ledger (`ledger-missao-22b-r2`,
   `prior_calls` 1) e ampliou o limite da 22B de 4 para 5 chamadas, repondo a
   reserva.
+- 2026-12-03 (Missao 22): a chamada 3 falhou antes de revisar
+  (`PROCESS_FAILED`: limite de uso da conta do Codex, liberado as 19:10
+  locais). O Product Owner decidiu repetir a revisao do candidato depois desse
+  horario com novo ledger (`ledger-missao-22b-r3`, `prior_calls` 3) e ampliou
+  o limite da 22B de 5 para 6 chamadas.
 - Gatilhos de revisao do plano (secao 5 do workflow): dados pessoais no
   rascunho e mudanca na forma de gravar evidencia de competencia.
 
@@ -246,7 +251,8 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 |---|---|---|---|
 | 1 (plano) | `bbcfba487807b8145b698eff88fd80506deceaff..5add84aa90ab52a9a872d6685bf64a7f832f0f7b` | `gpt-5.6-sol`, `high` | `WORKTREE_CHANGED`: o executor criou arquivos na worktree durante a chamada; veredito descartado pela ferramenta e chamada consumida. A resposta bruta foi lida somente como informacao e seus cinco pontos (F22B-001 a F22B-005) foram adotados neste plano. O candidato 5add84a nao foi publicado e saiu do historico local |
 | 2 (plano) | `11f1e9e09a2e2209a6784937f814049ee8926d9f..c0d6722655c1787c83808bd3a83f4626657e405b` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22B-001 a F22B-005 contemplados, modulos puros sem defeito material; F22B-006 (`IMPORTANT`); ledger `ledger-missao-22b-r2`; restam candidato, delta e reserva (limite 5) |
-| 3 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-22b-r2` |
+| 3 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..6babec3038b8197fc5d8b6f7c715e594dda823f1` | `gpt-5.6-sol`, `high` | `PROCESS_FAILED` em 4 s (limite de uso da conta do Codex), sem parecer; chamada consumida; ledger `ledger-missao-22b-r2` |
+| 4 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente apos 19:10; ledger `ledger-missao-22b-r3`; restam delta e reserva (limite 6) |
 
 ## Findings
 
@@ -268,4 +274,4 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 ## Proxima acao
 
-Revisao do candidato pelo Codex (chamada 3 de 5).
+Revisao do candidato pelo Codex (chamada 4 de 6), depois das 19:10 locais.

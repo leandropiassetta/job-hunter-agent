@@ -49,13 +49,15 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 22B em revisao do candidato pelo Codex (chamada 3 de 5), com o plano revisado
-  (chamada 2 de 5; a chamada 1 foi perdida por `WORKTREE_CHANGED`); a 22A esta concluida
+- Proxima acao: 22B em revisao do candidato pelo Codex (chamada 4 de 6, depois
+  do limite de uso da conta do Codex que fez a chamada 3 falhar), com o plano
+  revisado (chamada 2; a chamada 1 foi perdida por `WORKTREE_CHANGED`); a 22A esta concluida
   (aprovada, publicada, CI verde). Ambas
   ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
   autorizadas pelo Product Owner em 2026-12-03 (Missao 22) com rascunho somente
   em memoria, ate 3 chamadas ao Codex na 22A e ate 4 na 22B (ampliado pelo
-  Product Owner em 2026-12-03 para 5, repondo a chamada perdida), push e CI apos
+  Product Owner em 2026-12-03 para 5, repondo a chamada perdida, e para 6
+  depois da falha por limite de uso), push e CI apos
   `APPROVED`. Em 2026-12-03, depois da 22A, o Product Owner autorizou uma
   consulta unica ao IBGE para o catalogo local de UFs e municipios e a 22C
   depois da 22B aprovada e com CI verde, com o orcamento do plano (ate 4
