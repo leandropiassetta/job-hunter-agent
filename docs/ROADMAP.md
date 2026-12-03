@@ -32,8 +32,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   pontual de UI/UX decorrente do uso real. A intervencao nao muda a sequencia
   do produto; a 10E e retomada em seguida (ver Etapa 10E).
 - Registro ativo:
-  [work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md)
-  (ponto de interrupcao da 10E, feedback e proposta de UI/UX); ultimo
+  [work/2026-12-03-ux-22a-visual-language.md](work/2026-12-03-ux-22a-visual-language.md)
+  (22A); contexto da intervencao e ponto de interrupcao da 10E em
+  [work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md); ultimo
   incremento concluido:
   [work/2026-12-02-lever-ashby-curated-sources.md](work/2026-12-02-lever-ashby-curated-sources.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
@@ -47,10 +48,11 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: autorizacao do Product Owner sobre o plano final de UI/UX
-  ([22A, 22B e 22C](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md):
-  escopo, politica do rascunho e orcamento de revisao). Depois da implementacao
-  aprovada,
+- Proxima acao: 22A em implementacao, depois 22B
+  ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
+  autorizadas pelo Product Owner em 2026-12-03 (Missao 22) com rascunho somente
+  em memoria, ate 3 chamadas ao Codex na 22A e ate 4 na 22B, push e CI apos
+  `APPROVED`; a 22C nao foi autorizada. Depois da implementacao aprovada,
   revisao pelo Codex, publicacao e CI verde, retomar a 10E pelo roteiro
   "Retomada apos a intervencao de UI/UX". O lote da Missao 20 terminou; a
   Missao 21 nao autoriza incrementos funcionais novos nem ultrapassa o gate

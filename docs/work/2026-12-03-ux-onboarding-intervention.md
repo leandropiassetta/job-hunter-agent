@@ -1,6 +1,6 @@
 # Intervencao de UI/UX durante o aceite 10E (Missao 21)
 
-- Status: `PLANNING` (plano final 22A, 22B e 22C aguardando autorizacao do Product Owner)
+- Status: `PLANNING` concluido; execucao autorizada (22A e 22B) nos registros proprios
 - Branch: `agent/saas-mvp`
 - Base: `f8f18f60066d91814a56b82f7de51989448787d9` (20F publicada com CI verde)
 - Candidato atual: nenhum (sem codigo alterado)
@@ -142,8 +142,9 @@ registros do piloto (todos em `config/local/`, fora do Git); ADRs, regras do
 
 ## Proxima acao
 
-Aguardar a autorizacao do Product Owner sobre o plano final (escopo 22A e 22B
-ou 22A, 22B e 22C, politica do rascunho e orcamento de revisao). Com
-autorizacao, seguir o `docs/ENGINEERING_WORKFLOW.md` (revisao do plano quando
+Autorizado pelo Product Owner em 2026-12-03 (Missao 22): 22A e 22B, rascunho
+somente em memoria com aviso ao sair, ate 3 chamadas na 22A e ate 4 na 22B;
+22C nao autorizada. Execucao nos registros
+[22A](2026-12-03-ux-22a-visual-language.md) e 22B (a criar). Em seguida, seguir o `docs/ENGINEERING_WORKFLOW.md` (revisao do plano quando
 houver gatilho, candidato, Codex, push e CI) e entao retomar a 10E conforme o
 ROADMAP.
