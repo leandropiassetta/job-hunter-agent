@@ -47,8 +47,10 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: decisao do Product Owner sobre a proposta de UI/UX (Onda 1 e
-  as quatro decisoes do registro ativo). Depois da implementacao aprovada,
+- Proxima acao: autorizacao do Product Owner sobre o plano final de UI/UX
+  ([22A, 22B e 22C](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md):
+  escopo, politica do rascunho e orcamento de revisao). Depois da implementacao
+  aprovada,
   revisao pelo Codex, publicacao e CI verde, retomar a 10E pelo roteiro
   "Retomada apos a intervencao de UI/UX". O lote da Missao 20 terminou; a
   Missao 21 nao autoriza incrementos funcionais novos nem ultrapassa o gate
@@ -1015,7 +1017,7 @@ proprios; nenhum e antecipado.
 |---|---|
 | Descoberta autonoma de fontes | Descoberta real de fontes (ADR-0023, D11); descoberta nunca aprova fonte |
 | Aprendizado operacional de estrategias de busca | Etapa 12 (memoria operacional versionada, validada por replay ou shadow mode) |
-| Aprendizado de relevancia profissional | Evolucao posterior (calibracao com dados reais), a partir do feedback registrado no piloto |
+| Aprendizado de relevancia profissional | Evolucao posterior (calibracao com dados reais), a partir do feedback registrado no piloto e de um feedback explicito por vaga (relevante, parcialmente relevante ou irrelevante, com motivos), separado de interesse e de resultado de candidatura; requisito futuro, sem aprendizado automatico |
 | Aprendizado com resultados de candidaturas | Acompanhamento manual de processos (D5) e Evolucao posterior |
 | Inteligencia semantica | Etapa 11 (porta de IA em shadow mode) |
 | Personalizacao de curriculos | Etapa 13, somente com fatos validados |

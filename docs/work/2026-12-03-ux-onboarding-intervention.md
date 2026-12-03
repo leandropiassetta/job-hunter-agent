@@ -1,6 +1,6 @@
 # Intervencao de UI/UX durante o aceite 10E (Missao 21)
 
-- Status: `PLANNING` (proposta de UI/UX aguardando aprovacao do Product Owner)
+- Status: `PLANNING` (plano final 22A, 22B e 22C aguardando autorizacao do Product Owner)
 - Branch: `agent/saas-mvp`
 - Base: `f8f18f60066d91814a56b82f7de51989448787d9` (20F publicada com CI verde)
 - Candidato atual: nenhum (sem codigo alterado)
@@ -108,6 +108,31 @@ interface, zero id interno fora de "detalhes tecnicos", rascunho preservado
 entre etapas, WCAG 2.2 AA nos dois temas, 360 a 1440 px sem rolagem
 horizontal, contratos, matching e seguranca inalterados na Onda 1.
 
+## Parecer independente (Missao 22, 2026-12-03)
+
+O Product Owner obteve um parecer independente sobre o HTML do prototipo,
+executado em Chromium com Playwright. Direcao visual, navegacao lateral e
+onboarding em tres etapas aprovados; correcoes obrigatorias: nao assumir
+experiencia profissional ao adicionar competencia; eliminar contradicao entre
+resumo e evidencias (o prototipo dizia "Go usado no trabalho" no resumo e
+tratava Go como estudo no detalhe); derivar explicacoes da mesma fonte, sem
+fatos novos; preservar dados ao voltar e avancar; nao afirmar rascunho
+persistido quando so existe em memoria (o prototipo afirmava); avaliar
+recuperacao segura do rascunho; corrigir corte no mobile; acessibilidade,
+contraste e teclado; preservar CSP sem fontes remotas; manter todas as acoes
+existentes funcionando; preservar campos nao exibidos. Dashboard prioriza
+recomendadas, vagas novas desde a ultima consulta, datas de publicacao e de
+descoberta diferenciadas, justificativas compreensiveis, acesso a vaga
+original e estado real de monitoramento e avaliacoes; indicadores sem suporte
+no backend vao para a 22C, sem contagem ou progresso simulado; grupos de
+localidade pela fonte canonica. Feedback explicito de relevancia registrado
+como requisito futuro, sem aprendizado automatico.
+
+Plano final com as correcoes:
+[2026-12-03-ux-onboarding-dashboard.md](../superpowers/plans/2026-12-03-ux-onboarding-dashboard.md).
+Na proposta anterior, as Ondas 1, 2 e 3 correspondem agora a 22A e 22B
+(somente frontend), 22C (leituras novas na API) e itens fora do escopo.
+
 ## Preservado
 
 Banco do piloto, banco anterior, copia de seguranca anterior as migrations,
@@ -117,7 +142,8 @@ registros do piloto (todos em `config/local/`, fora do Git); ADRs, regras do
 
 ## Proxima acao
 
-Aguardar a decisao do Product Owner sobre a proposta. Com aprovacao, escrever o
-plano da Onda aprovada em `docs/superpowers/plans/`, seguir o
-`docs/ENGINEERING_WORKFLOW.md` (revisao do plano quando houver gatilho,
-candidato, Codex, push e CI) e entao retomar a 10E conforme o ROADMAP.
+Aguardar a autorizacao do Product Owner sobre o plano final (escopo 22A e 22B
+ou 22A, 22B e 22C, politica do rascunho e orcamento de revisao). Com
+autorizacao, seguir o `docs/ENGINEERING_WORKFLOW.md` (revisao do plano quando
+houver gatilho, candidato, Codex, push e CI) e entao retomar a 10E conforme o
+ROADMAP.
