@@ -1,20 +1,55 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiClient, ApiError, UnauthorizedError, authMode } from "./api";
 import { AuthScreen } from "./components/AuthScreen";
+import { Icon, type IconName } from "./components/Icon";
 import { JobForm } from "./components/JobForm";
 import { Opportunities } from "./components/Opportunities";
 import { ProfileForm } from "./components/ProfileForm";
+import { Settings } from "./components/Settings";
 import { consumeAuthError, revokeSession } from "./flows";
-import type { AuthMode, Session } from "./types";
+import type { AuthMode, Decision, Session } from "./types";
 
-type View = "opportunities" | "profile" | "import";
+type View = "opportunities" | "saved" | "interested" | "import" | "profile" | "settings";
 export type Notify = (message: string, tone?: "info" | "error") => void;
 
-const VIEWS: Array<[View, string]> = [
-  ["opportunities", "Oportunidades"],
-  ["profile", "Perfil e preferencias"],
-  ["import", "Importar vaga"],
+interface NavItem {
+  view: View;
+  title: string;
+  icon: IconName;
+}
+
+// Only destinations the API already supports; future areas stay out of the menu.
+const NAV_GROUPS: Array<[string, NavItem[]]> = [
+  [
+    "Vagas",
+    [
+      { view: "opportunities", title: "Oportunidades", icon: "jobs" },
+      { view: "saved", title: "Salvas", icon: "saved" },
+      { view: "interested", title: "Tenho interesse", icon: "interested" },
+      { view: "import", title: "Importar vaga", icon: "add" },
+    ],
+  ],
+  [
+    "Você",
+    [
+      { view: "profile", title: "Perfil", icon: "user" },
+      { view: "settings", title: "Configurações", icon: "settings" },
+    ],
+  ],
 ];
+
+const DECISION_VIEWS: Partial<Record<View, { decision: Decision; title: string; empty: string }>> = {
+  saved: {
+    decision: "saved",
+    title: "Salvas",
+    empty: "Use “Salvar” no detalhe de uma vaga para guardá-la aqui.",
+  },
+  interested: {
+    decision: "interested",
+    title: "Tenho interesse",
+    empty: "Use “Tenho interesse” no detalhe de uma vaga para encontrá-la aqui.",
+  },
+};
 
 export function App() {
   const [mode, setMode] = useState<AuthMode | null>(null);
@@ -51,7 +86,7 @@ export function App() {
         setView("profile");
       } else if (error instanceof UnauthorizedError) {
         setClient(null);
-        if (candidate.mode === "local") setAuthError("Token invalido.");
+        if (candidate.mode === "local") setAuthError("Token inválido.");
       } else {
         setAuthError(error instanceof Error ? error.message : "Falha ao conectar.");
       }
@@ -90,7 +125,7 @@ export function App() {
       if (error instanceof UnauthorizedError) {
         setClient(null);
         setSession(null);
-        notify("Sessao encerrada. Entre novamente.", "error");
+        notify("Sessão encerrada. Entre novamente.", "error");
         return;
       }
       notify(error instanceof Error ? error.message : "Falha inesperada.", "error");
@@ -100,7 +135,7 @@ export function App() {
 
   const signOut = async () => {
     if (client?.mode === "oidc" && (await revokeSession(client)) === "failed") {
-      notify("Nao foi possivel encerrar a sessao no servidor. Tente novamente.", "error");
+      notify("Não foi possível encerrar a sessão no servidor. Tente novamente.", "error");
       return;
     }
     setClient(null);
@@ -112,7 +147,7 @@ export function App() {
     return (
       <main className="center-screen">
         <div className="panel" role="alert">
-          <h1>Job Hunter indisponivel</h1>
+          <h1>Job Hunter indisponível</h1>
           <p>{bootError}</p>
           <button
             type="button"
@@ -146,87 +181,102 @@ export function App() {
   }
 
   const profileReady = session?.active_resume_version != null;
+  const decisionView = DECISION_VIEWS[view];
+  const go = (next: View) => {
+    setSelected(null);
+    setView(next);
+  };
 
   return (
-    <>
+    <div className="shell">
       <a className="skip-link" href="#main">
-        Ir para o conteudo
+        Ir para o conteúdo
       </a>
-      <header className="app-header">
-        <div>
+      <aside className="sidebar">
+        <div className="side-brand">
           <p className="product-name">Job Hunter</p>
-          <p className="product-context">
-            {session
-              ? `${session.display_name} | Curriculo v${session.active_resume_version ?? "-"} | Preferencias v${session.active_preference_version ?? "-"}`
-              : "Perfil ainda nao criado"}
-          </p>
+          <p className="product-context">{session ? session.display_name : "Perfil ainda não criado"}</p>
         </div>
-        <nav aria-label="Secoes" className="main-nav">
-          {VIEWS.map(([value, title]) => (
-            <button
-              key={value}
-              type="button"
-              className="nav-button"
-              aria-current={view === value ? "page" : undefined}
-              onClick={() => setView(value)}
-            >
-              {title}
-            </button>
+        <nav aria-label="Seções" className="side-nav">
+          {NAV_GROUPS.map(([group, items]) => (
+            <div key={group} style={{ display: "contents" }}>
+              <p className="side-group" aria-hidden="true">
+                {group}
+              </p>
+              {items.map((item) => (
+                <button
+                  key={item.view}
+                  type="button"
+                  className="side-link"
+                  aria-current={view === item.view ? "page" : undefined}
+                  onClick={() => go(item.view)}
+                >
+                  <Icon name={item.icon} />
+                  <span>{item.title}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
-        <button type="button" className="button button-on-dark" onClick={() => void signOut()}>
-          {client.mode === "oidc" ? "Sair" : "Trocar token"}
-        </button>
-      </header>
+      </aside>
 
-      <div
-        className={`status-message ${message?.tone === "error" ? "status-error" : ""}`}
-        role="status"
-        aria-live="polite"
-      >
-        {message?.text}
+      <div className="main-area">
+        <div
+          className={`status-message ${message?.tone === "error" ? "status-error" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          {message?.text}
+        </div>
+
+        <main id="main" tabIndex={-1}>
+          {!profileReady && view !== "profile" && view !== "settings" && (
+            <div className="notice">
+              Crie seu perfil para que as vagas possam ser avaliadas.{" "}
+              <button type="button" className="link-button" onClick={() => go("profile")}>
+                Abrir perfil
+              </button>
+            </div>
+          )}
+          {(view === "opportunities" || decisionView) && (
+            <Opportunities
+              key={view}
+              client={client}
+              title={decisionView?.title ?? "Oportunidades"}
+              decision={decisionView?.decision ?? null}
+              emptyHint={decisionView?.empty ?? null}
+              selected={selected}
+              onSelect={setSelected}
+              notify={notify}
+              onError={handleError}
+            />
+          )}
+          {view === "profile" && (
+            <ProfileForm
+              client={client}
+              session={session}
+              notify={notify}
+              onError={handleError}
+              onSaved={() => void refreshSession()}
+            />
+          )}
+          {view === "import" && (
+            <JobForm
+              client={client}
+              profileReady={profileReady}
+              notify={notify}
+              onError={handleError}
+              onImported={(id) => {
+                setView("opportunities");
+                setSelected(id);
+              }}
+            />
+          )}
+          {view === "settings" && mode && (
+            <Settings mode={client.mode} session={session} onSignOut={() => void signOut()} />
+          )}
+        </main>
       </div>
-
-      <main id="main" tabIndex={-1}>
-        {!profileReady && view !== "profile" && (
-          <div className="notice">
-            Crie seu perfil para que as vagas possam ser avaliadas.{" "}
-            <button type="button" className="link-button" onClick={() => setView("profile")}>
-              Abrir perfil
-            </button>
-          </div>
-        )}
-        {view === "opportunities" && (
-          <Opportunities
-            client={client}
-            selected={selected}
-            onSelect={setSelected}
-            notify={notify}
-            onError={handleError}
-          />
-        )}
-        {view === "profile" && (
-          <ProfileForm
-            client={client}
-            session={session}
-            notify={notify}
-            onError={handleError}
-            onSaved={() => void refreshSession()}
-          />
-        )}
-        {view === "import" && (
-          <JobForm
-            client={client}
-            profileReady={profileReady}
-            notify={notify}
-            onError={handleError}
-            onImported={(id) => {
-              setSelected(id);
-              setView("opportunities");
-            }}
-          />
-        )}
-      </main>
-    </>
+    </div>
   );
 }

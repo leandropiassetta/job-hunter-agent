@@ -3,22 +3,43 @@ import type { ApiClient } from "../api";
 import type { Notify } from "../App";
 import { Field } from "./Field";
 import { AVAILABILITIES, DECISIONS, dateText, label, locationText } from "../labels";
-import type { Filters, OpportunitySummary } from "../types";
+import type { Decision, Filters, OpportunitySummary } from "../types";
 import { OpportunityDetailPane } from "./OpportunityDetail";
 
 interface Props {
   client: ApiClient;
+  title: string;
+  /** Fixed personal decision of this view (Salvas, Tenho interesse), or null. */
+  decision: Decision | null;
+  emptyHint: string | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
   notify: Notify;
   onError: (error: unknown) => void;
 }
 
-const NO_FILTERS: Filters = { search: "", decision: "", availability: "" };
+function initialFilters(decision: Decision | null): Filters {
+  return { search: "", decision: decision ?? "", availability: "" };
+}
 
-export function Opportunities({ client, selected, onSelect, notify, onError }: Props) {
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [applied, setApplied] = useState<Filters>(NO_FILTERS);
+function recommendationClass(value: OpportunitySummary["recommendation"]): string {
+  if (value === "recommended") return "tag tag-recommended";
+  if (value === "review_required") return "tag tag-review";
+  return "tag";
+}
+
+export function Opportunities({
+  client,
+  title,
+  decision,
+  emptyHint,
+  selected,
+  onSelect,
+  notify,
+  onError,
+}: Props) {
+  const [filters, setFilters] = useState<Filters>(() => initialFilters(decision));
+  const [applied, setApplied] = useState<Filters>(() => initialFilters(decision));
   const [items, setItems] = useState<OpportunitySummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,32 +82,50 @@ export function Opportunities({ client, selected, onSelect, notify, onError }: P
 
   return (
     <div className="opportunities">
+      <header className="page-header">
+        <div>
+          <h1 id="list-title">{title}</h1>
+          <p>Ordenadas pela aderência ao seu perfil e pela atualização mais recente.</p>
+        </div>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => setRevision((value) => value + 1)}
+        >
+          Atualizar lista
+        </button>
+      </header>
+
       <form className="toolbar" role="search" onSubmit={submit} aria-label="Filtrar oportunidades">
         <label className="field search-field">
-<span>Buscar</span>
+          <span>Buscar</span>
           <input
             type="search"
-            placeholder="Cargo, empresa ou descricao"
+            placeholder="Cargo, empresa ou descrição"
             maxLength={200}
             value={filters.search}
             onChange={(event) => setFilters({ ...filters, search: event.target.value })}
           />
         </label>
-        <Field label="Decisao">
-          <select
-            value={filters.decision}
-            onChange={(event) =>
-              setFilters({ ...filters, decision: event.target.value as Filters["decision"] })
-            }
-          >
-            <option value="">Todas</option>
-            {DECISIONS.map((value) => (
-              <option key={value} value={value}>
-                {label(value)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {decision === null ? (
+          <Field label="Minha decisão">
+            <select
+              value={filters.decision}
+              onChange={(event) =>
+                setFilters({ ...filters, decision: event.target.value as Filters["decision"] })
+              }
+            >
+              <option value="">Todas</option>
+              {DECISIONS.map((value) => (
+                <option key={value} value={value}>
+                  {label(value)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <span aria-hidden="true" />
+        )}
         <Field label="Disponibilidade">
           <select
             value={filters.availability}
@@ -106,44 +145,28 @@ export function Opportunities({ client, selected, onSelect, notify, onError }: P
           </select>
         </Field>
         <button type="submit" className="button button-primary">
-          Filtrar
+          Aplicar filtros
         </button>
       </form>
 
-      <section className="summary-band" aria-label="Resumo da lista">
-        <div>
-          <strong>{items.length}</strong>
-          <span>exibidas</span>
-        </div>
-        <div>
-          <strong>{evaluated}</strong>
-          <span>avaliadas</span>
-        </div>
-        <div>
-          <strong>{appliedCount}</strong>
-          <span>com candidatura</span>
-        </div>
+      <section className="summary-band" aria-label="Resumo das vagas carregadas">
+        <span>
+          Nesta lista: <strong>{items.length}</strong> {items.length === 1 ? "vaga" : "vagas"}
+        </span>
+        <span>
+          <strong>{evaluated}</strong> {evaluated === 1 ? "avaliada" : "avaliadas"}
+        </span>
+        <span>
+          <strong>{appliedCount}</strong> com candidatura registrada
+        </span>
       </section>
 
       <div className="workspace">
         <section className="opportunity-list" aria-labelledby="list-title">
-          <div className="section-heading">
-            <div>
-              <h1 id="list-title">Oportunidades</h1>
-              <p>Ordenadas por aderencia e atualizacao</p>
-            </div>
-            <button
-              type="button"
-              className="button button-quiet"
-              onClick={() => setRevision((value) => value + 1)}
-            >
-              Atualizar
-            </button>
-          </div>
           <div className="rows" aria-busy={loading} aria-live="polite">
             {error && (
               <div className="empty-list" role="alert">
-                <p className="empty-title">Nao foi possivel carregar</p>
+                <p className="empty-title">Não foi possível carregar as vagas</p>
                 <p>{error}</p>
                 <button
                   type="button"
@@ -154,11 +177,23 @@ export function Opportunities({ client, selected, onSelect, notify, onError }: P
                 </button>
               </div>
             )}
-            {!error && loading && items.length === 0 && <p className="muted">Carregando...</p>}
+            {!error &&
+              loading &&
+              items.length === 0 &&
+              [0, 1, 2].map((index) => (
+                <div className="skeleton-row" key={index} aria-hidden="true">
+                  <div className="skeleton" style={{ width: "60%" }} />
+                  <div className="skeleton" style={{ width: "40%" }} />
+                  <div className="skeleton" style={{ width: "80%" }} />
+                </div>
+              ))}
+            {!error && loading && items.length === 0 && (
+              <p className="muted">Carregando vagas…</p>
+            )}
             {!error && !loading && items.length === 0 && (
               <div className="empty-list">
-                <p className="empty-title">Nenhuma oportunidade encontrada</p>
-                <p>Importe uma vaga ou ajuste os filtros.</p>
+                <p className="empty-title">Nenhuma vaga encontrada</p>
+                <p>{emptyHint ?? "Ajuste os filtros ou importe uma vaga."}</p>
               </div>
             )}
             {items.map((item) => (
@@ -174,28 +209,34 @@ export function Opportunities({ client, selected, onSelect, notify, onError }: P
                   <div className="row-company">{item.company}</div>
                   <div className="row-meta">
                     <span>{locationText(item)}</span>
-                    <span>{label(item.work_mode)}</span>
-                    <span>{label(item.seniority)}</span>
-                    <span>
-                      {item.source_published_at
-                        ? `Publicada em ${dateText(item.source_published_at)}`
-                        : `Encontrada em ${dateText(item.first_discovered_at)}`}
-                    </span>
+                    {item.work_mode !== "unknown" && <span>{label(item.work_mode)}</span>}
+                    {item.seniority !== "unknown" && <span>{label(item.seniority)}</span>}
+                  </div>
+                  <div className="row-dates">
+                    {item.source_published_at && (
+                      <span>Publicada em {dateText(item.source_published_at)}</span>
+                    )}
+                    <span>Descoberta em {dateText(item.first_discovered_at)}</span>
                   </div>
                   <div className="row-tags">
-                    <span className="tag">{label(item.decision)}</span>
-                    {item.applied && <span className="tag tag-applied">Candidatura registrada</span>}
-                    {item.recommendation && (
-                      <span className="tag">{label(item.recommendation)}</span>
+                    {item.recommendation && item.recommendation !== "unassessed" && (
+                      <span className={recommendationClass(item.recommendation)}>
+                        {label(item.recommendation)}
+                      </span>
                     )}
+                    {item.decision !== "new" && <span className="tag">{label(item.decision)}</span>}
+                    {item.applied && <span className="tag tag-applied">Candidatura registrada</span>}
                     {item.human_review_required && (
-                      <span className="tag tag-review">Revisao humana</span>
+                      <span className="tag tag-review">Pede revisão humana</span>
+                    )}
+                    {(item.availability === "closed" || item.availability === "possibly_closed") && (
+                      <span className="tag tag-closed">{label(item.availability)}</span>
                     )}
                   </div>
                 </div>
                 <div className="score">
-                  <strong>{item.overall_score === null ? "--" : Math.round(item.overall_score)}</strong>
-                  <span>{item.overall_score === null ? "nao avaliada" : "aderencia"}</span>
+                  <strong>{item.overall_score === null ? "–" : Math.round(item.overall_score)}</strong>
+                  <span>{item.overall_score === null ? "não avaliada" : "aderência"}</span>
                 </div>
               </button>
             ))}
@@ -207,12 +248,12 @@ export function Opportunities({ client, selected, onSelect, notify, onError }: P
               disabled={loading}
               onClick={() => void load(true, cursor)}
             >
-              {loading ? "Carregando..." : "Carregar mais"}
+              {loading ? "Carregando…" : "Carregar mais vagas"}
             </button>
           )}
         </section>
 
-        <aside className="detail-pane" aria-label="Detalhes da oportunidade">
+        <aside className="detail-pane" aria-label="Detalhes da vaga">
           {selected ? (
             <OpportunityDetailPane
               key={selected}
@@ -225,8 +266,8 @@ export function Opportunities({ client, selected, onSelect, notify, onError }: P
             />
           ) : (
             <div className="empty-detail">
-              <p className="empty-title">Selecione uma oportunidade</p>
-              <p>A analise, as lacunas e o historico aparecem aqui.</p>
+              <p className="empty-title">Selecione uma vaga</p>
+              <p>A análise, os pontos de atenção e o histórico aparecem aqui.</p>
             </div>
           )}
         </aside>

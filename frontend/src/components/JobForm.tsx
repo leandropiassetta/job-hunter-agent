@@ -48,7 +48,7 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
     event.preventDefault();
     setError(null);
     if (!form.title.trim() || !form.company.trim() || !form.description.trim()) {
-      setError("Titulo, empresa e descricao sao obrigatorios.");
+      setError("Título, empresa e descrição são obrigatórios.");
       return;
     }
     setBusy(true);
@@ -92,8 +92,9 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
         <div>
           <h1>Importar vaga</h1>
           <p>
-            Cole o conteudo de uma vaga. A importacao e privada; campos nao informados ficam como
-            desconhecidos e nao contam como incompatibilidade.
+            Cole o conteúdo de uma vaga que você encontrou fora das fontes monitoradas. A
+            importação é privada; campos não informados ficam como desconhecidos e não contam
+            como incompatibilidade.
           </p>
         </div>
       </div>
@@ -101,11 +102,15 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
         <legend>Dados da vaga</legend>
         <div className="grid-2">
           <label className="field">
-<span>Titulo *</span>
+<span>
+              Título <span className="required">obrigatório</span>
+            </span>
             <input required value={form.title} onChange={(event) => update({ title: event.target.value })} />
           </label>
           <label className="field">
-            <span>Empresa *</span>
+            <span>
+              Empresa <span className="required">obrigatório</span>
+            </span>
             <input
               required
               value={form.company}
@@ -113,7 +118,9 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
             />
           </label>
           <label className="field">
-            <span>URL original (opcional)</span>
+            <span>
+              Link da vaga original <span className="optional">opcional</span>
+            </span>
             <input
               type="url"
               inputMode="url"
@@ -122,14 +129,18 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
             />
           </label>
           <label className="field">
-            <span>Idioma da vaga (ex.: pt-BR, en)</span>
+            <span>
+              Idioma da vaga <span className="optional">opcional, ex.: pt-BR, en</span>
+            </span>
             <input
               value={form.jobLanguage}
               onChange={(event) => update({ jobLanguage: event.target.value })}
             />
           </label>
           <label className="field">
-            <span>Pais (codigo ISO)</span>
+            <span>
+              País <span className="optional">opcional, sigla de 2 letras: BR</span>
+            </span>
             <input
               maxLength={2}
               value={form.countryCode}
@@ -137,7 +148,9 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
             />
           </label>
           <label className="field">
-            <span>Estado (sigla)</span>
+            <span>
+              Estado <span className="optional">opcional, sigla: SC</span>
+            </span>
             <input
               maxLength={3}
               value={form.stateCode}
@@ -145,7 +158,9 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
             />
           </label>
           <label className="field">
-            <span>Cidade</span>
+            <span>
+              Cidade <span className="optional">opcional</span>
+            </span>
             <input value={form.city} onChange={(event) => update({ city: event.target.value })} />
           </label>
           <Select
@@ -155,7 +170,7 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
             onChange={(value) => update({ workMode: value as WorkMode })}
           />
           <Select
-            title="Contrato"
+            title="Contratação"
             value={form.contractType}
             options={CONTRACT_TYPES}
             onChange={(value) => update({ contractType: value as ContractType })}
@@ -174,7 +189,9 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
           />
         </div>
         <label className="field">
-          <span>Descricao *</span>
+          <span>
+            Descrição <span className="required">obrigatório</span>
+          </span>
           <textarea
             required
             rows={10}
@@ -183,7 +200,9 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
           />
         </label>
         <label className="field">
-          <span>Requisitos (um por linha)</span>
+          <span>
+            Requisitos <span className="optional">opcional, um por linha</span>
+          </span>
           <textarea
             rows={6}
             value={form.requirements}
@@ -198,7 +217,7 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
       )}
       <div className="form-actions">
         <button type="submit" className="button button-primary" disabled={busy}>
-          {busy ? "Importando..." : profileReady ? "Importar e avaliar" : "Importar"}
+          {busy ? "Importando…" : profileReady ? "Importar e avaliar" : "Importar"}
         </button>
       </div>
     </form>

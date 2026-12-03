@@ -37,7 +37,7 @@ export function ResumeUpload({ client, currentText, onUse, onError }: Props) {
       setPreview(await client.extractResumeText(request));
     } catch (error) {
       if (error instanceof UnauthorizedError) onError(error);
-      setMessage(error instanceof Error ? error.message : "Falha ao extrair o texto.");
+      setMessage(error instanceof Error ? error.message : "Não foi possível extrair o texto.");
     } finally {
       setBusy(false);
     }
@@ -47,19 +47,21 @@ export function ResumeUpload({ client, currentText, onUse, onError }: Props) {
     if (!preview) return;
     if (
       currentText.trim() &&
-      !window.confirm("Substituir o texto atual do curriculo pelo texto extraido?")
+      !window.confirm("Substituir o texto atual do currículo pelo texto extraído?")
     ) {
       return;
     }
     onUse(preview.text);
     setPreview(null);
-    setMessage("Texto aplicado ao curriculo. Confira, corrija e salve o perfil.");
+    setMessage("Texto aplicado ao currículo. Confira, corrija e salve o perfil.");
   };
 
   return (
     <div className="resume-upload">
       <label className="field">
-        <span>Enviar curriculo (PDF ou DOCX)</span>
+        <span>
+          Enviar currículo <span className="optional">PDF ou DOCX, até 2 MB</span>
+        </span>
         <input
           type="file"
           accept={RESUME_FILE_ACCEPT}
@@ -68,18 +70,21 @@ export function ResumeUpload({ client, currentText, onUse, onError }: Props) {
           aria-describedby="resume-upload-help"
         />
         <small id="resume-upload-help">
-          O texto e extraido localmente, sem IA. Confira e corrija o texto antes de salvar. O
-          arquivo nao e guardado.
+          O texto é extraído nesta máquina, sem IA. Confira e corrija o texto antes de salvar. O
+          arquivo não é guardado.
         </small>
       </label>
-      {busy && <p role="status">Extraindo o texto...</p>}
+      {busy && <p role="status">Extraindo o texto…</p>}
       {message && <p role="status">{message}</p>}
       {preview && (
         <div className="resume-preview">
           <label className="field">
             <span>
-              Texto extraido ({preview.media_type === "application/pdf" ? "PDF" : "DOCX"}
-              {preview.page_count !== null ? `, ${preview.page_count} pagina(s)` : ""})
+              Texto extraído ({preview.media_type === "application/pdf" ? "PDF" : "DOCX"}
+              {preview.page_count !== null
+                ? `, ${preview.page_count} ${preview.page_count === 1 ? "página" : "páginas"}`
+                : ""}
+              )
             </span>
             <textarea readOnly rows={8} value={preview.text} />
           </label>

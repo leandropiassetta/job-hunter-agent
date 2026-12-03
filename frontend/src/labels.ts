@@ -1,20 +1,20 @@
 const LABELS: Record<string, string> = {
   remote: "Remoto",
-  hybrid: "Hibrido",
+  hybrid: "Híbrido",
   onsite: "Presencial",
-  unknown: "Desconhecido",
-  junior: "Junior",
+  unknown: "Não informado",
+  junior: "Júnior",
   mid: "Pleno",
-  senior: "Senior",
+  senior: "Sênior",
   specialist: "Especialista",
   tech_lead: "Tech Lead",
   clt: "CLT",
   pj: "PJ",
   contract: "Contrato",
   full_time: "Tempo integral",
-  part_time: "Meio periodo",
-  internship: "Estagio",
-  temporary: "Temporario",
+  part_time: "Meio período",
+  internship: "Estágio",
+  temporary: "Temporário",
   new: "Nova",
   saved: "Salva",
   interested: "Tenho interesse",
@@ -22,30 +22,30 @@ const LABELS: Record<string, string> = {
   open: "Aberta",
   closed: "Encerrada",
   possibly_closed: "Possivelmente encerrada",
-  unavailable: "Indisponivel",
+  unavailable: "Indisponível",
   very_high: "Muito alta",
   high: "Alta",
-  medium: "Media",
+  medium: "Média",
   low: "Baixa",
   very_low: "Muito baixa",
-  unassessed: "Nao avaliada",
+  unassessed: "Não avaliada",
   recommended: "Candidatura recomendada",
-  review_required: "Revisao humana necessaria",
+  review_required: "Revisar antes de se candidatar",
   low_priority: "Baixa prioridade",
-  not_recommended: "Nao recomendada",
-  professional: "Experiencia profissional",
+  not_recommended: "Não recomendada",
+  professional: "Experiência profissional",
   project: "Projeto",
-  education: "Formacao",
+  education: "Formação",
   study: "Estudo",
-  validated_statement: "Declaracao validada",
+  validated_statement: "Declaração validada",
   HIGH: "alta",
-  MEDIUM: "media",
+  MEDIUM: "média",
   LOW: "baixa",
   UNKNOWN: "desconhecida",
 };
 
 export function label(value: string | null | undefined): string {
-  if (!value) return "Nao informado";
+  if (!value) return "Não informado";
   return LABELS[value] ?? value;
 }
 
@@ -73,7 +73,7 @@ export const AVAILABILITIES = ["open", "unknown", "possibly_closed", "closed", "
 export const DECISIONS = ["new", "saved", "interested", "ignored"] as const;
 
 export function dateText(value: string | null | undefined): string {
-  if (!value) return "Data nao informada";
+  if (!value) return "Data não informada";
   return new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
     month: "short",
@@ -81,13 +81,28 @@ export function dateText(value: string | null | undefined): string {
   }).format(new Date(value));
 }
 
+const COUNTRY_NAMES = new Intl.DisplayNames(["pt-BR"], { type: "region" });
+
+/** Country name in Portuguese from an ISO code, never the code itself when known. */
+export function countryName(code: string | null | undefined): string | null {
+  if (!code) return null;
+  try {
+    return COUNTRY_NAMES.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 export function locationText(item: {
   city?: string | null;
   region?: string | null;
   country_code?: string | null;
 }): string {
-  const parts = [item.city, item.region, item.country_code].filter(Boolean);
-  return parts.length ? parts.join(", ") : "Local nao informado";
+  const country = countryName(item.country_code);
+  const parts = [item.city, item.region, country].filter(
+    (part, index, all): part is string => Boolean(part) && all.indexOf(part) === index,
+  );
+  return parts.length ? parts.join(", ") : "Local não informado";
 }
 
 export function splitList(value: string): string[] {

@@ -48,7 +48,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         if (error instanceof ApiError && error.status === 404) {
           setDraft(emptyDraft(session?.display_name ?? ""));
         } else {
-          setLoadError(error instanceof Error ? error.message : "Falha ao carregar o perfil.");
+          setLoadError(error instanceof Error ? error.message : "Não foi possível carregar o perfil.");
           onError(error);
         }
       });
@@ -68,7 +68,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
   if (!draft) {
     return (
       <section className="panel" aria-busy="true">
-        <p className="muted">Carregando perfil...</p>
+        <p className="muted">Carregando perfil…</p>
       </section>
     );
   }
@@ -80,7 +80,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
     event.preventDefault();
     setFormError(null);
     if (!draft.candidateName.trim()) {
-      setFormError("Informe o nome no curriculo.");
+      setFormError("Informe seu nome como aparece no currículo.");
       return;
     }
     const incomplete = draft.experiences.find(
@@ -89,7 +89,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         (!experience.employer.trim() || !experience.role.trim() || !experience.startYear),
     );
     if (incomplete) {
-      setFormError("Cada experiencia precisa de empresa, cargo e ano de inicio.");
+      setFormError("Cada experiência precisa de empresa, cargo e ano de início.");
       return;
     }
     setSaving(true);
@@ -101,12 +101,12 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
       setExists(true);
       notify(
         result.resume_created || result.preference_created
-          ? `Perfil salvo: curriculo v${result.resume_version}, preferencias v${result.preference_version}.`
-          : "Nenhuma mudanca: o perfil ativo ja tem este conteudo.",
+          ? "Perfil salvo. As vagas serão avaliadas com o novo perfil no próximo ciclo do feed."
+          : "Nada mudou: o perfil salvo já tem este conteúdo.",
       );
       onSaved();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Falha ao salvar.");
+      setFormError(error instanceof Error ? error.message : "Não foi possível salvar.");
       onError(error);
     } finally {
       setSaving(false);
@@ -117,19 +117,19 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
     <form className="profile-form" onSubmit={(event) => void submit(event)} noValidate>
       <div className="section-heading">
         <div>
-          <h1>Perfil e preferencias</h1>
+          <h1>Perfil e preferências</h1>
           <p>
-            Cada gravacao com mudancas cria uma nova versao auditavel. Informe somente fatos reais:
-            o tipo de evidencia separa experiencia profissional de estudo ou projeto.
+            Informe somente fatos reais. O tipo de evidência separa experiência profissional de
+            estudo ou projeto. Cada gravação com mudanças guarda uma nova versão do perfil.
           </p>
         </div>
       </div>
 
       <fieldset className="panel">
-        <legend>Identificacao</legend>
+        <legend>Identificação</legend>
         <div className="grid-2">
           <label className="field">
-<span>Nome de exibicao</span>
+<span>Nome de exibição</span>
             <input
               value={draft.displayName}
               readOnly={nameLocked}
@@ -138,12 +138,14 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             />
             <small id="display-name-help">
               {nameLocked
-                ? "Definido pela sua conta; nao muda por este formulario."
-                : "Usado somente na criacao do perfil."}
+                ? "Definido pela sua conta; não muda por este formulário."
+                : "Usado somente na criação do perfil."}
             </small>
           </label>
           <label className="field">
-            <span>Nome no curriculo *</span>
+            <span>
+              Nome no currículo <span className="required">obrigatório</span>
+            </span>
             <input
               required
               value={draft.candidateName}
@@ -151,7 +153,9 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             />
           </label>
           <label className="field">
-            <span>Pais (codigo ISO)</span>
+            <span>
+              País <span className="optional">opcional, sigla de 2 letras: BR</span>
+            </span>
             <input
               maxLength={2}
               value={draft.countryCode}
@@ -159,7 +163,9 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             />
           </label>
           <label className="field">
-            <span>Estado (sigla)</span>
+            <span>
+              Estado <span className="optional">opcional, sigla: SC</span>
+            </span>
             <input
               maxLength={3}
               value={draft.stateCode}
@@ -167,20 +173,26 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             />
           </label>
           <label className="field">
-            <span>Cidade</span>
+            <span>
+              Cidade <span className="optional">opcional</span>
+            </span>
             <input value={draft.city} onChange={(event) => update({ city: event.target.value })} />
           </label>
           <label className="field">
-            <span>Regiao</span>
+            <span>
+              Região <span className="optional">opcional</span>
+            </span>
             <input value={draft.region} onChange={(event) => update({ region: event.target.value })} />
           </label>
         </div>
       </fieldset>
 
       <fieldset className="panel">
-        <legend>Curriculo</legend>
+        <legend>Currículo</legend>
         <label className="field">
-          <span>Resumo profissional</span>
+          <span>
+            Resumo profissional <span className="optional">opcional</span>
+          </span>
           <textarea
             rows={3}
             value={draft.summary}
@@ -194,7 +206,9 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
           onError={onError}
         />
         <label className="field">
-          <span>Texto do curriculo (colado ou extraido)</span>
+          <span>
+            Texto do currículo <span className="optional">colado ou extraído</span>
+          </span>
           <textarea
             rows={8}
             value={draft.resumeText}
@@ -202,15 +216,15 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             aria-describedby="resume-text-help"
           />
           <small id="resume-text-help">
-            O texto e guardado como referencia. As competencias abaixo, confirmadas por voce, sao as
-            evidencias usadas na avaliacao.
+            O texto é guardado como referência. As competências abaixo, confirmadas por você, são
+            as evidências usadas na avaliação.
           </small>
         </label>
       </fieldset>
 
       <fieldset className="panel">
-        <legend>Competencias confirmadas</legend>
-        {draft.skills.length === 0 && <p className="muted">Nenhuma competencia informada.</p>}
+        <legend>Competências confirmadas</legend>
+        {draft.skills.length === 0 && <p className="muted">Nenhuma competência informada.</p>}
         {draft.skills.map((skill, index) => {
           const set = (patch: Partial<SkillDraft>) =>
             update({
@@ -219,10 +233,10 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
           return (
             <div className="row-editor" key={skill.key}>
               <label className="field">
-                <span>Competencia {index + 1}</span>
+                <span>Competência {index + 1}</span>
                 <input value={skill.skill} onChange={(event) => set({ skill: event.target.value })} />
               </label>
-              <Field label="Tipo de evidencia">
+              <Field label="Tipo de evidência">
                 <select
                   value={skill.evidence_type}
                   onChange={(event) => set({ evidence_type: event.target.value as EvidenceType })}
@@ -255,7 +269,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
               <button
                 type="button"
                 className="button button-quiet"
-                aria-label={`Remover competencia ${index + 1}`}
+                aria-label={`Remover competência ${index + 1}`}
                 onClick={() => update({ skills: draft.skills.filter((item) => item.key !== skill.key) })}
               >
                 Remover
@@ -281,13 +295,13 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             })
           }
         >
-          Adicionar competencia
+          Adicionar competência
         </button>
       </fieldset>
 
       <fieldset className="panel">
-        <legend>Experiencias profissionais</legend>
-        {draft.experiences.length === 0 && <p className="muted">Nenhuma experiencia informada.</p>}
+        <legend>Experiências profissionais</legend>
+        {draft.experiences.length === 0 && <p className="muted">Nenhuma experiência informada.</p>}
         {draft.experiences.map((experience, index) => {
           const set = (patch: Partial<ExperienceDraft>) =>
             update({
@@ -312,7 +326,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
               </div>
               <div className="grid-4">
                 <label className="field">
-                  <span>Ano de inicio</span>
+                  <span>Ano de início</span>
                   <input
                     type="number"
                     min={1900}
@@ -322,7 +336,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                   />
                 </label>
                 <label className="field">
-                  <span>Mes de inicio</span>
+                  <span>Mês de início</span>
                   <input
                     type="number"
                     min={1}
@@ -343,7 +357,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                   />
                 </label>
                 <label className="field">
-                  <span>Mes de fim</span>
+                  <span>Mês de fim</span>
                   <input
                     type="number"
                     min={1}
@@ -360,10 +374,12 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                   checked={experience.current}
                   onChange={(event) => set({ current: event.target.checked })}
                 />
-                <span>Experiencia atual</span>
+                <span>Experiência atual</span>
               </label>
               <label className="field">
-                <span>Tecnologias usadas (separadas por virgula)</span>
+                <span>
+                  Tecnologias usadas <span className="optional">separadas por vírgula</span>
+                </span>
                 <input value={experience.skills} onChange={(event) => set({ skills: event.target.value })} />
               </label>
               <label className="field">
@@ -377,14 +393,14 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
               <button
                 type="button"
                 className="button button-quiet"
-                aria-label={`Remover experiencia ${index + 1}`}
+                aria-label={`Remover experiência ${index + 1}`}
                 onClick={() =>
                   update({
                     experiences: draft.experiences.filter((item) => item.key !== experience.key),
                   })
                 }
               >
-                Remover experiencia
+                Remover experiência
               </button>
             </div>
           );
@@ -414,7 +430,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
             })
           }
         >
-          Adicionar experiencia
+          Adicionar experiência
         </button>
       </fieldset>
 
@@ -436,7 +452,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                   onChange={(event) => set({ language: event.target.value })}
                 />
               </label>
-              <Field label="Nivel">
+              <Field label="Nível">
                 <select
                   value={language.proficiency}
                   onChange={(event) => set({ proficiency: event.target.value })}
@@ -457,7 +473,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                   checked={language.validated}
                   onChange={(event) => set({ validated: event.target.checked })}
                 />
-                <span>Nivel comprovado</span>
+                <span>Nível comprovado</span>
               </label>
               <button
                 type="button"
@@ -489,9 +505,9 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
       </fieldset>
 
       <fieldset className="panel">
-        <legend>Preferencias de vaga</legend>
+        <legend>Preferências de vaga</legend>
         <p className="muted">
-          Preferencias ajustam a prioridade; nenhuma delas elimina uma vaga automaticamente.
+          As preferências ajustam a prioridade; nenhuma delas elimina uma vaga automaticamente.
         </p>
         <div className="check-group" role="group" aria-label="Modalidades">
           <label className="check">
@@ -508,7 +524,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
               checked={draft.hybrid}
               onChange={(event) => update({ hybrid: event.target.checked })}
             />
-            <span>Hibrido</span>
+            <span>Híbrido</span>
           </label>
           <label className="check">
             <input
@@ -524,19 +540,23 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
               checked={draft.otherLocationsReview}
               onChange={(event) => update({ otherLocationsReview: event.target.checked })}
             />
-            <span>Outras localidades pedem revisao</span>
+            <span>Outras localidades pedem revisão</span>
           </label>
         </div>
         <div className="grid-2">
           <label className="field">
-<span>Grupos de localidade aceitos (ids das regras, separados por virgula)</span>
+<span>
+              Grupos de localidade aceitos <span className="optional">identificadores, separados por vírgula</span>
+            </span>
             <input
               value={draft.locationGroups}
               onChange={(event) => update({ locationGroups: event.target.value })}
             />
           </label>
           <label className="field">
-            <span>Idiomas de vaga preferidos (ex.: pt-BR, en)</span>
+            <span>
+              Idiomas aceitos nas vagas <span className="optional">ex.: pt-BR, en</span>
+            </span>
             <input
               value={draft.jobLanguages}
               onChange={(event) => update({ jobLanguages: event.target.value })}
@@ -550,19 +570,19 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
           onChange={(values) => update({ seniorities: values as Seniority[] })}
         />
         <CheckList
-          legend="Contratos aceitos"
+          legend="Contratações aceitas"
           options={CONTRACT_TYPES.filter((value) => value !== "unknown")}
           selected={draft.contracts}
           onChange={(values) => update({ contracts: values as ContractType[] })}
         />
         <TargetList
-          legend="Cargos alvo"
+          legend="Cargos de interesse"
           itemLabel="Cargo"
           items={draft.roles}
           onChange={(roles) => update({ roles })}
         />
         <TargetList
-          legend="Tecnologias alvo"
+          legend="Tecnologias de interesse"
           itemLabel="Tecnologia"
           items={draft.technologies}
           onChange={(technologies) => update({ technologies })}
@@ -576,7 +596,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
       )}
       <div className="form-actions">
         <button type="submit" className="button button-primary" disabled={saving}>
-          {saving ? "Salvando..." : "Salvar perfil"}
+          {saving ? "Salvando…" : "Salvar perfil"}
         </button>
       </div>
     </form>

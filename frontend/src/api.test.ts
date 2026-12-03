@@ -192,7 +192,7 @@ function assertExpectation(op: Operation, expectation: Expectation, outcome: unk
     case "ambiguous":
       expect(outcome).toBeInstanceOf(ApiError);
       expect(isOutcomeUnknown(outcome)).toBe(op.mutation);
-      if (op.mutation) expect((outcome as Error).message).toContain("Repetir e seguro");
+      if (op.mutation) expect((outcome as Error).message).toContain("Repetir é seguro");
       return;
   }
 }
@@ -245,5 +245,18 @@ describe("retry identity after each response class", () => {
     await api.recordApplication("opportunity-1", "posting-1", "2026-11-30T12:00:00Z", "Outra nota");
     const ids = calls.map((init) => JSON.parse(String(init.body)).request_id);
     expect(ids[0]).not.toBe(ids[1]);
+  });
+});
+
+describe("location text", () => {
+  it("shows the country name in Portuguese instead of the ISO code", async () => {
+    const { locationText } = await import("./labels");
+    expect(locationText({ city: "Florianópolis", region: null, country_code: "BR" })).toBe(
+      "Florianópolis, Brasil",
+    );
+    expect(locationText({ city: null, region: null, country_code: null })).toBe("Local não informado");
+    expect(locationText({ city: null, region: "Remote - Brazil", country_code: "BR" })).toBe(
+      "Remote - Brazil, Brasil",
+    );
   });
 });

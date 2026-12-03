@@ -30,7 +30,7 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 export const REFUSAL_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 409, 413, 422]);
 
 const UNKNOWN_OUTCOME =
-  "O resultado da operacao e desconhecido. Repetir e seguro: a operacao nao sera duplicada.";
+  "O resultado da operação é desconhecido. Repetir é seguro: a operação não será duplicada.";
 
 /**
  * A non-success HTTP status. A status in REFUSAL_STATUSES is a refusal with
@@ -57,8 +57,8 @@ export class TransportError extends Error {
   constructor(readonly outcomeUnknown: boolean) {
     super(
       outcomeUnknown
-        ? `Sem resposta valida do servidor. ${UNKNOWN_OUTCOME}`
-        : "Falha de comunicacao com o servidor. Tente novamente.",
+        ? `Sem resposta válida do servidor. ${UNKNOWN_OUTCOME}`
+        : "Falha de comunicação com o servidor. Tente novamente.",
     );
   }
 }
@@ -93,7 +93,7 @@ function errorMessage(text: string, status: number): string {
         .map((item) => {
           const entry = item as { loc?: unknown[]; msg?: string };
           const field = (entry.loc ?? []).slice(1).join(".");
-          return field ? `${field}: ${entry.msg ?? "invalido"}` : (entry.msg ?? "invalido");
+          return field ? `${field}: ${entry.msg ?? "inválido"}` : (entry.msg ?? "inválido");
         })
         .join("; ");
     }
@@ -165,7 +165,7 @@ async function exchange<Id extends OperationId>(
     }
     throw new TransportError(mutation);
   }
-  if (status === 401) throw new UnauthorizedError(401, "Sessao expirada ou token invalido");
+  if (status === 401) throw new UnauthorizedError(401, "Sessão expirada ou token inválido");
   const refused = REFUSAL_STATUSES.has(status);
   throw new ApiError(status, errorMessage(text, status), mutation && !refused);
 }

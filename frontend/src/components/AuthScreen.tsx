@@ -35,8 +35,8 @@ export function AuthScreen({ mode, busy, error, onToken }: Props) {
             }}
           >
             <p>
-              Acesso local de desenvolvimento. Informe o token definido em
-              <code> JOB_HUNTER_LOCAL_API_TOKEN</code>; ele fica somente na memoria desta aba.
+              Acesso local nesta máquina. Cole o token de acesso local; ele fica somente na
+              memória desta aba e não é salvo.
             </p>
             <label className="field">
               <span>Token de acesso local</span>
@@ -57,7 +57,7 @@ export function AuthScreen({ mode, busy, error, onToken }: Props) {
               </p>
             )}
             <button className="button button-primary" type="submit" disabled={busy}>
-              {busy ? "Conectando..." : "Conectar"}
+              {busy ? "Conectando…" : "Entrar"}
             </button>
           </form>
         )}

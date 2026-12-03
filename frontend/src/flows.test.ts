@@ -90,7 +90,7 @@ describe("importAndEvaluate", () => {
     });
     const message = importMessage(outcome);
     expect(message.tone).toBe("error");
-    expect(message.text).toContain("a avaliacao falhou: operational store is unavailable");
+    expect(message.text).toContain("a avaliação falhou: operational store is unavailable");
     expect(message.text).toContain("Avaliar agora");
   });
 
@@ -108,7 +108,7 @@ describe("importAndEvaluate", () => {
     expect(outcome.job).toEqual(imported);
     expect(outcome.evaluation).toEqual({
       kind: "failed",
-      message: "falha de comunicacao com o servidor",
+      message: "falha de comunicação com o servidor",
     });
     expect(importMessage(outcome).text).toContain("Avaliar agora");
   });
@@ -126,7 +126,7 @@ describe("importAndEvaluate", () => {
     );
     expect(outcome.evaluation.kind).toBe("failed");
     const text = importMessage(outcome).text;
-    expect(text).toContain("resultado da operacao e desconhecido");
+    expect(text).toContain("resultado da operação é desconhecido");
     expect(text).toContain("Avaliar agora");
     expect(text).not.toContain("..");
   });
@@ -169,10 +169,10 @@ describe("consumeAuthError", () => {
       search: "",
     });
     const failed = consumeAuthError("?auth_error=authentication_failed&view=1");
-    expect(failed.message).toContain("Nao foi possivel concluir a autenticacao");
+    expect(failed.message).toContain("Não foi possível concluir a autenticação");
     expect(failed.search).toBe("?view=1");
     expect(consumeAuthError("?auth_error=other").message).toBe(
-      "Nao foi possivel concluir a autenticacao.",
+      "Não foi possível concluir a autenticação.",
     );
   });
 

@@ -49,21 +49,21 @@ export async function importAndEvaluate(
     const message =
       error instanceof ApiError || error instanceof TransportError
         ? error.message
-        : "falha de comunicacao com o servidor";
+        : "falha de comunicação com o servidor";
     return { job, evaluation: { kind: "failed", message } };
   }
 }
 
 export function importMessage(outcome: ImportOutcome): { text: string; tone: "info" | "error" } {
-  const imported = outcome.job.created ? "Vaga importada" : "Vaga ja importada com este conteudo";
+  const imported = outcome.job.created ? "Vaga importada" : "Vaga já importada com este conteúdo";
   switch (outcome.evaluation.kind) {
     case "evaluated":
       return { text: `${imported} e avaliada.`, tone: "info" };
     case "skipped":
-      return { text: `${imported}. Crie o perfil para avalia-la.`, tone: "info" };
+      return { text: `${imported}. Crie o perfil para avaliá-la.`, tone: "info" };
     case "failed":
       return {
-        text: `${imported}, mas a avaliacao falhou: ${outcome.evaluation.message.replace(/\.$/, "")}. Use "Avaliar agora" no detalhe para tentar novamente.`,
+        text: `${imported}, mas a avaliação falhou: ${outcome.evaluation.message.replace(/\.$/, "")}. Use "Avaliar agora" no detalhe para tentar novamente.`,
         tone: "error",
       };
   }
@@ -71,7 +71,7 @@ export function importMessage(outcome: ImportOutcome): { text: string; tone: "in
 
 const AUTH_ERRORS: Record<string, string> = {
   denied: "O login foi cancelado ou negado pelo provedor de identidade.",
-  authentication_failed: "Nao foi possivel concluir a autenticacao. Tente novamente.",
+  authentication_failed: "Não foi possível concluir a autenticação. Tente novamente.",
 };
 
 /** Read the OIDC callback error from the query string and return the URL without it. */
@@ -82,7 +82,7 @@ export function consumeAuthError(search: string): { message: string | null; sear
   params.delete("auth_error");
   const rest = params.toString();
   return {
-    message: AUTH_ERRORS[code] ?? "Nao foi possivel concluir a autenticacao.",
+    message: AUTH_ERRORS[code] ?? "Não foi possível concluir a autenticação.",
     search: rest ? `?${rest}` : "",
   };
 }
