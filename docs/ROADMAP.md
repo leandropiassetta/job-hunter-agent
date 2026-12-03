@@ -54,7 +54,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   (aprovada, publicada, CI verde). Ambas
   ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
   autorizadas pelo Product Owner em 2026-12-03 (Missao 22) com rascunho somente
-  em memoria, ate 3 chamadas ao Codex na 22A e ate 4 na 22B, push e CI apos
+  em memoria, ate 3 chamadas ao Codex na 22A e ate 4 na 22B (ampliado pelo
+  Product Owner em 2026-12-03 para 5, repondo a chamada perdida), push e CI apos
   `APPROVED`. Em 2026-12-03, depois da 22A, o Product Owner autorizou uma
   consulta unica ao IBGE para o catalogo local de UFs e municipios e a 22C
   depois da 22B aprovada e com CI verde, com o orcamento do plano (ate 4

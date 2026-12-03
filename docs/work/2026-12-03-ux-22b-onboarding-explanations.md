@@ -24,6 +24,11 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
   local de UFs e municipios (requisitos na secao "Catalogo de localidades") e
   a 22C depois da 22B aprovada e com CI verde, seguida da retomada da 10E.
   Preservou o orcamento autorizado.
+- 2026-12-03 (Missao 22): depois da chamada 1 perdida por `WORKTREE_CHANGED`
+  (erro do executor) e da recusa da ferramenta em seguir no mesmo ledger, o
+  Product Owner decidiu retomar com novo ledger (`ledger-missao-22b-r2`,
+  `prior_calls` 1) e ampliou o limite da 22B de 4 para 5 chamadas, repondo a
+  reserva.
 - Gatilhos de revisao do plano (secao 5 do workflow): dados pessoais no
   rascunho e mudanca na forma de gravar evidencia de competencia.
 
@@ -185,7 +190,7 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
 | 1 (plano) | `bbcfba487807b8145b698eff88fd80506deceaff..5add84aa90ab52a9a872d6685bf64a7f832f0f7b` | `gpt-5.6-sol`, `high` | `WORKTREE_CHANGED`: o executor criou arquivos na worktree durante a chamada; veredito descartado pela ferramenta e chamada consumida. A resposta bruta foi lida somente como informacao e seus cinco pontos (F22B-001 a F22B-005) foram adotados neste plano. O candidato 5add84a nao foi publicado e saiu do historico local |
-| 2 (plano) | `11f1e9e09a2e2209a6784937f814049ee8926d9f..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; restam candidato e delta, sem reserva |
+| 2 (plano) | `11f1e9e09a2e2209a6784937f814049ee8926d9f..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-22b-r2`; restam candidato, delta e reserva (limite 5) |
 
 ## Findings
 
