@@ -1,11 +1,11 @@
 # 22A - Fundamentos visuais e linguagem (UI/UX da 10E)
 
-- Status: `READY_FOR_REVIEW` (candidato da 22A)
+- Status: `APPROVED` (chamada 2 de 3); publicacao e CI pendentes
 - Branch: `agent/saas-mvp`
 - Base: `f8f18f60066d91814a56b82f7de51989448787d9` (20F publicada com CI verde;
   commits locais posteriores somente de documentacao)
-- Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Candidato atual: `dfc2f9a98513d879e96378b297e11f163661efe2`
+- Ultimo SHA aprovado: `dfc2f9a98513d879e96378b297e11f163661efe2`
 
 ## Objetivo e autorizacao
 
@@ -32,7 +32,7 @@ candidato (secao 5 do workflow).
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
 | 1 (candidato) | `f8f18f60066d91814a56b82f7de51989448787d9..1e3d757619d8bfa25f06e0af9f2b92dd303dcc5b` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22A-001 a F22A-004 (`IMPORTANT`); ledger `ledger-missao-22a` |
-| 2 (delta) | `1e3d757619d8bfa25f06e0af9f2b92dd303dcc5b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+| 2 (delta) | `1e3d757619d8bfa25f06e0af9f2b92dd303dcc5b..dfc2f9a98513d879e96378b297e11f163661efe2` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; F22A-001 a F22A-004 confirmados corrigidos; limitacao: sem Node no clone, gates verificados pelas evidencias e artefatos |
 
 ## Findings
 
@@ -104,5 +104,5 @@ candidato (secao 5 do workflow).
 
 ## Proxima acao
 
-Revisao do delta pelo Codex (chamada 2 de 3) sobre as correcoes de
-F22A-001 a F22A-004.
+Publicar a branch com o candidato aprovado e confirmar o CI; em seguida
+iniciar a 22B, cujo primeiro commit registra a 22A como concluida.
