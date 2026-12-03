@@ -1,11 +1,11 @@
 # 22A - Fundamentos visuais e linguagem (UI/UX da 10E)
 
-- Status: `APPROVED` (chamada 2 de 3); publicacao e CI pendentes
+- Status: `APPROVED` (chamada 2 de 3; delta do registro da aprovacao aprovado na chamada 3 de 3); publicacao e CI pendentes
 - Branch: `agent/saas-mvp`
 - Base: `f8f18f60066d91814a56b82f7de51989448787d9` (20F publicada com CI verde;
   commits locais posteriores somente de documentacao)
 - Candidato atual: `dfc2f9a98513d879e96378b297e11f163661efe2`
-- Ultimo SHA aprovado: `dfc2f9a98513d879e96378b297e11f163661efe2`
+- Ultimo SHA aprovado: `bbcfba487807b8145b698eff88fd80506deceaff`
 
 ## Objetivo e autorizacao
 
@@ -33,6 +33,7 @@ candidato (secao 5 do workflow).
 |---|---|---|---|
 | 1 (candidato) | `f8f18f60066d91814a56b82f7de51989448787d9..1e3d757619d8bfa25f06e0af9f2b92dd303dcc5b` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22A-001 a F22A-004 (`IMPORTANT`); ledger `ledger-missao-22a` |
 | 2 (delta) | `1e3d757619d8bfa25f06e0af9f2b92dd303dcc5b..dfc2f9a98513d879e96378b297e11f163661efe2` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; F22A-001 a F22A-004 confirmados corrigidos; limitacao: sem Node no clone, gates verificados pelas evidencias e artefatos |
+| 3 (delta) | `dfc2f9a98513d879e96378b297e11f163661efe2..bbcfba487807b8145b698eff88fd80506deceaff` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; o commit do registro da aprovacao tambem alterou o `ROADMAP.md` e por isso nao era somente de evidencias (secao 11.2); revisado com a chamada de reserva |
 
 ## Findings
 
