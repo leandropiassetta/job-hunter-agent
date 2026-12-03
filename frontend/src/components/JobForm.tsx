@@ -1,8 +1,10 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { ApiClient } from "../api";
 import { importAndEvaluate, importMessage } from "../flows";
 import type { Notify } from "../App";
 import { Field } from "./Field";
+import { FieldError } from "./FieldError";
+import { errorProps, jobFieldErrors } from "../formErrors";
 import {
   AVAILABILITIES,
   CONTRACT_TYPES,
@@ -42,13 +44,25 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const prefix = useId();
   const update = (patch: Partial<typeof EMPTY>) => setForm({ ...form, ...patch });
+  // Messages follow the current values once a submit was attempted.
+  const fieldErrors = attempted ? jobFieldErrors(form) : {};
+  const invalid = Object.keys(fieldErrors).length;
+
+  useEffect(() => {
+    if (focusRequest) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [focusRequest]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!form.title.trim() || !form.company.trim() || !form.description.trim()) {
-      setError("Título, empresa e descrição são obrigatórios.");
+    if (Object.keys(jobFieldErrors(form)).length) {
+      setAttempted(true);
+      setFocusRequest((value) => value + 1);
       return;
     }
     setBusy(true);
@@ -77,6 +91,7 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
       const message = importMessage(outcome);
       notify(message.text, message.tone);
       setForm(EMPTY);
+      setAttempted(false);
       onImported(outcome.job.opportunity_id);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Falha ao importar.");
@@ -87,7 +102,7 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
   };
 
   return (
-    <form className="job-form" onSubmit={(event) => void submit(event)} noValidate>
+    <form ref={formRef} className="job-form" onSubmit={(event) => void submit(event)} noValidate>
       <div className="section-heading">
         <div>
           <h1>Importar vaga</h1>
@@ -101,22 +116,36 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
       <fieldset className="panel">
         <legend>Dados da vaga</legend>
         <div className="grid-2">
-          <label className="field">
-<span>
-              Título <span className="required">obrigatório</span>
-            </span>
-            <input required value={form.title} onChange={(event) => update({ title: event.target.value })} />
-          </label>
-          <label className="field">
-            <span>
-              Empresa <span className="required">obrigatório</span>
-            </span>
+          <Field
+            label={
+              <>
+                Título <span className="required">obrigatório</span>
+              </>
+            }
+            after={<FieldError errors={fieldErrors} field="title" prefix={prefix} />}
+          >
+            <input
+              required
+              value={form.title}
+              {...errorProps(fieldErrors, "title", prefix)}
+              onChange={(event) => update({ title: event.target.value })}
+            />
+          </Field>
+          <Field
+            label={
+              <>
+                Empresa <span className="required">obrigatório</span>
+              </>
+            }
+            after={<FieldError errors={fieldErrors} field="company" prefix={prefix} />}
+          >
             <input
               required
               value={form.company}
+              {...errorProps(fieldErrors, "company", prefix)}
               onChange={(event) => update({ company: event.target.value })}
             />
-          </label>
+          </Field>
           <label className="field">
             <span>
               Link da vaga original <span className="optional">opcional</span>
@@ -188,17 +217,22 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
             onChange={(value) => update({ availability: value as Availability })}
           />
         </div>
-        <label className="field">
-          <span>
-            Descrição <span className="required">obrigatório</span>
-          </span>
+        <Field
+          label={
+            <>
+              Descrição <span className="required">obrigatório</span>
+            </>
+          }
+          after={<FieldError errors={fieldErrors} field="description" prefix={prefix} />}
+        >
           <textarea
             required
             rows={10}
             value={form.description}
+            {...errorProps(fieldErrors, "description", prefix)}
             onChange={(event) => update({ description: event.target.value })}
           />
-        </label>
+        </Field>
         <label className="field">
           <span>
             Requisitos <span className="optional">opcional, um por linha</span>
@@ -210,6 +244,11 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
           />
         </label>
       </fieldset>
+      {invalid > 0 && (
+        <p className="form-error" role="alert">
+          {invalid === 1 ? "Revise o campo indicado." : `Revise os ${invalid} campos indicados.`}
+        </p>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}

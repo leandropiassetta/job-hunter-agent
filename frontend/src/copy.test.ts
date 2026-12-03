@@ -13,6 +13,12 @@ const UNACCENTED = [
   "exibicao", "periodo", "estagio", "temporario", "indisponivel", "informacao",
   "publicacao", "atualizacao", "comunicacao", "conteudo", "observacao", "criterio",
   "secao", "secoes", "obrigatorio", "validacao", "titulo", "codigo",
+  // F22A-001: option tables (proficiency, priorities, enums) are visible copy too.
+  "basico", "intermediario", "avancado", "proficiencia", "tambem", "numero", "inicio",
+  "ultima", "ultimo", "proxima", "proximo", "analise", "historico", "versao", "versoes",
+  "opcao", "opcoes", "selecao", "contratacao", "localizacao", "pretensao", "salario",
+  "minimo", "maximo", "unico", "publico", "tecnico", "tecnicos", "pratica", "academico",
+  "graduacao", "pos", "mes", "meses", "ate",
 ];
 const PATTERN = new RegExp(`\\b(${UNACCENTED.join("|")})\\b`, "i");
 

@@ -77,9 +77,9 @@ export interface Draft {
 export const PROFICIENCIES = ["unknown", "basic", "intermediate", "advanced", "fluent", "native"];
 export const PROFICIENCY_LABELS: Record<string, string> = {
   unknown: "Desconhecido",
-  basic: "Basico",
-  intermediate: "Intermediario",
-  advanced: "Avancado",
+  basic: "Básico",
+  intermediate: "Intermediário",
+  advanced: "Avançado",
   fluent: "Fluente",
   native: "Nativo",
 };

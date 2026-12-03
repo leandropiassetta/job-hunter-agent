@@ -1,7 +1,9 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../api";
 import type { Notify } from "../App";
 import { Field } from "./Field";
+import { FieldError } from "./FieldError";
+import { errorProps, profileFieldErrors } from "../formErrors";
 import { ResumeUpload } from "./ResumeUpload";
 import { CONTRACT_TYPES, EVIDENCE_TYPES, PRIORITIES, SENIORITIES, blankToNull, label } from "../labels";
 import {
@@ -33,6 +35,14 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [exists, setExists] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const prefix = useId();
+
+  useEffect(() => {
+    if (focusRequest) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [focusRequest]);
 
   useEffect(() => {
     let active = true;
@@ -75,21 +85,16 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
 
   const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const nameLocked = exists || session !== null;
+  // Messages follow the current values once a save was attempted.
+  const fieldErrors = attempted ? profileFieldErrors(draft) : {};
+  const invalid = Object.keys(fieldErrors).length;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setFormError(null);
-    if (!draft.candidateName.trim()) {
-      setFormError("Informe seu nome como aparece no currículo.");
-      return;
-    }
-    const incomplete = draft.experiences.find(
-      (experience) =>
-        (experience.employer.trim() || experience.role.trim()) &&
-        (!experience.employer.trim() || !experience.role.trim() || !experience.startYear),
-    );
-    if (incomplete) {
-      setFormError("Cada experiência precisa de empresa, cargo e ano de início.");
+    if (Object.keys(profileFieldErrors(draft)).length) {
+      setAttempted(true);
+      setFocusRequest((value) => value + 1);
       return;
     }
     setSaving(true);
@@ -99,6 +104,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         ...toPayload(draft),
       });
       setExists(true);
+      setAttempted(false);
       notify(
         result.resume_created || result.preference_created
           ? "Perfil salvo. As vagas serão avaliadas com o novo perfil no próximo ciclo do feed."
@@ -114,7 +120,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
   };
 
   return (
-    <form className="profile-form" onSubmit={(event) => void submit(event)} noValidate>
+    <form ref={formRef} className="profile-form" onSubmit={(event) => void submit(event)} noValidate>
       <div className="section-heading">
         <div>
           <h1>Perfil e preferências</h1>
@@ -129,7 +135,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         <legend>Identificação</legend>
         <div className="grid-2">
           <label className="field">
-<span>Nome de exibição</span>
+            <span>Nome de exibição</span>
             <input
               value={draft.displayName}
               readOnly={nameLocked}
@@ -142,16 +148,21 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                 : "Usado somente na criação do perfil."}
             </small>
           </label>
-          <label className="field">
-            <span>
-              Nome no currículo <span className="required">obrigatório</span>
-            </span>
+          <Field
+            label={
+              <>
+                Nome no currículo <span className="required">obrigatório</span>
+              </>
+            }
+            after={<FieldError errors={fieldErrors} field="candidateName" prefix={prefix} />}
+          >
             <input
               required
               value={draft.candidateName}
+              {...errorProps(fieldErrors, "candidateName", prefix)}
               onChange={(event) => update({ candidateName: event.target.value })}
             />
-          </label>
+          </Field>
           <label className="field">
             <span>
               País <span className="optional">opcional, sigla de 2 letras: BR</span>
@@ -249,7 +260,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                 </select>
               </Field>
               <label className="field field-small">
-<span>Anos (opcional)</span>
+                <span>Anos (opcional)</span>
                 <input
                   type="number"
                   min={0}
@@ -309,32 +320,39 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                 item.key === experience.key ? { ...item, ...patch } : item,
               ),
             });
+          const field = (name: string) => `${experience.key}:${name}`;
+          const errorAfter = (name: string) => (
+            <FieldError errors={fieldErrors} field={field(name)} prefix={prefix} />
+          );
           return (
             <div className="experience-editor" key={experience.key}>
               <div className="grid-2">
-                <label className="field">
-                  <span>Empresa</span>
+                <Field label="Empresa" after={errorAfter("employer")}>
                   <input
                     value={experience.employer}
+                    {...errorProps(fieldErrors, field("employer"), prefix)}
                     onChange={(event) => set({ employer: event.target.value })}
                   />
-                </label>
-                <label className="field">
-                  <span>Cargo</span>
-                  <input value={experience.role} onChange={(event) => set({ role: event.target.value })} />
-                </label>
+                </Field>
+                <Field label="Cargo" after={errorAfter("role")}>
+                  <input
+                    value={experience.role}
+                    {...errorProps(fieldErrors, field("role"), prefix)}
+                    onChange={(event) => set({ role: event.target.value })}
+                  />
+                </Field>
               </div>
               <div className="grid-4">
-                <label className="field">
-                  <span>Ano de início</span>
+                <Field label="Ano de início" after={errorAfter("startYear")}>
                   <input
                     type="number"
                     min={1900}
                     max={2200}
                     value={experience.startYear}
+                    {...errorProps(fieldErrors, field("startYear"), prefix)}
                     onChange={(event) => set({ startYear: event.target.value })}
                   />
-                </label>
+                </Field>
                 <label className="field">
                   <span>Mês de início</span>
                   <input
@@ -545,7 +563,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         </div>
         <div className="grid-2">
           <label className="field">
-<span>
+            <span>
               Grupos de localidade aceitos <span className="optional">identificadores, separados por vírgula</span>
             </span>
             <input
@@ -589,6 +607,11 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         />
       </fieldset>
 
+      {invalid > 0 && (
+        <p className="form-error" role="alert">
+          {invalid === 1 ? "Revise o campo indicado." : `Revise os ${invalid} campos indicados.`}
+        </p>
+      )}
       {formError && (
         <p className="form-error" role="alert">
           {formError}

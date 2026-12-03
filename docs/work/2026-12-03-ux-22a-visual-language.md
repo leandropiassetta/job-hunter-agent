@@ -31,7 +31,17 @@ candidato (secao 5 do workflow).
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 1 (candidato) | `8c2b51e0f228cf01b947078653ff47d20e0e634e..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-22a` |
+| 1 (candidato) | `f8f18f60066d91814a56b82f7de51989448787d9..1e3d757619d8bfa25f06e0af9f2b92dd303dcc5b` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22A-001 a F22A-004 (`IMPORTANT`); ledger `ledger-missao-22a` |
+| 2 (delta) | `1e3d757619d8bfa25f06e0af9f2b92dd303dcc5b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente |
+
+## Findings
+
+| Id | Severidade | Status | Resumo e correcao |
+|---|---|---|---|
+| F22A-001 | IMPORTANT | `FIXED` | Rotulos de proficiencia sem acento (`profileDraft.ts`). Corrigidos para Basico, Intermediario e Avancado com acento; `copy.test.ts` ampliado com as palavras das tabelas de opcoes (proficiencia, prioridades, enums) e outras comuns. |
+| F22A-002 | IMPORTANT | `FIXED` | ROADMAP dizia "22A em implementacao" com o candidato em revisao. A proxima acao agora registra a 22A em revisao do candidato, mantendo 22B autorizada, 22C sem autorizacao e a retomada da 10E sem cruzar o gate. |
+| F22A-003 | IMPORTANT | `FIXED` | Erros de validacao local so no alerta geral. `formErrors.ts` (funcoes puras testadas) gera uma mensagem por campo; titulo, empresa e descricao da vaga, nome no curriculo e empresa, cargo e ano de inicio de cada experiencia recebem `aria-invalid` e `aria-describedby` para a mensagem, renderizada fora do rotulo (`Field.after`); o foco vai ao primeiro campo invalido e o alerta geral so resume. Sem mudanca de contrato nem de escopo da 22B. |
+| F22A-004 | IMPORTANT | `FIXED` | Grade de `.row-editor` exigia mais largura do que o painel tem logo acima de 960 px. `fieldset` passa a ser conteiner (`container-type: inline-size`) e `.row-editor`, `.grid-2` e `.grid-4` colapsam pela largura do painel (`@container` 760 px e 420 px), nao so da janela; `layout.test.ts` protege a regra. A nova medicao do E2E (rolagem da pagina e largura dos conteineres de formulario em 360, 768, 961, 1024 e 1440 px, nas telas Perfil, Importar vaga e Oportunidades) falhou no candidato da chamada 1 tambem em 360 e 768 px nas tres telas: abaixo de 960 px a coluna `1fr` da `.shell` crescia ate a largura do menu em faixa (cerca de 830 px). Corrigido com `minmax(0, 1fr)` e `min-width: 0` no menu, que passa a rolar sozinho; `layout.test.ts` cobre a regra e o E2E fica sem problemas. As capturas de 390 px anteriores nao revelavam o defeito. |
 
 ## Implementacao
 
@@ -67,14 +77,17 @@ candidato (secao 5 do workflow).
 
 ## Gates
 
-- Frontend: `export-openapi` e `generate` sem diff, `typecheck`, 533 testes,
+- Frontend: `export-openapi` e `generate` sem diff, `typecheck`, 543 testes,
   `build` (bundle versionado atualizado) e `check:generated`.
 - Python: `ruff check src tests`, `mypy src tests` (257 arquivos) e `pytest` com
   PostgreSQL obrigatorio: 1022 aprovados, 4 ignorados.
 - E2E local com dados ficticios (roteiros fora do repositorio atualizados para
   os novos textos): 20B (`problems: []`; postings=4, decisions=1,
   applications=1, evaluations=6/6; decisao verificada pelo estado do botao) e
-  20C (`problems: []`); capturas de 1440 px e 390 px sem corte.
+  20C (`problems: []`); capturas de 1440 px e 390 px sem corte. Depois da
+  chamada 1: 20B inclui validacao por campo (3 campos marcados, mensagens
+  ligadas, foco no primeiro invalido) e medicao de rolagem horizontal em 360,
+  768, 961, 1024 e 1440 px, ambos sem problemas; 20C sem problemas.
 
 ## Limitacoes
 
@@ -91,4 +104,5 @@ candidato (secao 5 do workflow).
 
 ## Proxima acao
 
-Revisao do candidato pelo Codex (chamada 1 de 3).
+Revisao do delta pelo Codex (chamada 2 de 3) sobre as correcoes de
+F22A-001 a F22A-004.
