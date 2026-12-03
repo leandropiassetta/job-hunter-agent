@@ -3,9 +3,17 @@ import { ApiError, type ApiClient } from "../api";
 import type { Notify } from "../App";
 import { Field } from "./Field";
 import { FieldError } from "./FieldError";
-import { errorProps, profileFieldErrors } from "../formErrors";
+import { ChipInput } from "./ChipInput";
+import { LocationFields } from "./LocationFields";
 import { ResumeUpload } from "./ResumeUpload";
-import { CONTRACT_TYPES, EVIDENCE_TYPES, PRIORITIES, SENIORITIES, blankToNull, label } from "../labels";
+import { type FieldErrors, errorProps, profileFieldErrors } from "../formErrors";
+import { CONTRACT_TYPES, SENIORITIES, blankToNull, label } from "../labels";
+import {
+  jobLanguageOptions,
+  monthOptions,
+  spokenLanguageOptions,
+  targetPriorityOptions,
+} from "../options";
 import {
   type Draft,
   type ExperienceDraft,
@@ -14,8 +22,12 @@ import {
   type TargetDraft,
   PROFICIENCIES,
   PROFICIENCY_LABELS,
+  confirmProfessional,
   emptyDraft,
+  isDirty,
   key,
+  newSkill,
+  setEvidenceType,
   toDraft,
   toPayload,
 } from "../profileDraft";
@@ -27,22 +39,45 @@ interface Props {
   notify: Notify;
   onError: (error: unknown) => void;
   onSaved: () => void;
+  /** Reports whether the in-memory draft differs from the saved profile. */
+  onDirtyChange: (dirty: boolean) => void;
 }
 
-export function ProfileForm({ client, session, notify, onError, onSaved }: Props) {
+const STEPS = [
+  "Currículo e identificação",
+  "Experiência, competências e idiomas",
+  "Objetivos e preferências",
+] as const;
+
+// "Onde você usou?" (correction 1): no answer is assumed.
+const EVIDENCE_CHOICES: Array<[EvidenceType, string]> = [
+  ["professional", "Trabalho"],
+  ["project", "Projeto pessoal"],
+  ["study", "Estudo"],
+  ["education", "Formação"],
+];
+
+const MONTHS = monthOptions();
+
+/** Step that holds a field with a validation error. */
+function stepOf(field: string): number {
+  return field === "candidateName" ? 0 : 1;
+}
+
+export function ProfileForm({ client, session, notify, onError, onSaved, onDirtyChange }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [baseline, setBaseline] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [exists, setExists] = useState(false);
+  const [step, setStep] = useState(0);
   const [attempted, setAttempted] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
   const prefix = useId();
-
-  useEffect(() => {
-    if (focusRequest) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [focusRequest]);
 
   useEffect(() => {
     let active = true;
@@ -50,13 +85,17 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
       .profile()
       .then((profile) => {
         if (!active) return;
+        const loaded = toDraft(profile.display_name, profile.resume, profile.preferences);
         setExists(true);
-        setDraft(toDraft(profile.display_name, profile.resume, profile.preferences));
+        setDraft(loaded);
+        setBaseline(loaded);
       })
       .catch((error: unknown) => {
         if (!active) return;
         if (error instanceof ApiError && error.status === 404) {
-          setDraft(emptyDraft(session?.display_name ?? ""));
+          const empty = emptyDraft(session?.display_name ?? "");
+          setDraft(empty);
+          setBaseline(empty);
         } else {
           setLoadError(error instanceof Error ? error.message : "Não foi possível carregar o perfil.");
           onError(error);
@@ -67,6 +106,32 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
     };
   }, [client, session?.display_name, onError]);
 
+  const dirty = draft !== null && baseline !== null && isDirty(draft, baseline);
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
+  // Leaving the page with unsaved changes asks the browser to confirm.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (focusRequest) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [focusRequest]);
+
+  useEffect(() => {
+    if (moved.current) headingRef.current?.focus();
+  }, [step]);
+
   if (loadError) {
     return (
       <section className="panel" role="alert">
@@ -75,7 +140,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
       </section>
     );
   }
-  if (!draft) {
+  if (!draft || !baseline) {
     return (
       <section className="panel" aria-busy="true">
         <p className="muted">Carregando perfil…</p>
@@ -85,15 +150,21 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
 
   const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const nameLocked = exists || session !== null;
-  // Messages follow the current values once a save was attempted.
   const fieldErrors = attempted ? profileFieldErrors(draft) : {};
   const invalid = Object.keys(fieldErrors).length;
+  const goTo = (next: number) => {
+    moved.current = true;
+    setStep(next);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setFormError(null);
-    if (Object.keys(profileFieldErrors(draft)).length) {
+    const errors = profileFieldErrors(draft);
+    const first = Object.keys(errors)[0];
+    if (first) {
       setAttempted(true);
+      setStep(stepOf(first));
       setFocusRequest((value) => value + 1);
       return;
     }
@@ -101,15 +172,20 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
     try {
       const result = await client.saveProfile({
         display_name: nameLocked ? null : blankToNull(draft.displayName),
-        ...toPayload(draft),
+        ...toPayload(draft, baseline),
       });
-      setExists(true);
       setAttempted(false);
       notify(
         result.resume_created || result.preference_created
           ? "Perfil salvo. As vagas serão avaliadas com o novo perfil no próximo ciclo do feed."
           : "Nada mudou: o perfil salvo já tem este conteúdo.",
       );
+      // The saved version becomes the new reference, exactly as the server keeps it.
+      const profile = await client.profile();
+      const saved = toDraft(profile.display_name, profile.resume, profile.preferences);
+      setExists(true);
+      setDraft(saved);
+      setBaseline(saved);
       onSaved();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Não foi possível salvar.");
@@ -125,11 +201,140 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         <div>
           <h1>Perfil e preferências</h1>
           <p>
-            Informe somente fatos reais. O tipo de evidência separa experiência profissional de
-            estudo ou projeto. Cada gravação com mudanças guarda uma nova versão do perfil.
+            Informe somente fatos reais. Cada gravação com mudanças guarda uma nova versão do perfil;
+            as vagas são avaliadas com ela no próximo ciclo.
           </p>
         </div>
+        <p className={`draft-state ${dirty ? "draft-dirty" : ""}`} role="status">
+          {dirty ? "Alterações não salvas" : "Sem alterações"}
+        </p>
       </div>
+
+      <nav aria-label="Etapas do perfil">
+        <ol className="stepper">
+          {STEPS.map((title, index) => (
+            <li key={title}>
+              <button
+                type="button"
+                className="step-button"
+                aria-current={index === step ? "step" : undefined}
+                onClick={() => goTo(index)}
+              >
+                <span className="step-number" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span>
+                  <span className="visually-hidden">Etapa {index + 1} de 3: </span>
+                  {title}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <h2 ref={headingRef} tabIndex={-1} className="step-title">
+        Etapa {step + 1} de 3 · {STEPS[step]}
+      </h2>
+
+      {step === 0 && (
+        <StepResume
+          draft={draft}
+          update={update}
+          client={client}
+          onError={onError}
+          nameLocked={nameLocked}
+          errors={fieldErrors}
+          prefix={prefix}
+        />
+      )}
+      {step === 1 && <StepExperience draft={draft} update={update} errors={fieldErrors} prefix={prefix} />}
+      {step === 2 && <StepGoals draft={draft} update={update} />}
+
+      {invalid > 0 && (
+        <p className="form-error" role="alert">
+          {invalid === 1 ? "Revise o campo indicado." : `Revise os ${invalid} campos indicados.`}
+        </p>
+      )}
+      {formError && (
+        <p className="form-error" role="alert">
+          {formError}
+        </p>
+      )}
+      <div className="form-actions step-actions">
+        {step > 0 && (
+          <button type="button" className="button button-secondary" onClick={() => goTo(step - 1)}>
+            Voltar
+          </button>
+        )}
+        {step < STEPS.length - 1 && (
+          <button type="button" className="button button-secondary" onClick={() => goTo(step + 1)}>
+            Avançar
+          </button>
+        )}
+        <button type="submit" className="button button-primary" disabled={saving}>
+          {saving ? "Salvando…" : "Salvar perfil"}
+        </button>
+      </div>
+      <p className="muted draft-note">
+        As alterações ficam somente nesta página até você salvar; nada é guardado no navegador.
+      </p>
+    </form>
+  );
+}
+
+interface StepProps {
+  draft: Draft;
+  update: (patch: Partial<Draft>) => void;
+}
+
+function StepResume({
+  draft,
+  update,
+  client,
+  onError,
+  nameLocked,
+  errors,
+  prefix,
+}: StepProps & {
+  client: ApiClient;
+  onError: (error: unknown) => void;
+  nameLocked: boolean;
+  errors: FieldErrors;
+  prefix: string;
+}) {
+  return (
+    <>
+      <fieldset className="panel">
+        <legend>Currículo</legend>
+        <ResumeUpload
+          client={client}
+          currentText={draft.resumeText}
+          onUse={(text) => update({ resumeText: text })}
+          onError={onError}
+        />
+        <label className="field">
+          <span>
+            Texto do currículo <span className="optional">opcional, colado ou extraído</span>
+          </span>
+          <textarea
+            rows={8}
+            value={draft.resumeText}
+            onChange={(event) => update({ resumeText: event.target.value })}
+            aria-describedby="resume-text-help"
+          />
+          <small id="resume-text-help">
+            O texto é guardado como referência. As competências da etapa 2, confirmadas por você,
+            são as evidências usadas na avaliação.
+          </small>
+        </label>
+        <label className="field">
+          <span>
+            Resumo profissional <span className="optional">opcional</span>
+          </span>
+          <textarea rows={3} value={draft.summary} onChange={(event) => update({ summary: event.target.value })} />
+        </label>
+      </fieldset>
 
       <fieldset className="panel">
         <legend>Identificação</legend>
@@ -154,41 +359,21 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                 Nome no currículo <span className="required">obrigatório</span>
               </>
             }
-            after={<FieldError errors={fieldErrors} field="candidateName" prefix={prefix} />}
+            after={<FieldError errors={errors} field="candidateName" prefix={prefix} />}
           >
             <input
               required
               value={draft.candidateName}
-              {...errorProps(fieldErrors, "candidateName", prefix)}
+              {...errorProps(errors, "candidateName", prefix)}
               onChange={(event) => update({ candidateName: event.target.value })}
             />
           </Field>
-          <label className="field">
-            <span>
-              País <span className="optional">opcional, sigla de 2 letras: BR</span>
-            </span>
-            <input
-              maxLength={2}
-              value={draft.countryCode}
-              onChange={(event) => update({ countryCode: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>
-              Estado <span className="optional">opcional, sigla: SC</span>
-            </span>
-            <input
-              maxLength={3}
-              value={draft.stateCode}
-              onChange={(event) => update({ stateCode: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>
-              Cidade <span className="optional">opcional</span>
-            </span>
-            <input value={draft.city} onChange={(event) => update({ city: event.target.value })} />
-          </label>
+          <LocationFields
+            countryCode={draft.countryCode}
+            stateCode={draft.stateCode}
+            city={draft.city}
+            onChange={(patch) => update(patch)}
+          />
           <label className="field">
             <span>
               Região <span className="optional">opcional</span>
@@ -197,114 +382,42 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
           </label>
         </div>
       </fieldset>
+    </>
+  );
+}
 
+function StepExperience({
+  draft,
+  update,
+  errors,
+  prefix,
+}: StepProps & { errors: FieldErrors; prefix: string }) {
+  return (
+    <>
       <fieldset className="panel">
-        <legend>Currículo</legend>
-        <label className="field">
-          <span>
-            Resumo profissional <span className="optional">opcional</span>
-          </span>
-          <textarea
-            rows={3}
-            value={draft.summary}
-            onChange={(event) => update({ summary: event.target.value })}
-          />
-        </label>
-        <ResumeUpload
-          client={client}
-          currentText={draft.resumeText}
-          onUse={(text) => update({ resumeText: text })}
-          onError={onError}
-        />
-        <label className="field">
-          <span>
-            Texto do currículo <span className="optional">colado ou extraído</span>
-          </span>
-          <textarea
-            rows={8}
-            value={draft.resumeText}
-            onChange={(event) => update({ resumeText: event.target.value })}
-            aria-describedby="resume-text-help"
-          />
-          <small id="resume-text-help">
-            O texto é guardado como referência. As competências abaixo, confirmadas por você, são
-            as evidências usadas na avaliação.
-          </small>
-        </label>
-      </fieldset>
-
-      <fieldset className="panel">
-        <legend>Competências confirmadas</legend>
+        <legend>Competências</legend>
+        <p className="muted">
+          Para cada competência, diga onde você a usou. Só “Trabalho” com a confirmação conta como
+          experiência profissional validada.
+        </p>
         {draft.skills.length === 0 && <p className="muted">Nenhuma competência informada.</p>}
-        {draft.skills.map((skill, index) => {
-          const set = (patch: Partial<SkillDraft>) =>
-            update({
-              skills: draft.skills.map((item) => (item.key === skill.key ? { ...item, ...patch } : item)),
-            });
-          return (
-            <div className="row-editor" key={skill.key}>
-              <label className="field">
-                <span>Competência {index + 1}</span>
-                <input value={skill.skill} onChange={(event) => set({ skill: event.target.value })} />
-              </label>
-              <Field label="Tipo de evidência">
-                <select
-                  value={skill.evidence_type}
-                  onChange={(event) => set({ evidence_type: event.target.value as EvidenceType })}
-                >
-                  {EVIDENCE_TYPES.map((value) => (
-                    <option key={value} value={value}>
-                      {label(value)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <label className="field field-small">
-                <span>Anos (opcional)</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  value={skill.years}
-                  onChange={(event) => set({ years: event.target.value })}
-                />
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={skill.professionally_validated}
-                  onChange={(event) => set({ professionally_validated: event.target.checked })}
-                />
-                <span>Validada profissionalmente</span>
-              </label>
-              <button
-                type="button"
-                className="button button-quiet"
-                aria-label={`Remover competência ${index + 1}`}
-                onClick={() => update({ skills: draft.skills.filter((item) => item.key !== skill.key) })}
-              >
-                Remover
-              </button>
-            </div>
-          );
-        })}
+        {draft.skills.map((skill, index) => (
+          <SkillRow
+            key={skill.key}
+            skill={skill}
+            index={index}
+            errors={errors}
+            prefix={prefix}
+            onChange={(next) =>
+              update({ skills: draft.skills.map((item) => (item.key === skill.key ? next : item)) })
+            }
+            onRemove={() => update({ skills: draft.skills.filter((item) => item.key !== skill.key) })}
+          />
+        ))}
         <button
           type="button"
           className="button button-secondary"
-          onClick={() =>
-            update({
-              skills: [
-                ...draft.skills,
-                {
-                  key: key(),
-                  skill: "",
-                  evidence_type: "professional",
-                  professionally_validated: false,
-                  years: "",
-                },
-              ],
-            })
-          }
+          onClick={() => update({ skills: [...draft.skills, newSkill()] })}
         >
           Adicionar competência
         </button>
@@ -313,116 +426,25 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
       <fieldset className="panel">
         <legend>Experiências profissionais</legend>
         {draft.experiences.length === 0 && <p className="muted">Nenhuma experiência informada.</p>}
-        {draft.experiences.map((experience, index) => {
-          const set = (patch: Partial<ExperienceDraft>) =>
-            update({
-              experiences: draft.experiences.map((item) =>
-                item.key === experience.key ? { ...item, ...patch } : item,
-              ),
-            });
-          const field = (name: string) => `${experience.key}:${name}`;
-          const errorAfter = (name: string) => (
-            <FieldError errors={fieldErrors} field={field(name)} prefix={prefix} />
-          );
-          return (
-            <div className="experience-editor" key={experience.key}>
-              <div className="grid-2">
-                <Field label="Empresa" after={errorAfter("employer")}>
-                  <input
-                    value={experience.employer}
-                    {...errorProps(fieldErrors, field("employer"), prefix)}
-                    onChange={(event) => set({ employer: event.target.value })}
-                  />
-                </Field>
-                <Field label="Cargo" after={errorAfter("role")}>
-                  <input
-                    value={experience.role}
-                    {...errorProps(fieldErrors, field("role"), prefix)}
-                    onChange={(event) => set({ role: event.target.value })}
-                  />
-                </Field>
-              </div>
-              <div className="grid-4">
-                <Field label="Ano de início" after={errorAfter("startYear")}>
-                  <input
-                    type="number"
-                    min={1900}
-                    max={2200}
-                    value={experience.startYear}
-                    {...errorProps(fieldErrors, field("startYear"), prefix)}
-                    onChange={(event) => set({ startYear: event.target.value })}
-                  />
-                </Field>
-                <label className="field">
-                  <span>Mês de início</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={experience.startMonth}
-                    onChange={(event) => set({ startMonth: event.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  <span>Ano de fim</span>
-                  <input
-                    type="number"
-                    min={1900}
-                    max={2200}
-                    disabled={experience.current}
-                    value={experience.endYear}
-                    onChange={(event) => set({ endYear: event.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  <span>Mês de fim</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={12}
-                    disabled={experience.current}
-                    value={experience.endMonth}
-                    onChange={(event) => set({ endMonth: event.target.value })}
-                  />
-                </label>
-              </div>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={experience.current}
-                  onChange={(event) => set({ current: event.target.checked })}
-                />
-                <span>Experiência atual</span>
-              </label>
-              <label className="field">
-                <span>
-                  Tecnologias usadas <span className="optional">separadas por vírgula</span>
-                </span>
-                <input value={experience.skills} onChange={(event) => set({ skills: event.target.value })} />
-              </label>
-              <label className="field">
-                <span>Resumo</span>
-                <textarea
-                  rows={2}
-                  value={experience.summary}
-                  onChange={(event) => set({ summary: event.target.value })}
-                />
-              </label>
-              <button
-                type="button"
-                className="button button-quiet"
-                aria-label={`Remover experiência ${index + 1}`}
-                onClick={() =>
-                  update({
-                    experiences: draft.experiences.filter((item) => item.key !== experience.key),
-                  })
-                }
-              >
-                Remover experiência
-              </button>
-            </div>
-          );
-        })}
+        {draft.experiences.map((experience, index) => (
+          <ExperienceEditor
+            key={experience.key}
+            experience={experience}
+            index={index}
+            errors={errors}
+            prefix={prefix}
+            onChange={(patch) =>
+              update({
+                experiences: draft.experiences.map((item) =>
+                  item.key === experience.key ? { ...item, ...patch } : item,
+                ),
+              })
+            }
+            onRemove={() =>
+              update({ experiences: draft.experiences.filter((item) => item.key !== experience.key) })
+            }
+          />
+        ))}
         <button
           type="button"
           className="button button-secondary"
@@ -441,7 +463,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
                   endMonth: "",
                   current: false,
                   summary: "",
-                  skills: "",
+                  skills: [],
                   achievements: [],
                 },
               ],
@@ -453,146 +475,316 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
       </fieldset>
 
       <fieldset className="panel">
-        <legend>Idiomas</legend>
-        {draft.languages.map((language, index) => {
-          const set = (patch: Partial<LanguageDraft>) =>
-            update({
-              languages: draft.languages.map((item) =>
-                item.key === language.key ? { ...item, ...patch } : item,
-              ),
-            });
-          return (
-            <div className="row-editor" key={language.key}>
-              <label className="field">
-                <span>Idioma {index + 1}</span>
-                <input
-                  value={language.language}
-                  onChange={(event) => set({ language: event.target.value })}
-                />
-              </label>
-              <Field label="Nível">
-                <select
-                  value={language.proficiency}
-                  onChange={(event) => set({ proficiency: event.target.value })}
-                >
-                  {(PROFICIENCIES.includes(language.proficiency)
-                    ? PROFICIENCIES
-                    : [language.proficiency, ...PROFICIENCIES]
-                  ).map((value) => (
-                    <option key={value} value={value}>
-                      {PROFICIENCY_LABELS[value] ?? value}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={language.validated}
-                  onChange={(event) => set({ validated: event.target.checked })}
-                />
-                <span>Nível comprovado</span>
-              </label>
-              <button
-                type="button"
-                className="button button-quiet"
-                aria-label={`Remover idioma ${index + 1}`}
-                onClick={() =>
-                  update({ languages: draft.languages.filter((item) => item.key !== language.key) })
-                }
-              >
-                Remover
-              </button>
-            </div>
-          );
-        })}
+        <legend>Idiomas que você domina</legend>
+        {draft.languages.length === 0 && <p className="muted">Nenhum idioma informado.</p>}
+        {draft.languages.map((language, index) => (
+          <LanguageRow
+            key={language.key}
+            language={language}
+            index={index}
+            onChange={(patch) =>
+              update({
+                languages: draft.languages.map((item) =>
+                  item.key === language.key ? { ...item, ...patch } : item,
+                ),
+              })
+            }
+            onRemove={() =>
+              update({ languages: draft.languages.filter((item) => item.key !== language.key) })
+            }
+          />
+        ))}
         <button
           type="button"
           className="button button-secondary"
           onClick={() =>
             update({
-              languages: [
-                ...draft.languages,
-                { key: key(), language: "", proficiency: "unknown", validated: false },
-              ],
+              languages: [...draft.languages, { key: key(), language: "", proficiency: "unknown", validated: false }],
             })
           }
         >
           Adicionar idioma
         </button>
       </fieldset>
+    </>
+  );
+}
 
+function SkillRow({
+  skill,
+  index,
+  errors,
+  prefix,
+  onChange,
+  onRemove,
+}: {
+  skill: SkillDraft;
+  index: number;
+  errors: FieldErrors;
+  prefix: string;
+  onChange: (skill: SkillDraft) => void;
+  onRemove: () => void;
+}) {
+  const evidenceField = `${skill.key}:evidence`;
+  const choices: Array<[string, string]> =
+    skill.evidence_type === "validated_statement"
+      ? [...EVIDENCE_CHOICES, ["validated_statement", label("validated_statement")]]
+      : EVIDENCE_CHOICES;
+  return (
+    <div className="row-editor skill-row">
+      <label className="field">
+        <span>Competência {index + 1}</span>
+        <input value={skill.skill} onChange={(event) => onChange({ ...skill, skill: event.target.value })} />
+      </label>
+      <Field
+        label="Onde você usou?"
+        after={<FieldError errors={errors} field={evidenceField} prefix={prefix} />}
+      >
+        <select
+          value={skill.evidence_type}
+          {...errorProps(errors, evidenceField, prefix)}
+          onChange={(event) => onChange(setEvidenceType(skill, event.target.value as EvidenceType | ""))}
+        >
+          <option value="">Escolha uma opção</option>
+          {choices.map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <label className="field field-small">
+        <span>
+          Anos <span className="optional">opcional</span>
+        </span>
+        <input
+          type="number"
+          min={0}
+          step={0.5}
+          value={skill.years}
+          onChange={(event) => onChange({ ...skill, years: event.target.value })}
+        />
+      </label>
+      <button
+        type="button"
+        className="button button-quiet"
+        aria-label={`Remover competência ${index + 1}`}
+        onClick={onRemove}
+      >
+        Remover
+      </button>
+      {skill.evidence_type === "professional" && (
+        <label className="check row-full">
+          <input
+            type="checkbox"
+            checked={skill.professionally_validated}
+            onChange={(event) => onChange(confirmProfessional(skill, event.target.checked))}
+          />
+          <span>Usei em trabalho profissional e posso comprovar</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+function ExperienceEditor({
+  experience,
+  index,
+  errors,
+  prefix,
+  onChange,
+  onRemove,
+}: {
+  experience: ExperienceDraft;
+  index: number;
+  errors: FieldErrors;
+  prefix: string;
+  onChange: (patch: Partial<ExperienceDraft>) => void;
+  onRemove: () => void;
+}) {
+  const field = (name: string) => `${experience.key}:${name}`;
+  const errorAfter = (name: string) => <FieldError errors={errors} field={field(name)} prefix={prefix} />;
+  return (
+    <div className="experience-editor">
+      <p className="experience-title">Experiência {index + 1}</p>
+      <div className="grid-2">
+        <Field label="Empresa" after={errorAfter("employer")}>
+          <input
+            value={experience.employer}
+            {...errorProps(errors, field("employer"), prefix)}
+            onChange={(event) => onChange({ employer: event.target.value })}
+          />
+        </Field>
+        <Field label="Cargo" after={errorAfter("role")}>
+          <input
+            value={experience.role}
+            {...errorProps(errors, field("role"), prefix)}
+            onChange={(event) => onChange({ role: event.target.value })}
+          />
+        </Field>
+      </div>
+      <div className="grid-4">
+        <Field
+          label={
+            <>
+              Mês de início <span className="optional">opcional</span>
+            </>
+          }
+        >
+          <MonthSelect value={experience.startMonth} onChange={(startMonth) => onChange({ startMonth })} />
+        </Field>
+        <Field label="Ano de início" after={errorAfter("startYear")}>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1900}
+            max={2200}
+            value={experience.startYear}
+            {...errorProps(errors, field("startYear"), prefix)}
+            onChange={(event) => onChange({ startYear: event.target.value })}
+          />
+        </Field>
+        <Field
+          label={
+            <>
+              Mês de fim <span className="optional">opcional</span>
+            </>
+          }
+        >
+          <MonthSelect
+            value={experience.endMonth}
+            disabled={experience.current}
+            onChange={(endMonth) => onChange({ endMonth })}
+          />
+        </Field>
+        <Field
+          label={
+            <>
+              Ano de fim <span className="optional">opcional</span>
+            </>
+          }
+        >
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1900}
+            max={2200}
+            disabled={experience.current}
+            value={experience.endYear}
+            onChange={(event) => onChange({ endYear: event.target.value })}
+          />
+        </Field>
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={experience.current}
+          onChange={(event) => onChange({ current: event.target.checked })}
+        />
+        <span>Trabalho aqui atualmente</span>
+      </label>
+      <ChipInput
+        legend="Tecnologias usadas"
+        itemLabel="tecnologia"
+        values={experience.skills}
+        onChange={(skills) => onChange({ skills })}
+      />
+      <label className="field">
+        <span>
+          Resumo <span className="optional">opcional</span>
+        </span>
+        <textarea rows={2} value={experience.summary} onChange={(event) => onChange({ summary: event.target.value })} />
+      </label>
+      <button
+        type="button"
+        className="button button-quiet"
+        aria-label={`Remover experiência ${index + 1}`}
+        onClick={onRemove}
+      >
+        Remover experiência
+      </button>
+    </div>
+  );
+}
+
+function MonthSelect({
+  value,
+  disabled = false,
+  id,
+  onChange,
+}: {
+  value: string;
+  disabled?: boolean;
+  id?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+      <option value="">Não informado</option>
+      {MONTHS.map((month) => (
+        <option key={month.value} value={month.value}>
+          {month.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function LanguageRow({
+  language,
+  index,
+  onChange,
+  onRemove,
+}: {
+  language: LanguageDraft;
+  index: number;
+  onChange: (patch: Partial<LanguageDraft>) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="row-editor language-row">
+      <Field label={`Idioma ${index + 1}`}>
+        <select value={language.language} onChange={(event) => onChange({ language: event.target.value })}>
+          <option value="">Escolha um idioma</option>
+          {spokenLanguageOptions(language.language).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Nível">
+        <select value={language.proficiency} onChange={(event) => onChange({ proficiency: event.target.value })}>
+          {(PROFICIENCIES.includes(language.proficiency)
+            ? PROFICIENCIES
+            : [language.proficiency, ...PROFICIENCIES]
+          ).map((value) => (
+            <option key={value} value={value}>
+              {PROFICIENCY_LABELS[value] ?? value}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <button
+        type="button"
+        className="button button-quiet"
+        aria-label={`Remover idioma ${index + 1}`}
+        onClick={onRemove}
+      >
+        Remover
+      </button>
+    </div>
+  );
+}
+
+function StepGoals({ draft, update }: StepProps) {
+  return (
+    <>
       <fieldset className="panel">
-        <legend>Preferências de vaga</legend>
+        <legend>Objetivos</legend>
         <p className="muted">
-          As preferências ajustam a prioridade; nenhuma delas elimina uma vaga automaticamente.
+          Os objetivos ajustam a prioridade das vagas; nenhum deles elimina uma vaga automaticamente.
         </p>
-        <div className="check-group" role="group" aria-label="Modalidades">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={draft.remoteBrazil}
-              onChange={(event) => update({ remoteBrazil: event.target.checked })}
-            />
-            <span>Remoto no Brasil</span>
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={draft.hybrid}
-              onChange={(event) => update({ hybrid: event.target.checked })}
-            />
-            <span>Híbrido</span>
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={draft.onsite}
-              onChange={(event) => update({ onsite: event.target.checked })}
-            />
-            <span>Presencial</span>
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={draft.otherLocationsReview}
-              onChange={(event) => update({ otherLocationsReview: event.target.checked })}
-            />
-            <span>Outras localidades pedem revisão</span>
-          </label>
-        </div>
-        <div className="grid-2">
-          <label className="field">
-            <span>
-              Grupos de localidade aceitos <span className="optional">identificadores, separados por vírgula</span>
-            </span>
-            <input
-              value={draft.locationGroups}
-              onChange={(event) => update({ locationGroups: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>
-              Idiomas aceitos nas vagas <span className="optional">ex.: pt-BR, en</span>
-            </span>
-            <input
-              value={draft.jobLanguages}
-              onChange={(event) => update({ jobLanguages: event.target.value })}
-            />
-          </label>
-        </div>
-        <CheckList
-          legend="Senioridades aceitas"
-          options={SENIORITIES.filter((value) => value !== "unknown")}
-          selected={draft.seniorities}
-          onChange={(values) => update({ seniorities: values as Seniority[] })}
-        />
-        <CheckList
-          legend="Contratações aceitas"
-          options={CONTRACT_TYPES.filter((value) => value !== "unknown")}
-          selected={draft.contracts}
-          onChange={(values) => update({ contracts: values as ContractType[] })}
-        />
         <TargetList
           legend="Cargos de interesse"
           itemLabel="Cargo"
@@ -607,54 +799,96 @@ export function ProfileForm({ client, session, notify, onError, onSaved }: Props
         />
       </fieldset>
 
-      {invalid > 0 && (
-        <p className="form-error" role="alert">
-          {invalid === 1 ? "Revise o campo indicado." : `Revise os ${invalid} campos indicados.`}
-        </p>
-      )}
-      {formError && (
-        <p className="form-error" role="alert">
-          {formError}
-        </p>
-      )}
-      <div className="form-actions">
-        <button type="submit" className="button button-primary" disabled={saving}>
-          {saving ? "Salvando…" : "Salvar perfil"}
-        </button>
-      </div>
-    </form>
+      <fieldset className="panel">
+        <legend>Preferências de vaga</legend>
+        <fieldset className="nested">
+          <legend>Modalidades</legend>
+          <div className="check-group">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={draft.remoteBrazil}
+                onChange={(event) => update({ remoteBrazil: event.target.checked })}
+              />
+              <span>Remoto no Brasil</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={draft.hybrid} onChange={(event) => update({ hybrid: event.target.checked })} />
+              <span>Híbrido</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={draft.onsite} onChange={(event) => update({ onsite: event.target.checked })} />
+              <span>Presencial</span>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={draft.otherLocationsReview}
+                onChange={(event) => update({ otherLocationsReview: event.target.checked })}
+              />
+              <span>Vagas em outras localidades pedem revisão</span>
+            </label>
+          </div>
+        </fieldset>
+        <CheckList
+          legend="Idiomas aceitos nas vagas"
+          hint="Separados dos idiomas que você domina; vagas em outros idiomas continuam na análise."
+          options={jobLanguageOptions(draft.jobLanguages)}
+          selected={draft.jobLanguages}
+          onChange={(jobLanguages) => update({ jobLanguages })}
+        />
+        <CheckList
+          legend="Senioridades aceitas"
+          options={SENIORITIES.filter((value) => value !== "unknown").map((value) => ({ value, label: label(value) }))}
+          selected={draft.seniorities}
+          onChange={(values) => update({ seniorities: values as Seniority[] })}
+        />
+        <CheckList
+          legend="Contratações aceitas"
+          options={CONTRACT_TYPES.filter((value) => value !== "unknown").map((value) => ({
+            value,
+            label: label(value),
+          }))}
+          selected={draft.contracts}
+          onChange={(values) => update({ contracts: values as ContractType[] })}
+        />
+      </fieldset>
+    </>
   );
 }
 
 function CheckList({
   legend,
+  hint,
   options,
   selected,
   onChange,
 }: {
   legend: string;
-  options: readonly string[];
+  hint?: string;
+  options: Array<{ value: string; label: string }>;
   selected: readonly string[];
   onChange: (values: string[]) => void;
 }) {
   return (
     <fieldset className="nested">
       <legend>{legend}</legend>
+      {hint && <p className="hint">{hint}</p>}
       <div className="check-group">
-        {options.map((value) => (
-          <label className="check" key={value}>
+        {options.map((option) => (
+          <label className="check" key={option.value}>
             <input
               type="checkbox"
-              checked={selected.includes(value)}
+              checked={selected.includes(option.value)}
               onChange={(event) =>
                 onChange(
                   event.target.checked
-                    ? [...selected, value]
-                    : selected.filter((item) => item !== value),
+                    ? [...selected, option.value]
+                    : selected.filter((item) => item !== option.value),
                 )
               }
             />
-            <span>{label(value)}</span>
+            <span>{option.label}</span>
           </label>
         ))}
       </div>
@@ -680,21 +914,18 @@ function TargetList({
         const set = (patch: Partial<TargetDraft>) =>
           onChange(items.map((entry) => (entry.key === item.key ? { ...entry, ...patch } : entry)));
         return (
-          <div className="row-editor" key={item.key}>
+          <div className="row-editor target-row" key={item.key}>
             <label className="field">
               <span>
                 {itemLabel} {index + 1}
               </span>
               <input value={item.value} onChange={(event) => set({ value: event.target.value })} />
             </label>
-            <Field label="Prioridade">
-              <select
-                value={item.priority}
-                onChange={(event) => set({ priority: event.target.value as PriorityLevel })}
-              >
-                {PRIORITIES.map((value) => (
-                  <option key={value} value={value}>
-                    {label(value)}
+            <Field label="Importância">
+              <select value={item.priority} onChange={(event) => set({ priority: event.target.value as PriorityLevel })}>
+                {targetPriorityOptions(item.priority).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>
@@ -713,7 +944,7 @@ function TargetList({
       <button
         type="button"
         className="button button-secondary"
-        onClick={() => onChange([...items, { key: key(), value: "", priority: "medium" }])}
+        onClick={() => onChange([...items, { key: key(), value: "", priority: "high" }])}
       >
         Adicionar {itemLabel.toLowerCase()}
       </button>

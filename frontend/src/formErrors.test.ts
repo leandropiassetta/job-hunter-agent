@@ -18,13 +18,13 @@ describe("profileFieldErrors", () => {
   const experience = { key: "row-a", employer: "", role: "", startYear: "" };
 
   it("requires the resume name", () => {
-    expect(profileFieldErrors({ candidateName: "  ", experiences: [] })).toEqual({
+    expect(profileFieldErrors({ candidateName: "  ", experiences: [], skills: [] })).toEqual({
       candidateName: "Informe seu nome como aparece no currículo.",
     });
   });
 
   it("ignores an experience row that is still blank", () => {
-    expect(profileFieldErrors({ candidateName: "Pessoa Ficticia", experiences: [experience] })).toEqual({});
+    expect(profileFieldErrors({ candidateName: "Pessoa Ficticia", experiences: [experience], skills: [] })).toEqual({});
   });
 
   it("names each missing field of a started experience by its row", () => {
@@ -32,11 +32,28 @@ describe("profileFieldErrors", () => {
       profileFieldErrors({
         candidateName: "Pessoa Ficticia",
         experiences: [{ ...experience, employer: "Empresa Exemplo" }],
+        skills: [],
       }),
     ).toEqual({
       "row-a:role": "Informe o cargo desta experiência.",
       "row-a:startYear": "Informe o ano de início desta experiência.",
     });
+  });
+});
+
+describe("skill evidence errors", () => {
+  it("asks where each named skill was used, ignoring blank rows", () => {
+    expect(
+      profileFieldErrors({
+        candidateName: "Pessoa Ficticia",
+        experiences: [],
+        skills: [
+          { key: "s1", skill: "Go", evidence_type: "" },
+          { key: "s2", skill: "  ", evidence_type: "" },
+          { key: "s3", skill: "Python", evidence_type: "study" },
+        ],
+      }),
+    ).toEqual({ "s1:evidence": "Escolha onde você usou esta competência." });
   });
 });
 

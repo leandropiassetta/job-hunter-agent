@@ -3,6 +3,8 @@ import type { ApiClient } from "../api";
 import { importAndEvaluate, importMessage } from "../flows";
 import type { Notify } from "../App";
 import { Field } from "./Field";
+import { LocationFields } from "./LocationFields";
+import { jobLanguageOptions } from "../options";
 import { FieldError } from "./FieldError";
 import { errorProps, jobFieldErrors } from "../formErrors";
 import {
@@ -157,41 +159,28 @@ export function JobForm({ client, profileReady, notify, onError, onImported }: P
               onChange={(event) => update({ url: event.target.value })}
             />
           </label>
-          <label className="field">
-            <span>
-              Idioma da vaga <span className="optional">opcional, ex.: pt-BR, en</span>
-            </span>
-            <input
-              value={form.jobLanguage}
-              onChange={(event) => update({ jobLanguage: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>
-              País <span className="optional">opcional, sigla de 2 letras: BR</span>
-            </span>
-            <input
-              maxLength={2}
-              value={form.countryCode}
-              onChange={(event) => update({ countryCode: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>
-              Estado <span className="optional">opcional, sigla: SC</span>
-            </span>
-            <input
-              maxLength={3}
-              value={form.stateCode}
-              onChange={(event) => update({ stateCode: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>
-              Cidade <span className="optional">opcional</span>
-            </span>
-            <input value={form.city} onChange={(event) => update({ city: event.target.value })} />
-          </label>
+          <Field
+            label={
+              <>
+                Idioma da vaga <span className="optional">opcional</span>
+              </>
+            }
+          >
+            <select value={form.jobLanguage} onChange={(event) => update({ jobLanguage: event.target.value })}>
+              <option value="">Não informado</option>
+              {jobLanguageOptions(form.jobLanguage ? [form.jobLanguage] : []).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <LocationFields
+            countryCode={form.countryCode}
+            stateCode={form.stateCode}
+            city={form.city}
+            onChange={(patch) => update(patch)}
+          />
           <Select
             title="Modalidade"
             value={form.workMode}

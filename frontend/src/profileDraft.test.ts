@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { emptyDraft, toDraft, toPayload } from "./profileDraft";
+import {
+  confirmProfessional,
+  emptyDraft,
+  isDirty,
+  newSkill,
+  setEvidenceType,
+  toDraft,
+  toPayload,
+} from "./profileDraft";
 import type { PreferenceContent, ResumeContent } from "./types";
 
 const resume: ResumeContent = {
@@ -81,5 +89,91 @@ describe("profile draft round trip", () => {
       region: null,
     });
     expect(fresh.resume.skills).toEqual([]);
+  });
+});
+
+// F22B-003: a field the person did not edit goes back exactly as loaded.
+describe("exact preservation", () => {
+  const loadedResume: ResumeContent = { ...resume, professional_summary: "  Resumo com espacos nas bordas  " };
+  const loadedPreferences: PreferenceContent = {
+    ...preferences,
+    accepted_location_group_ids: ["grupo,com-virgula", " grupo-com-espaco"],
+    preferred_job_languages: ["pt-BR", "xx-FICT"],
+    role_targets: [{ role: "Backend Engineer", priority: "very_high" }],
+  };
+  const baseline = toDraft("Pessoa Ficticia", loadedResume, loadedPreferences);
+
+  it("sends the loaded content unchanged when nothing was edited", () => {
+    const payload = toPayload(baseline, baseline);
+    expect(payload.resume).toEqual(loadedResume);
+    expect(payload.preferences).toEqual(loadedPreferences);
+    expect(isDirty(baseline, baseline)).toBe(false);
+  });
+
+  it("changes only the edited field", () => {
+    const draft = { ...baseline, candidateName: "  Outra Pessoa Ficticia " };
+    const payload = toPayload(draft, baseline);
+    expect(payload.resume).toEqual({ ...loadedResume, candidate_name: "Outra Pessoa Ficticia" });
+    expect(payload.preferences).toEqual(loadedPreferences);
+    expect(isDirty(draft, baseline)).toBe(true);
+  });
+
+  it("normalizes a field only when it was edited", () => {
+    const draft = { ...baseline, summary: "  Novo resumo  " };
+    expect(toPayload(draft, baseline).resume.professional_summary).toBe("Novo resumo");
+  });
+
+  it("counts the display name, sent outside the versioned content", () => {
+    const fresh = emptyDraft("");
+    expect(isDirty({ ...fresh, displayName: "Pessoa Ficticia" }, fresh)).toBe(true);
+  });
+
+  it("is clean again when an edit is undone", () => {
+    const edited = { ...baseline, city: "Outra Cidade" };
+    expect(isDirty(edited, baseline)).toBe(true);
+    expect(isDirty({ ...edited, city: baseline.city }, baseline)).toBe(false);
+  });
+
+  it("keeps job language codes outside the list and adds new ones", () => {
+    const draft = { ...baseline, jobLanguages: [...baseline.jobLanguages, "en"] };
+    expect(toPayload(draft, baseline).preferences.preferred_job_languages).toEqual(["pt-BR", "xx-FICT", "en"]);
+  });
+
+  it("ignores a row added and left blank", () => {
+    const draft = { ...baseline, skills: [...baseline.skills, newSkill()] };
+    expect(isDirty(draft, baseline)).toBe(false);
+    expect(toPayload(draft, baseline).resume.skills).toEqual(loadedResume.skills);
+  });
+});
+
+// Correction 1: professional experience is never assumed.
+describe("skill evidence", () => {
+  it("starts without an answer", () => {
+    expect(newSkill()).toMatchObject({ evidence_type: "", professionally_validated: false });
+  });
+
+  it("refuses to serialize a named skill without an answer", () => {
+    const draft = { ...emptyDraft(""), candidateName: "Pessoa Ficticia", skills: [{ ...newSkill(), skill: "Go" }] };
+    expect(() => toPayload(draft)).toThrow(/Onde/);
+  });
+
+  it("saves Trabalho without confirmation as not professionally validated", () => {
+    const skill = setEvidenceType({ ...newSkill(), skill: "Go" }, "professional");
+    expect(skill).toMatchObject({ evidence_type: "professional", professionally_validated: false });
+    expect(confirmProfessional(skill, true).professionally_validated).toBe(true);
+  });
+
+  it("only confirms professional validation for Trabalho", () => {
+    const study = setEvidenceType({ ...newSkill(), skill: "Go" }, "study");
+    expect(confirmProfessional(study, true).professionally_validated).toBe(false);
+  });
+
+  it("clears the validation when the type changes, and keeps it while it does not", () => {
+    const loaded = toDraft("Pessoa Ficticia", resume, preferences).skills[0]!;
+    expect(loaded).toMatchObject({ evidence_type: "professional", professionally_validated: true });
+    expect(setEvidenceType(loaded, "professional").professionally_validated).toBe(true);
+    const changed = setEvidenceType(loaded, "project");
+    expect(changed.professionally_validated).toBe(false);
+    expect(setEvidenceType(changed, "professional").professionally_validated).toBe(false);
   });
 });

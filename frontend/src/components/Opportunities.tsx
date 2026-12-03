@@ -5,6 +5,7 @@ import { Field } from "./Field";
 import { AVAILABILITIES, DECISIONS, dateText, label, locationText } from "../labels";
 import type { Decision, Filters, OpportunitySummary } from "../types";
 import { OpportunityDetailPane } from "./OpportunityDetail";
+import { currentVisit, isNewSince } from "../lastVisit";
 
 interface Props {
   client: ApiClient;
@@ -57,6 +58,8 @@ export function Opportunities({
         if (current !== request.current) return;
         setItems((previous) => (append ? [...previous, ...page.items] : page.items));
         setCursor(page.next_cursor);
+        // The first successful load of the page records this visit, once.
+        currentVisit().loaded();
       } catch (loadError) {
         if (current !== request.current) return;
         setError(loadError instanceof Error ? loadError.message : "Falha ao carregar.");
@@ -77,6 +80,7 @@ export function Opportunities({
     setApplied(filters);
   };
 
+  const previousVisit = currentVisit().previous();
   const evaluated = items.filter((item) => item.evaluation_id).length;
   const appliedCount = items.filter((item) => item.applied).length;
 
@@ -219,6 +223,9 @@ export function Opportunities({
                     <span>Descoberta em {dateText(item.first_discovered_at)}</span>
                   </div>
                   <div className="row-tags">
+                    {isNewSince(item.first_discovered_at, previousVisit) && (
+                      <span className="tag tag-new">Nova desde sua última visita</span>
+                    )}
                     {item.recommendation && item.recommendation !== "unassessed" && (
                       <span className={recommendationClass(item.recommendation)}>
                         {label(item.recommendation)}

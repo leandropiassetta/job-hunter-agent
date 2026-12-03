@@ -49,8 +49,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 22B em revisao do plano pelo Codex (chamada 2 de 4; a
-  chamada 1 foi perdida por `WORKTREE_CHANGED`); a 22A esta concluida
+- Proxima acao: 22B em revisao do candidato pelo Codex (chamada 3 de 5), com o plano revisado
+  (chamada 2 de 5; a chamada 1 foi perdida por `WORKTREE_CHANGED`); a 22A esta concluida
   (aprovada, publicada, CI verde). Ambas
   ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
   autorizadas pelo Product Owner em 2026-12-03 (Missao 22) com rascunho somente

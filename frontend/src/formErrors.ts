@@ -20,14 +20,21 @@ interface ExperienceFields {
   startYear: string;
 }
 
-/** Experience errors are keyed `<row key>:<field>`; a row left blank is ignored. */
+/** Row errors are keyed `<row key>:<field>`; a row left blank is ignored. */
 export function profileFieldErrors(draft: {
   candidateName: string;
   experiences: readonly ExperienceFields[];
+  skills: readonly { key: string; skill: string; evidence_type: string }[];
 }): FieldErrors {
   const errors: FieldErrors = {};
   if (!draft.candidateName.trim()) {
     errors.candidateName = "Informe seu nome como aparece no currículo.";
+  }
+  // Correction 1: professional experience is never assumed.
+  for (const skill of draft.skills) {
+    if (skill.skill.trim() && !skill.evidence_type) {
+      errors[`${skill.key}:evidence`] = "Escolha onde você usou esta competência.";
+    }
   }
   for (const experience of draft.experiences) {
     const employer = experience.employer.trim();

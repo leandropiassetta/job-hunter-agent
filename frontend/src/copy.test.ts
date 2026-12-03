@@ -23,7 +23,7 @@ const UNACCENTED = [
 const PATTERN = new RegExp(`\\b(${UNACCENTED.join("|")})\\b`, "i");
 
 // Every source file the SPA ships, read as text at test time.
-const SOURCES = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.ts", "!./generated/**", "!./testing/**"], {
+const SOURCES = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./generated/**", "!./testing/**"], {
   query: "?raw",
   import: "default",
   eager: true,

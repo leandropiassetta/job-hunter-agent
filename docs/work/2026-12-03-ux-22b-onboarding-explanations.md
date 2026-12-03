@@ -1,7 +1,6 @@
 # 22B - Onboarding em tres etapas e explicacoes (UI/UX da 10E)
 
-- Status: `PLAN_REVIEW` (especificacao abaixo; modulos puros com testes ja no
-  candidato, formularios ainda nao alterados)
+- Status: `READY_FOR_REVIEW` (candidato da 22B)
 - Branch: `agent/saas-mvp`
 - Base: `11f1e9e09a2e2209a6784937f814049ee8926d9f` (22A concluida: ultimo SHA
   aprovado `bbcfba4` mais o commit somente de evidencias, CI verde)
@@ -55,10 +54,14 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 ### Preservacao exata (F22B-003)
 
-- `toPayload(draft, baseline)`: cada campo cujo valor no rascunho e igual a sua
-  representacao carregada e serializado com o valor carregado, byte a byte;
-  somente campos editados passam pela normalizacao do formulario (aparar
-  espacos, separar listas). Campos nao exibidos sempre vao com o valor
+- `toPayload(draft, baseline)`: os valores carregados viajam no rascunho; o
+  `baseline` (rascunho como carregado) so decide o que mudou. Cada campo cujo
+  valor normalizado e igual ao valor normalizado do `baseline` e serializado
+  com o valor carregado, byte a byte; somente campos alterados passam pela
+  normalizacao do formulario (aparar espacos, descartar linhas em branco).
+  Consequencia aceita: uma edicao que so muda espacos nas bordas ou acrescenta
+  uma linha em branco nao cria versao. O nome de exibicao, enviado fora do
+  conteudo versionado, tambem conta como alteracao nao salva. Campos nao exibidos sempre vao com o valor
   carregado: conquistas, educacao, `validated` dos idiomas, pretensao salarial,
   `accepted_location_group_ids` (deixa de ser exibido), `other_job_languages_auto_exclude`
   e campos desconhecidos do contrato.
@@ -99,9 +102,13 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 - Pais: lista ISO 3166-1 alfa-2 embutida, nome por `Intl.DisplayNames`
   (pt-BR); grava a mesma sigla de hoje.
-- UF (quando pais = BR) e cidade: combobox pesquisavel (padrao WAI-ARIA
-  combobox com listbox, teclado completo); cidade aceita texto livre para
-  preservar valores existentes e cidades fora da lista.
+- UF (quando pais = BR): seletor nativo com os nomes das 27 UFs (teclado e
+  leitor de tela nativos); sigla existente fora da lista preservada.
+- Cidade: combobox pesquisavel (padrao WAI-ARIA combobox com listbox e
+  `aria-activedescendant`; setas, Enter, Esc e Tab) com os municipios da UF
+  escolhida, busca com ou sem acentos; aceita texto livre para preservar
+  valores existentes e cidades fora da lista. Trocar pais ou UF limpa a
+  cidade.
 - Mes e ano das experiencias por seletores (mes por nome, ano numerico).
 - Formulario de importacao de vaga (`JobForm`): pais, UF e cidade com os
   mesmos componentes; idioma da vaga por lista.
@@ -185,12 +192,61 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
   teclado (inclusive os combobox), 360, 768, 961, 1024 e 1440 px sem rolagem
   horizontal.
 
+## Implementacao
+
+- `profileDraft.ts`: `toPayload(draft, baseline)` com preservacao exata,
+  `isDirty`, `newSkill`, `setEvidenceType` e `confirmProfessional`; idiomas
+  das vagas e tecnologias da experiencia como listas; `accepted_location_group_ids`
+  e educacao sempre como carregados.
+- `ProfileForm.tsx`: tres etapas com indicador navegavel, Voltar, Avancar e
+  "Salvar perfil" em todas as etapas, foco no titulo da etapa ao trocar,
+  estado "Alteracoes nao salvas" ou "Sem alteracoes", aviso de
+  `beforeunload`, recarga do perfil salvo como nova referencia; competencias
+  com "Onde voce usou?" e confirmacao para Trabalho; experiencias com mes por
+  nome e tecnologias em chips (`ChipInput.tsx`); idiomas dominados por lista;
+  objetivos com "Principal" ou "Tambem considero"; idiomas aceitos nas vagas
+  por selecao multipla.
+- `App.tsx`: troca de secao e "Sair" pedem confirmacao com alteracoes nao
+  salvas no perfil.
+- `LocationFields.tsx` (perfil e importacao de vaga), `combobox.ts`,
+  `options.ts` (paises ISO, idiomas, meses, prioridades), `localities.ts` e o
+  catalogo do IBGE em chunk proprio (`assets/br-localities.js`, mesma origem).
+- `EvaluationExplanation.tsx` e `explanations.ts`: explicacoes no detalhe da
+  vaga; selo "Recomendada mesmo com stack diferente" no lugar da frase
+  composta; idioma da vaga pelo nome.
+- `Opportunities.tsx` e `lastVisit.ts`: selo "Nova desde sua ultima visita".
+- `formErrors.ts`: erro por campo para competencia sem resposta.
+
+## Gates
+
+- Frontend: `generate` e `export-openapi` sem diff, `typecheck`, 602 testes,
+  `build` (bundle versionado atualizado, catalogo em chunk proprio) e
+  `check:generated`.
+- Python: `ruff check src tests`, `mypy src tests` (257 arquivos) e `pytest` com
+  PostgreSQL obrigatorio: 1022 aprovados, 4 ignorados.
+- E2E local com dados ficticios (roteiros fora do repositorio adaptados): 20B
+  `problems: []` (postings=4, decisions=1, applications=1, evaluations=6/6),
+  cobrindo as tres etapas, combobox de cidade so por teclado e sem acentos,
+  competencia sem resposta bloqueando a gravacao com foco no campo, rascunho
+  preservado ao voltar e avancar, "Alteracoes nao salvas" e "Sem
+  alteracoes", confirmacao ao sair com alteracoes e nenhuma ao desfazer, e
+  360, 768, 961, 1024 e 1440 px sem rolagem horizontal; 20C `problems: []`.
+
+## Limitacoes
+
+- Condicoes de reutilizacao dos dados do IBGE ainda nao verificadas (secao do
+  catalogo).
+- Textos do backend fora do dicionario aparecem como recebidos (por exemplo,
+  ids de sinais como `developer-title`); mensagens de erro do servidor sem
+  acento continuam como pendencia registrada na 22A.
+
 ## Candidatos e pareceres
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
 | 1 (plano) | `bbcfba487807b8145b698eff88fd80506deceaff..5add84aa90ab52a9a872d6685bf64a7f832f0f7b` | `gpt-5.6-sol`, `high` | `WORKTREE_CHANGED`: o executor criou arquivos na worktree durante a chamada; veredito descartado pela ferramenta e chamada consumida. A resposta bruta foi lida somente como informacao e seus cinco pontos (F22B-001 a F22B-005) foram adotados neste plano. O candidato 5add84a nao foi publicado e saiu do historico local |
-| 2 (plano) | `11f1e9e09a2e2209a6784937f814049ee8926d9f..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-22b-r2`; restam candidato, delta e reserva (limite 5) |
+| 2 (plano) | `11f1e9e09a2e2209a6784937f814049ee8926d9f..c0d6722655c1787c83808bd3a83f4626657e405b` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22B-001 a F22B-005 contemplados, modulos puros sem defeito material; F22B-006 (`IMPORTANT`); ledger `ledger-missao-22b-r2`; restam candidato, delta e reserva (limite 5) |
+| 3 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-22b-r2` |
 
 ## Findings
 
@@ -201,6 +257,7 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 | F22B-003 | IMPORTANT | `FIXED` | `toPayload` normalizava campos nao editados: especificada a serializacao exata (secao "Preservacao exata"). |
 | F22B-004 | IMPORTANT | `FIXED` | Frase composta a partir de `recommended_despite_stack_difference`: removida no plano, com teste de componente. |
 | F22B-005 | IMPORTANT | `FIXED` | Marcador de visita sujeito a remontagem: estado unico por carga da pagina, gravado uma vez apos sucesso. |
+| F22B-006 | IMPORTANT | `FIXED` | Orcamento inconsistente (2 de 4 e totais antigos): registro, ROADMAP e plano reconciliados com o limite de 5 e a chamada 1 consumida (`prior_calls` 1). |
 
 ## Aprendizados
 
@@ -211,4 +268,4 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 ## Proxima acao
 
-Revisao do plano pelo Codex (chamada 2 de 4).
+Revisao do candidato pelo Codex (chamada 3 de 5).

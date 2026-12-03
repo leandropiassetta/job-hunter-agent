@@ -61,6 +61,7 @@ export function App() {
   const [bootError, setBootError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [profileDirty, setProfileDirty] = useState(false);
 
   const notify = useCallback<Notify>((text, tone = "info") => setMessage({ text, tone }), []);
 
@@ -133,7 +134,12 @@ export function App() {
     [notify],
   );
 
+  // The profile draft lives only in memory: leaving it asks first.
+  const leaveProfile = () =>
+    !profileDirty || window.confirm("Há alterações não salvas no perfil. Sair sem salvar?");
+
   const signOut = async () => {
+    if (!leaveProfile()) return;
     if (client?.mode === "oidc" && (await revokeSession(client)) === "failed") {
       notify("Não foi possível encerrar a sessão no servidor. Tente novamente.", "error");
       return;
@@ -183,6 +189,7 @@ export function App() {
   const profileReady = session?.active_resume_version != null;
   const decisionView = DECISION_VIEWS[view];
   const go = (next: View) => {
+    if (next !== view && view === "profile" && !leaveProfile()) return;
     setSelected(null);
     setView(next);
   };
@@ -258,6 +265,7 @@ export function App() {
               notify={notify}
               onError={handleError}
               onSaved={() => void refreshSession()}
+              onDirtyChange={setProfileDirty}
             />
           )}
           {view === "import" && (

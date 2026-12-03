@@ -2,6 +2,8 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { ApiError, type ApiClient } from "../api";
 import type { Notify } from "../App";
 import { DECISIONS, dateText, label, locationText } from "../labels";
+import { EvaluationExplanation } from "./EvaluationExplanation";
+import { jobLanguageName } from "../options";
 import type { Decision, OpportunityDetail } from "../types";
 
 interface Props {
@@ -135,7 +137,7 @@ export function OpportunityDetailPane({
           <span>Contratação: {label(item.contract_type)}</span>
           <span>Senioridade: {label(item.seniority)}</span>
           <span>Disponibilidade: {label(item.availability)}</span>
-          {item.job_language && <span>Idioma da vaga: {item.job_language}</span>}
+          {item.job_language && <span>Idioma da vaga: {jobLanguageName(item.job_language)}</span>}
         </div>
         <div className="row-dates">
           {item.source_published_at && <span>Publicada em {dateText(item.source_published_at)}</span>}
@@ -185,22 +187,6 @@ export function OpportunityDetailPane({
         </div>
       </header>
 
-      {item.human_review_required && (
-        <section className="detail-section risk-section">
-          <h3>Pede revisão humana</h3>
-          <ul>
-            {detail.review_reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {detail.recommended_despite_stack_difference && (
-        <p className="notice">
-          Recomendada apesar da stack diferente: os fundamentos transferíveis sustentam a
-          candidatura.
-        </p>
-      )}
 
       <section className="detail-section">
         <h3>Minha decisão</h3>
@@ -220,18 +206,9 @@ export function OpportunityDetailPane({
         </div>
       </section>
 
-      {detail.evaluation_summary && (
-        <section className="detail-section">
-          <h3>Resumo da avaliação</h3>
-          <p>{detail.evaluation_summary}</p>
-        </section>
-      )}
-
-      <ListSection title="Pontos fortes" values={detail.strengths} />
-      <ListSection title="Competências transferíveis" values={detail.transferable_skills} />
-      <ListSection title="Lacunas" values={detail.gaps} />
-      <ListSection title="Riscos" values={detail.risks} className="risk-section" />
-      <ListSection title="Perguntas críticas" values={detail.critical_questions} />
+      <EvaluationExplanation
+        detail={{ ...detail, human_review_required: item.human_review_required }}
+      />
 
       {detail.score_reasons.length > 0 && (
         <details className="detail-section tech-details">
