@@ -27,8 +27,14 @@ Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
 de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
 
 - Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B, a
-  10B2, a 10B3, a 10C e a 10D estao concluidas; a 10E aguarda o aceite humano.
+  10B2, a 10B3, a 10C e a 10D estao concluidas; a 10E esta em andamento
+  (piloto local desde 2026-12-02, Missao 21) e pausada por uma intervencao
+  pontual de UI/UX decorrente do uso real. A intervencao nao muda a sequencia
+  do produto; a 10E e retomada em seguida (ver Etapa 10E).
 - Registro ativo:
+  [work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md)
+  (ponto de interrupcao da 10E, feedback e proposta de UI/UX); ultimo
+  incremento concluido:
   [work/2026-12-02-lever-ashby-curated-sources.md](work/2026-12-02-lever-ashby-curated-sources.md).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
@@ -41,9 +47,12 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: gate humano da 10E (aceite local conforme
-  [LOCAL_MVP_ACCEPTANCE.md](LOCAL_MVP_ACCEPTANCE.md)); o lote da Missao 20
-  terminou e nada alem da 10E foi autorizado.
+- Proxima acao: decisao do Product Owner sobre a proposta de UI/UX (Onda 1 e
+  as quatro decisoes do registro ativo). Depois da implementacao aprovada,
+  revisao pelo Codex, publicacao e CI verde, retomar a 10E pelo roteiro
+  "Retomada apos a intervencao de UI/UX". O lote da Missao 20 terminou; a
+  Missao 21 nao autoriza incrementos funcionais novos nem ultrapassa o gate
+  humano da 10E.
 - Pendencia menor: F20D-008 (`DEFERRED`) do incremento
   [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md):
   separar score absoluto e ajuste em `ScoreReason.impact` na proxima revisao
@@ -832,7 +841,13 @@ Criterios de aceite:
 
 #### Etapa 10E - Aceite local
 
-**Status:** planejada (gate humano).
+**Status:** em andamento (gate humano). Piloto local iniciado em 2026-12-02
+(Missao 21) com 15 fontes aprovadas pelo Product Owner e feed continuo;
+pausado em 2026-12-03 antes do onboarding do perfil real por uma intervencao
+pontual de UI/UX (registro
+[work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md)).
+Banco, fontes, configuracoes, feed e metricas iniciais do piloto ficam
+preservados fora do Git.
 
 Escopo: o usuario valida o fluxo completo localmente com curriculo e vagas
 reais fora do Git, conforme `docs/LOCAL_MVP_ACCEPTANCE.md`.
@@ -843,6 +858,25 @@ Criterios de aceite:
   descoberta automatica com a busca habitual;
 - historico preservado apos reinicio;
 - sem aceite, nao ha escolha de hospedagem, IdP ou modelos de IA.
+
+Retomada apos a intervencao de UI/UX (somente depois da implementacao
+aprovada, revisao pelo Codex, publicacao e CI verde):
+
+1. retomar a 10E no ponto registrado no registro ativo;
+2. validar o onboarding com o perfil real do usuario;
+3. confirmar o matching automatico das vagas pelo feed;
+4. executar o benchmark de relevancia do piloto;
+5. medir a descoberta continua de novas oportunidades;
+6. comparar os resultados com a busca habitual;
+7. identificar falsos positivos, falsos negativos e fontes ausentes;
+8. registrar feedback de relevancia como insumo para os futuros mecanismos de
+   aprendizado continuo (sem uso automatico);
+9. cumprir os criterios de aceite da 10E;
+10. retomar a sequencia normativa deste roadmap somente apos o aceite humano.
+
+Coleta periodica (10C) e reavaliacao deterministica (ADR-0012) nao sao
+aprendizado continuo: nao alteram regras, pesos nem estrategias a partir do
+uso.
 
 #### Acompanhamento manual de processos
 
@@ -970,6 +1004,27 @@ remoto.
 **Status:** planejada (ADR-0023, D10), apos evidencia de valor. A pesquisa
 comercial esta autorizada desde ja, sem cobranca e sem contato externo nao
 autorizado; pagamentos, contratacao e cobranca exigem aprovacao especifica.
+
+## Objetivos estrategicos preservados
+
+Objetivos de longo prazo do produto, mantidos durante o MVP e a intervencao de
+UI/UX. Cada um entra somente pela etapa indicada, com ADR, plano e aprovacao
+proprios; nenhum e antecipado.
+
+| Objetivo | Onde entra |
+|---|---|
+| Descoberta autonoma de fontes | Descoberta real de fontes (ADR-0023, D11); descoberta nunca aprova fonte |
+| Aprendizado operacional de estrategias de busca | Etapa 12 (memoria operacional versionada, validada por replay ou shadow mode) |
+| Aprendizado de relevancia profissional | Evolucao posterior (calibracao com dados reais), a partir do feedback registrado no piloto |
+| Aprendizado com resultados de candidaturas | Acompanhamento manual de processos (D5) e Evolucao posterior |
+| Inteligencia semantica | Etapa 11 (porta de IA em shadow mode) |
+| Personalizacao de curriculos | Etapa 13, somente com fatos validados |
+| Navegacao inteligente | Etapa 12 e Navegador remoto |
+| Candidaturas assistidas | Etapas 13 e 14, com autorizacao especifica |
+
+Aprendizado continuo exige validacao e versionamento antes de influenciar
+decisoes e nunca altera regras persistentes sozinho (`AGENTS.md`, Fontes e
+automacao).
 
 ## Evolucao posterior
 
