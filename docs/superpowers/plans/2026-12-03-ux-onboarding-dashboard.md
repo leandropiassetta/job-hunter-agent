@@ -83,7 +83,9 @@ autorizada) publicadas com CI verde, a 10E e retomada no ponto registrado.
 - Grupos de localidade: a 22B nao exibe nem reescreve regras; mantem o valor
   cadastrado. A escolha por nome entra na 22C pela fonte canonica.
 - Explicacoes em portugues conforme a correcao 2, com "Detalhes tecnicos da
-  avaliacao" recolhido (regras, evidencias, versoes).
+  avaliacao" recolhido (regras, impacto, explicacoes e evidencias que o
+  contrato ja traz; o contrato nao traz as versoes usadas pela avaliacao e
+  elas nao sao exibidas nem inferidas).
 - Dashboard: oportunidades ordenadas como hoje (aderencia); selo "Nova desde
   sua ultima visita" calculado com a data de descoberta e um marcador de
   horario da ultima visita guardado neste navegador (somente um horario, sem

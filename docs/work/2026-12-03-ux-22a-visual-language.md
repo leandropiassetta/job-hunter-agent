@@ -1,6 +1,6 @@
 # 22A - Fundamentos visuais e linguagem (UI/UX da 10E)
 
-- Status: `APPROVED` (chamada 2 de 3; delta do registro da aprovacao aprovado na chamada 3 de 3); publicacao e CI pendentes
+- Status: `DONE` (aprovada nas chamadas 2 e 3 de 3; publicada com CI verde)
 - Branch: `agent/saas-mvp`
 - Base: `f8f18f60066d91814a56b82f7de51989448787d9` (20F publicada com CI verde;
   commits locais posteriores somente de documentacao)
@@ -105,5 +105,8 @@ candidato (secao 5 do workflow).
 
 ## Proxima acao
 
-Publicar a branch com o candidato aprovado e confirmar o CI; em seguida
-iniciar a 22B, cujo primeiro commit registra a 22A como concluida.
+Concluida. Ultimo SHA aprovado `bbcfba487807b8145b698eff88fd80506deceaff`,
+publicado em `11f1e9e09a2e2209a6784937f814049ee8926d9f` (commit somente de
+evidencias da chamada 3), CI `Quality` verde nos runs 47165824398 (push) e
+47165836651 (PR). Segue a 22B em
+[2026-12-03-ux-22b-onboarding-explanations.md](2026-12-03-ux-22b-onboarding-explanations.md).

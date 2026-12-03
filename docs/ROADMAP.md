@@ -32,11 +32,12 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   pontual de UI/UX decorrente do uso real. A intervencao nao muda a sequencia
   do produto; a 10E e retomada em seguida (ver Etapa 10E).
 - Registro ativo:
-  [work/2026-12-03-ux-22a-visual-language.md](work/2026-12-03-ux-22a-visual-language.md)
-  (22A); contexto da intervencao e ponto de interrupcao da 10E em
+  [work/2026-12-03-ux-22b-onboarding-explanations.md](work/2026-12-03-ux-22b-onboarding-explanations.md)
+  (22B); contexto da intervencao e ponto de interrupcao da 10E em
   [work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md); ultimo
   incremento concluido:
-  [work/2026-12-02-lever-ashby-curated-sources.md](work/2026-12-02-lever-ashby-curated-sources.md).
+  [work/2026-12-03-ux-22a-visual-language.md](work/2026-12-03-ux-22a-visual-language.md)
+  (22A).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
@@ -48,13 +49,17 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 22A aprovada pelo Codex (chamada 2 de 3), publicacao e CI
-  pendentes, depois 22B
+- Proxima acao: 22B em revisao do plano pelo Codex (chamada 2 de 4; a
+  chamada 1 foi perdida por `WORKTREE_CHANGED`); a 22A esta concluida
+  (aprovada, publicada, CI verde). Ambas
   ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
   autorizadas pelo Product Owner em 2026-12-03 (Missao 22) com rascunho somente
   em memoria, ate 3 chamadas ao Codex na 22A e ate 4 na 22B, push e CI apos
-  `APPROVED`; a 22C nao foi autorizada. Depois da implementacao aprovada,
-  revisao pelo Codex, publicacao e CI verde, retomar a 10E pelo roteiro
+  `APPROVED`. Em 2026-12-03, depois da 22A, o Product Owner autorizou uma
+  consulta unica ao IBGE para o catalogo local de UFs e municipios e a 22C
+  depois da 22B aprovada e com CI verde, com o orcamento do plano (ate 4
+  chamadas). Depois da 22C aprovada, publicada e com CI verde, retomar a 10E
+  pelo roteiro
   "Retomada apos a intervencao de UI/UX". O lote da Missao 20 terminou; a
   Missao 21 nao autoriza incrementos funcionais novos nem ultrapassa o gate
   humano da 10E.

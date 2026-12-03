@@ -1,6 +1,6 @@
 # Intervencao de UI/UX durante o aceite 10E (Missao 21)
 
-- Status: `PLANNING` concluido; execucao autorizada (22A e 22B) nos registros proprios
+- Status: `PLANNING` concluido; execucao autorizada (22A, 22B e depois 22C) nos registros proprios
 - Branch: `agent/saas-mvp`
 - Base: `f8f18f60066d91814a56b82f7de51989448787d9` (20F publicada com CI verde)
 - Candidato atual: nenhum (sem codigo alterado)
@@ -144,7 +144,11 @@ registros do piloto (todos em `config/local/`, fora do Git); ADRs, regras do
 
 Autorizado pelo Product Owner em 2026-12-03 (Missao 22): 22A e 22B, rascunho
 somente em memoria com aviso ao sair, ate 3 chamadas na 22A e ate 4 na 22B;
-22C nao autorizada. Execucao nos registros
-[22A](2026-12-03-ux-22a-visual-language.md) e 22B (a criar). Em seguida, seguir o `docs/ENGINEERING_WORKFLOW.md` (revisao do plano quando
+22C nao autorizada naquele momento. Depois da 22A, ainda em 2026-12-03, o
+Product Owner autorizou a consulta unica ao IBGE para o catalogo de UFs e
+municipios e a 22C depois da 22B aprovada e com CI verde (orcamento do plano).
+Execucao nos registros
+[22A](2026-12-03-ux-22a-visual-language.md) (concluida) e
+[22B](2026-12-03-ux-22b-onboarding-explanations.md). Em seguida, seguir o `docs/ENGINEERING_WORKFLOW.md` (revisao do plano quando
 houver gatilho, candidato, Codex, push e CI) e entao retomar a 10E conforme o
 ROADMAP.
