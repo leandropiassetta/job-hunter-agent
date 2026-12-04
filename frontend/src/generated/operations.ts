@@ -48,6 +48,24 @@ export const operations = {
     status: 200,
     validate: validators.validate_list_opportunities as (data: unknown) => data is Schemas["OpportunityPage"],
   },
+  get_overview: {
+    method: "GET",
+    path: "/api/v1/overview",
+    status: 200,
+    validate: validators.validate_get_overview as (data: unknown) => data is Schemas["DashboardOverview"],
+  },
+  list_source_states: {
+    method: "GET",
+    path: "/api/v1/sources",
+    status: 200,
+    validate: validators.validate_list_source_states as (data: unknown) => data is Schemas["SourceStatusList"],
+  },
+  list_location_groups: {
+    method: "GET",
+    path: "/api/v1/location-groups",
+    status: 200,
+    validate: validators.validate_list_location_groups as (data: unknown) => data is Schemas["LocationGroupCatalog"],
+  },
   get_opportunity: {
     method: "GET",
     path: "/api/v1/opportunities/{opportunity_id}",

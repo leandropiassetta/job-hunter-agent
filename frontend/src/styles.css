@@ -295,6 +295,27 @@ code {
   flex: none;
 }
 
+.nav-count {
+  /* Contains its visually hidden text, which would otherwise escape the
+     scrolling menu strip on narrow screens and widen the page. */
+  position: relative;
+  margin-left: auto;
+  min-width: 24px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.side-link[aria-current="page"] .nav-count {
+  background: var(--surface);
+  color: var(--brand-strong);
+}
+
 .side-footer {
   margin-top: auto;
 }
@@ -516,6 +537,85 @@ textarea {
 .summary-band strong {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+}
+
+/* 22C: real counts and registered collections; no progress or estimate. */
+.overview-panel {
+  margin: 0 24px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px 24px;
+  font-size: 14px;
+}
+
+.overview-block {
+  min-width: 0;
+}
+
+.overview-block h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.overview-block p {
+  margin: 0 0 6px;
+}
+
+.overview-new {
+  color: var(--info);
+  font-weight: 600;
+}
+
+.overview-warning {
+  color: var(--review);
+  font-weight: 600;
+}
+
+.overview-counts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.overview-counts strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.source-states {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.source-id {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.source-states dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 2px 12px;
+}
+
+.source-states dt {
+  color: var(--muted);
+}
+
+.source-states dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .workspace {
@@ -1152,6 +1252,15 @@ fieldset.nested legend {
 
 @media (max-width: 560px) {
   .stepper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview-panel {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  .source-states dl {
     grid-template-columns: minmax(0, 1fr);
   }
 

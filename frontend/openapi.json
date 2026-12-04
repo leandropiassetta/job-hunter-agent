@@ -73,6 +73,29 @@
         "title": "DashboardJobRequest",
         "type": "object"
       },
+      "DashboardOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "evaluations": {
+            "$ref": "#/components/schemas/EvaluationCounts"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "opportunities": {
+            "$ref": "#/components/schemas/OpportunityCounts"
+          }
+        },
+        "required": [
+          "generated_at",
+          "opportunities",
+          "evaluations"
+        ],
+        "title": "DashboardOverview",
+        "type": "object"
+      },
       "DashboardProfileRequest": {
         "additionalProperties": false,
         "description": "Profile typed in the dashboard; ownership always comes from the principal.",
@@ -233,6 +256,52 @@
           "created"
         ],
         "title": "EvaluateOpportunityResponse",
+        "type": "object"
+      },
+      "EvaluationCounts": {
+        "additionalProperties": false,
+        "description": "The user's match state per visible opportunity; no match is `not_evaluated`.",
+        "properties": {
+          "archived": {
+            "minimum": 0.0,
+            "title": "Archived",
+            "type": "integer"
+          },
+          "completed": {
+            "minimum": 0.0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "failed": {
+            "minimum": 0.0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "not_evaluated": {
+            "minimum": 0.0,
+            "title": "Not Evaluated",
+            "type": "integer"
+          },
+          "pending": {
+            "minimum": 0.0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "stale": {
+            "minimum": 0.0,
+            "title": "Stale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completed",
+          "pending",
+          "stale",
+          "failed",
+          "archived",
+          "not_evaluated"
+        ],
+        "title": "EvaluationCounts",
         "type": "object"
       },
       "EvidenceType": {
@@ -463,6 +532,63 @@
         "title": "Location",
         "type": "object"
       },
+      "LocationGroupCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LocationGroupOption"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "policy_id": {
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_id",
+          "revision",
+          "items"
+        ],
+        "title": "LocationGroupCatalog",
+        "type": "object"
+      },
+      "LocationGroupOption": {
+        "additionalProperties": false,
+        "properties": {
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "state_code": {
+            "title": "State Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "country_code",
+          "state_code"
+        ],
+        "title": "LocationGroupOption",
+        "type": "object"
+      },
       "ManualApplicationSummary": {
         "additionalProperties": false,
         "properties": {
@@ -572,6 +698,65 @@
           "evidence"
         ],
         "title": "MatchScoreReason",
+        "type": "object"
+      },
+      "OpportunityCounts": {
+        "additionalProperties": false,
+        "description": "Counts over the same visible opportunities as the list (22C).",
+        "properties": {
+          "applied": {
+            "minimum": 0.0,
+            "title": "Applied",
+            "type": "integer"
+          },
+          "interested": {
+            "minimum": 0.0,
+            "title": "Interested",
+            "type": "integer"
+          },
+          "new_since": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Since"
+          },
+          "open": {
+            "minimum": 0.0,
+            "title": "Open",
+            "type": "integer"
+          },
+          "recommended": {
+            "minimum": 0.0,
+            "title": "Recommended",
+            "type": "integer"
+          },
+          "saved": {
+            "minimum": 0.0,
+            "title": "Saved",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "open",
+          "recommended",
+          "saved",
+          "interested",
+          "applied",
+          "new_since"
+        ],
+        "title": "OpportunityCounts",
         "type": "object"
       },
       "OpportunityDecision": {
@@ -2436,6 +2621,20 @@
         "title": "SetDecisionResponse",
         "type": "object"
       },
+      "SourceErrorCategory": {
+        "description": "Public category of a source's last error; the internal code never leaves.",
+        "enum": [
+          "network",
+          "http_status",
+          "access_rejected",
+          "invalid_response",
+          "configuration",
+          "internal",
+          "unknown"
+        ],
+        "title": "SourceErrorCategory",
+        "type": "string"
+      },
       "SourcePostingContent": {
         "additionalProperties": false,
         "description": "Structured content preserved inside an immutable source observation.",
@@ -2553,6 +2752,107 @@
           "description"
         ],
         "title": "SourcePostingContent",
+        "type": "object"
+      },
+      "SourceStatus": {
+        "additionalProperties": false,
+        "description": "Registered collection state of one source (not a list of enabled sources).",
+        "properties": {
+          "consecutive_failures": {
+            "minimum": 0.0,
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_data_change_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Data Change At"
+          },
+          "last_error_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceErrorCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_remote_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Remote Success At"
+          },
+          "next_allowed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Allowed At"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "last_attempt_at",
+          "last_remote_success_at",
+          "last_data_change_at",
+          "next_allowed_at",
+          "consecutive_failures",
+          "last_error_category"
+        ],
+        "title": "SourceStatus",
+        "type": "object"
+      },
+      "SourceStatusList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatus"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SourceStatusList",
         "type": "object"
       },
       "TechnologyTarget-Input": {
@@ -2788,6 +3088,57 @@
         "summary": "Logout"
       }
     },
+    "/api/v1/location-groups": {
+      "get": {
+        "operationId": "list_location_groups",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationGroupCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Location Groups"
+      }
+    },
     "/api/v1/opportunities": {
       "get": {
         "operationId": "list_opportunities",
@@ -2855,6 +3206,38 @@
                 }
               ],
               "title": "Analysis Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "recommendation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MatchRecommendation"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recommendation"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applied",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Applied"
             }
           },
           {
@@ -3346,6 +3729,74 @@
         "summary": "Evaluate Opportunity"
       }
     },
+    "/api/v1/overview": {
+      "get": {
+        "operationId": "get_overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "new_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "New Since"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Overview"
+      }
+    },
     "/api/v1/profile": {
       "get": {
         "operationId": "get_profile",
@@ -3645,6 +4096,57 @@
           }
         ],
         "summary": "Session"
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "operationId": "list_source_states",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceStatusList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Source States"
       }
     }
   }

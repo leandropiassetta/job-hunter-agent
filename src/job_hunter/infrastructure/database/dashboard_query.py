@@ -19,10 +19,14 @@ from job_hunter.application.dashboard import (
     DashboardFilters,
     DashboardQueryRepository,
     DashboardSession,
+    EvaluationCounts,
     ManualApplicationSummary,
+    OpportunityCounts,
     OpportunityDetail,
     OpportunityPage,
     OpportunitySummary,
+    SourceStatus,
+    source_error_category,
 )
 from job_hunter.domain.catalog import SourcePostingContent
 from job_hunter.domain.enums import (
@@ -129,6 +133,41 @@ _BASE_SELECT = """
     LEFT JOIN user_opportunity_states AS state
         ON state.user_id = :user_id
         AND state.opportunity_id = opportunity.opportunity_id
+"""
+
+
+# Applications are always the principal's own (`:user_id`), never another user's.
+_HAS_APPLICATION = """
+    EXISTS (
+        SELECT 1
+        FROM manual_applications AS own_application
+        WHERE
+            own_application.user_id = :user_id
+            AND own_application.opportunity_id = opportunity.opportunity_id
+    )
+"""
+
+# Counts run over the list's own base and visible scope, so a count and the
+# matching filtered list always agree.
+_OVERVIEW_SELECT = """
+    SELECT
+        count(*) AS total,
+        count(*) FILTER (WHERE visible.availability = 'open') AS open,
+        count(*) FILTER (WHERE visible.recommendation = 'recommended') AS recommended,
+        count(*) FILTER (WHERE visible.decision = 'saved') AS saved,
+        count(*) FILTER (WHERE visible.decision = 'interested') AS interested,
+        count(*) FILTER (WHERE visible.application_count > 0) AS applied,
+        {new_since} AS new_since,
+        count(*) FILTER (WHERE visible.analysis_status = 'completed') AS completed,
+        count(*) FILTER (WHERE visible.analysis_status = 'pending') AS pending,
+        count(*) FILTER (WHERE visible.analysis_status = 'stale') AS stale,
+        count(*) FILTER (WHERE visible.analysis_status = 'failed') AS failed,
+        count(*) FILTER (WHERE visible.analysis_status = 'archived') AS archived,
+        count(*) FILTER (WHERE visible.analysis_status IS NULL) AS not_evaluated
+    FROM (
+        {base}
+        WHERE opportunity.scope_key IN ('shared', :private_scope)
+    ) AS visible
 """
 
 
@@ -293,6 +332,11 @@ class SqlAlchemyDashboardQueryRepository(DashboardQueryRepository):
         if filters.analysis_status is not None:
             conditions.append("match.analysis_status = :analysis_status")
             parameters["analysis_status"] = filters.analysis_status.value
+        if filters.recommendation is not None:
+            conditions.append("evaluation.recommendation = :recommendation")
+            parameters["recommendation"] = filters.recommendation.value
+        if filters.applied is not None:
+            conditions.append(("" if filters.applied else "NOT ") + _HAS_APPLICATION)
         if filters.search is not None and filters.search.strip():
             conditions.append(
                 """
@@ -347,6 +391,82 @@ class SqlAlchemyDashboardQueryRepository(DashboardQueryRepository):
                 visible_rows[-1]["opportunity_updated_at"],
             )
         return OpportunityPage(items=items, next_cursor=next_cursor)
+
+    def get_overview(
+        self,
+        user_id: UUID,
+        *,
+        new_since: datetime | None,
+    ) -> tuple[OpportunityCounts, EvaluationCounts]:
+        parameters: dict[str, Any] = {"user_id": user_id, "private_scope": f"user:{user_id}"}
+        new_since_column = "NULL"
+        if new_since is not None:
+            new_since_column = "count(*) FILTER (WHERE visible.first_discovered_at > :new_since)"
+            parameters["new_since"] = new_since
+        statement = text(_OVERVIEW_SELECT.format(new_since=new_since_column, base=_BASE_SELECT))
+        with self._session_factory() as session:
+            row = self._one_or_none(session, statement, parameters)
+        if row is None:
+            raise DashboardReadStoreError("dashboard overview returned no row")
+        try:
+            return (
+                OpportunityCounts(
+                    total=int(row["total"]),
+                    open=int(row["open"]),
+                    recommended=int(row["recommended"]),
+                    saved=int(row["saved"]),
+                    interested=int(row["interested"]),
+                    applied=int(row["applied"]),
+                    new_since=None if row["new_since"] is None else int(row["new_since"]),
+                ),
+                EvaluationCounts(
+                    completed=int(row["completed"]),
+                    pending=int(row["pending"]),
+                    stale=int(row["stale"]),
+                    failed=int(row["failed"]),
+                    archived=int(row["archived"]),
+                    not_evaluated=int(row["not_evaluated"]),
+                ),
+            )
+        except (ValidationError, ValueError, TypeError) as error:
+            raise DashboardReadStoreError("dashboard overview row is invalid") from error
+
+    def list_source_states(self) -> tuple[SourceStatus, ...]:
+        # Cursor, ETag, Last-Modified and job ids stay internal; the error code
+        # leaves only as its public category.
+        statement = text(
+            """
+            SELECT
+                source_id,
+                last_attempt_at,
+                last_remote_success_at,
+                last_data_change_at,
+                next_allowed_at,
+                consecutive_failures,
+                last_error_code
+            FROM source_sync_states
+            ORDER BY source_id
+            """
+        )
+        with self._session_factory() as session:
+            rows = self._all(session, statement, {})
+        try:
+            return tuple(
+                SourceStatus(
+                    source_id=str(row["source_id"]),
+                    last_attempt_at=row["last_attempt_at"],
+                    last_remote_success_at=row["last_remote_success_at"],
+                    last_data_change_at=row["last_data_change_at"],
+                    next_allowed_at=row["next_allowed_at"],
+                    consecutive_failures=int(row["consecutive_failures"]),
+                    last_error_category=source_error_category(
+                        None if row["last_error_code"] is None else str(row["last_error_code"])
+                    ),
+                )
+                for row in rows
+            )
+        except (ValidationError, ValueError, TypeError) as error:
+            raise DashboardReadStoreError("source state row is invalid") from error
 
     def get_opportunity(
         self,

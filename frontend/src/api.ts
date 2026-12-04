@@ -5,14 +5,17 @@ import type {
   Filters,
   JobRequest,
   JobImportResponse,
+  LocationGroupCatalog,
   OpportunityDetail,
   OpportunityPage,
+  Overview,
   ProfileRequest,
   ProfileResponse,
   ProfileSaveResponse,
   ResumeTextRequest,
   ResumeTextResponse,
   Session,
+  SourceStatusList,
 } from "./types";
 
 const CSRF_COOKIE = "__Host-job_hunter_csrf";
@@ -241,8 +244,27 @@ export class ApiClient {
     if (filters.search.trim()) query.set("search", filters.search.trim());
     if (filters.decision) query.set("decision", filters.decision);
     if (filters.availability) query.set("availability", filters.availability);
+    if (filters.recommendation) query.set("recommendation", filters.recommendation);
+    if (filters.applied !== null) query.set("applied", String(filters.applied));
     if (cursor) query.set("cursor", cursor);
     return this.request("list_opportunities", { query });
+  }
+
+  /** Real counts (22C); `newSince` only with a known previous visit. */
+  overview(newSince: Date | null): Promise<Overview> {
+    const query = new URLSearchParams();
+    if (newSince) query.set("new_since", newSince.toISOString());
+    return this.request("get_overview", { query });
+  }
+
+  /** Registered collection state per source (not a list of enabled sources). */
+  sources(): Promise<SourceStatusList> {
+    return this.request("list_source_states");
+  }
+
+  /** Location groups of the policy the matching uses. */
+  locationGroups(): Promise<LocationGroupCatalog> {
+    return this.request("list_location_groups");
   }
 
   opportunity(id: string): Promise<OpportunityDetail> {

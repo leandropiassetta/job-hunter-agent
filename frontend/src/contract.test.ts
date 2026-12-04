@@ -102,7 +102,7 @@ function rootSchema(id: OperationId): Schema {
 
 describe("generated validators", () => {
   it("cover every SPA operation with a JSON body, and only the logout has none", () => {
-    expect(withBody).toHaveLength(11);
+    expect(withBody).toHaveLength(14);
     expect(operations.logout.validate).toBeNull();
     expect(operations.logout.status).toBe(204);
   });

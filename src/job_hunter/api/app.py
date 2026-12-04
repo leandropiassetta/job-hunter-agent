@@ -25,7 +25,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from pydantic import SecretStr
+from pydantic import AwareDatetime, SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
@@ -76,10 +76,14 @@ from job_hunter.application.catalog_errors import (
 )
 from job_hunter.application.dashboard import (
     DashboardFilters,
+    DashboardOverview,
     DashboardQueryService,
     DashboardSession,
+    LocationGroupCatalog,
     OpportunityDetail,
     OpportunityPage,
+    SourceStatusList,
+    location_group_catalog,
 )
 from job_hunter.application.identity import (
     IdentityService,
@@ -141,6 +145,7 @@ from job_hunter.domain.catalog import CatalogScope
 from job_hunter.domain.enums import (
     JobAvailability,
     MatchAnalysisStatus,
+    MatchRecommendation,
     OpportunityDecision,
 )
 from job_hunter.infrastructure import resume_document
@@ -669,6 +674,8 @@ def create_app(
         decision: OpportunityDecision | None = None,
         availability: JobAvailability | None = None,
         analysis_status: MatchAnalysisStatus | None = None,
+        recommendation: MatchRecommendation | None = None,
+        applied: bool | None = None,
         cursor: str | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
     ) -> OpportunityPage:
@@ -679,10 +686,37 @@ def create_app(
                 decision=decision,
                 availability=availability,
                 analysis_status=analysis_status,
+                recommendation=recommendation,
+                applied=applied,
             ),
             cursor=cursor,
             limit=limit,
         )
+
+    @application.get("/api/v1/overview", response_model=DashboardOverview)
+    def get_overview(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+        new_since: AwareDatetime | None = None,
+    ) -> DashboardOverview:
+        return container.dashboard.get_overview(
+            principal.user_id,
+            generated_at=datetime.now(UTC),
+            new_since=new_since,
+        )
+
+    @application.get("/api/v1/sources", response_model=SourceStatusList)
+    def list_source_states(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> SourceStatusList:
+        del principal  # Shared state of curated public sources; still authenticated.
+        return container.dashboard.list_source_states()
+
+    @application.get("/api/v1/location-groups", response_model=LocationGroupCatalog)
+    def list_location_groups(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> LocationGroupCatalog:
+        del principal  # Policy data, same for every user; still authenticated.
+        return location_group_catalog(container.rules)
 
     @application.get(
         "/api/v1/opportunities/{opportunity_id}",

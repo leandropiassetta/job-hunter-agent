@@ -30,3 +30,12 @@ describe("single column shell", () => {
     expect(narrow).toMatch(/\.sidebar\s*\{[^}]*min-width:\s*0/);
   });
 });
+
+// 22C: the count's visually hidden text is absolutely positioned. Without a
+// positioned ancestor inside the scrolling strip it escapes the strip's
+// clipping and widens the page on narrow screens.
+describe("menu counts", () => {
+  it("keep their hidden text inside the scrolling menu strip", () => {
+    expect(css).toMatch(/\.nav-count\s*\{[^}]*position:\s*relative/);
+  });
+});

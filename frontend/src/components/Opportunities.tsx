@@ -1,26 +1,38 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../api";
 import type { Notify } from "../App";
 import { Field } from "./Field";
 import { AVAILABILITIES, DECISIONS, dateText, label, locationText } from "../labels";
-import type { Decision, Filters, OpportunitySummary } from "../types";
+import type { Filters, OpportunitySummary } from "../types";
 import { OpportunityDetailPane } from "./OpportunityDetail";
 import { currentVisit, isNewSince } from "../lastVisit";
 
 interface Props {
   client: ApiClient;
   title: string;
-  /** Fixed personal decision of this view (Salvas, Tenho interesse), or null. */
-  decision: Decision | null;
+  /** Filters fixed by this list (Recomendadas, Salvas, Tenho interesse, Candidaturas). */
+  fixed: FixedFilters;
   emptyHint: string | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
   notify: Notify;
   onError: (error: unknown) => void;
+  /** A change that may alter the real counts (decision, evaluation, refresh). */
+  onChanged?: () => void;
+  /** Shown above the filters, only on the main list. */
+  summary?: ReactNode;
 }
 
-function initialFilters(decision: Decision | null): Filters {
-  return { search: "", decision: decision ?? "", availability: "" };
+export type FixedFilters = Partial<Pick<Filters, "decision" | "recommendation" | "applied">>;
+
+function initialFilters(fixed: FixedFilters): Filters {
+  return {
+    search: "",
+    decision: fixed.decision ?? "",
+    availability: "",
+    recommendation: fixed.recommendation ?? "",
+    applied: fixed.applied ?? null,
+  };
 }
 
 function recommendationClass(value: OpportunitySummary["recommendation"]): string {
@@ -32,15 +44,17 @@ function recommendationClass(value: OpportunitySummary["recommendation"]): strin
 export function Opportunities({
   client,
   title,
-  decision,
+  fixed,
   emptyHint,
   selected,
   onSelect,
   notify,
   onError,
+  onChanged,
+  summary,
 }: Props) {
-  const [filters, setFilters] = useState<Filters>(() => initialFilters(decision));
-  const [applied, setApplied] = useState<Filters>(() => initialFilters(decision));
+  const [filters, setFilters] = useState<Filters>(() => initialFilters(fixed));
+  const [applied, setApplied] = useState<Filters>(() => initialFilters(fixed));
   const [items, setItems] = useState<OpportunitySummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,11 +108,16 @@ export function Opportunities({
         <button
           type="button"
           className="button button-secondary"
-          onClick={() => setRevision((value) => value + 1)}
+          onClick={() => {
+            setRevision((value) => value + 1);
+            onChanged?.();
+          }}
         >
           Atualizar lista
         </button>
       </header>
+
+      {summary}
 
       <form className="toolbar" role="search" onSubmit={submit} aria-label="Filtrar oportunidades">
         <label className="field search-field">
@@ -111,7 +130,7 @@ export function Opportunities({
             onChange={(event) => setFilters({ ...filters, search: event.target.value })}
           />
         </label>
-        {decision === null ? (
+        {fixed.decision === undefined ? (
           <Field label="Minha decisão">
             <select
               value={filters.decision}
@@ -268,7 +287,10 @@ export function Opportunities({
               opportunityId={selected}
               notify={notify}
               onError={onError}
-              onChanged={() => setRevision((value) => value + 1)}
+              onChanged={() => {
+                setRevision((value) => value + 1);
+                onChanged?.();
+              }}
               onClose={() => onSelect(null)}
             />
           ) : (

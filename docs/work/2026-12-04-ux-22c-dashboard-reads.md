@@ -1,6 +1,6 @@
 # 22C - Indicadores e leituras novas na API (UI/UX da 10E)
 
-- Status: `IN_PROGRESS` (plano revisado na chamada 1; findings incorporados)
+- Status: `READY_FOR_REVIEW` (candidato da 22C)
 - Branch: `agent/saas-mvp`
 - Base: informada no handoff (22B concluida: ultimo SHA aprovado `b4956f7`
   mais o commit somente de evidencias `f3a8033`, CI verde)
@@ -150,6 +150,49 @@ nome, sem contagem ou progresso simulado.
   preservado, preservacao exata de `accepted_location_group_ids`, filtros na
   navegacao; E2E 20B e 20C adaptados (fora do repositorio).
 
+## Implementacao
+
+- `application/dashboard.py`: `OpportunityCounts`, `EvaluationCounts`,
+  `DashboardOverview`, `SourceErrorCategory` com `source_error_category`
+  (mapeamento total, `unknown` para qualquer outro codigo), `SourceStatus`,
+  `SourceStatusList`, `LocationGroupOption`, `LocationGroupCatalog` com
+  `location_group_catalog(rules)`; filtros `recommendation` e `applied`;
+  `get_overview` e `list_source_states` no repositorio e no servico.
+- `infrastructure/database/dashboard_query.py`: contagens numa unica consulta
+  agregada sobre `_BASE_SELECT` e o mesmo escopo visivel da listagem;
+  `applied` por `EXISTS` restrito a `:user_id`; leitura de `source_sync_states`
+  sem cursor, ETag, `last_modified`, job ou codigo interno.
+- `api/app.py`: `GET /api/v1/overview` (`new_since` com fuso), `GET
+  /api/v1/sources`, `GET /api/v1/location-groups`, todos com principal
+  autenticado; filtros novos em `GET /api/v1/opportunities`.
+- Contratos: `openapi.json` exportado, tres operacoes novas no SPA e tipos e
+  validadores regenerados.
+- Frontend: `overview.ts` (rotulos, categorias, contagens), `OverviewPanel.tsx`
+  (painel em Oportunidades; ids de fonte so em "Detalhes tecnicos das
+  coletas"), `LocationGroupsField.tsx` (etapa 3 do perfil), "Recomendadas" e
+  "Candidaturas" na navegacao com contagem real, contagens recarregadas a cada
+  troca de lista e apos decisao, avaliacao, candidatura ou importacao, e
+  `accepted_location_group_ids` com preservacao exata (`choose`).
+- `styles.css`: painel, contagens e `.nav-count` posicionado, para que o texto
+  oculto da contagem nao escape da faixa de menu rolavel no mobile (achado no
+  E2E: 527 px de rolagem horizontal a 360 px; teste de layout incluido).
+
+## Gates
+
+- Python: `ruff check src tests`, `ruff format --check src tests`, `mypy`
+  (259 arquivos) e `pytest` com PostgreSQL obrigatorio: 1056 aprovados, 4
+  ignorados. Mutacao manual: trocar `own_application.user_id = :user_id` por
+  `TRUE` faz o teste de isolamento falhar (a candidatura de B aparece para A).
+- Frontend: `generate` e `export-openapi` com diff somente das tres operacoes
+  e dos modelos novos, `typecheck`, 708 testes, `build` e `check:generated`.
+- E2E local com dados ficticios (roteiros fora do repositorio): 20B
+  `problems: []` (postings=4, decisions=1, applications=1, evaluations=6/6),
+  com regiao escolhida por teclado e persistida, contagem da navegacao igual a
+  lista filtrada em Recomendadas, Tenho interesse e Candidaturas, painel sem
+  promessa de progresso e 360, 768, 961, 1024 e 1440 px sem rolagem horizontal
+  em Perfil, Importar vaga, Oportunidades, Recomendadas e Candidaturas; 20C
+  `problems: []`.
+
 ## Limitacoes
 
 - Os estados de fonte sao globais do ambiente local; num SaaS com fontes por
@@ -164,7 +207,7 @@ nome, sem contagem ou progresso simulado.
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
 | 1 (plano) | `f3a8033f7041184febb67d8536fa311ec178b8a6..99f4b102a31e459f369e9d53639b8439f9708389` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: registro da 22B como `DONE` coerente; F22C-001 a F22C-004 (`IMPORTANT`) no plano; ledger `ledger-missao-22c` |
-| 2 (candidato) | informado no handoff | `gpt-5.6-sol`, `high` | pendente; plano corrigido e implementacao; restam delta e reserva (limite 4) |
+| 2 (candidato) | `c35d8a2..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; plano corrigido e implementacao; restam delta e reserva (limite 4) |
 
 ## Findings
 
@@ -177,4 +220,4 @@ nome, sem contagem ou progresso simulado.
 
 ## Proxima acao
 
-Implementar o plano corrigido e submeter o candidato (chamada 2 de 4).
+Revisao do candidato pelo Codex (chamada 2 de 4).

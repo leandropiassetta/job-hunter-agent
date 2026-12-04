@@ -38,8 +38,12 @@ const calls: Record<OperationId, Pick<Operation, "identity" | "call"> & { result
   get_profile: { identity: "none", call: (api) => api.profile() },
   list_opportunities: {
     identity: "none",
-    call: (api) => api.opportunities({ search: "", decision: "", availability: "" }, null),
+    call: (api) =>
+      api.opportunities({ search: "", decision: "", availability: "", recommendation: "", applied: null }, null),
   },
+  get_overview: { identity: "none", call: (api) => api.overview(null) },
+  list_source_states: { identity: "none", call: (api) => api.sources() },
+  list_location_groups: { identity: "none", call: (api) => api.locationGroups() },
   get_opportunity: { identity: "none", call: (api) => api.opportunity("opportunity-1") },
   save_profile: {
     identity: "content",
@@ -245,6 +249,45 @@ describe("retry identity after each response class", () => {
     await api.recordApplication("opportunity-1", "posting-1", "2026-11-30T12:00:00Z", "Outra nota");
     const ids = calls.map((init) => JSON.parse(String(init.body)).request_id);
     expect(ids[0]).not.toBe(ids[1]);
+  });
+});
+
+describe("22C query parameters", () => {
+  function capture(name: OperationId) {
+    current = operations.find((op) => op.name === name) ?? null;
+    const paths: string[] = [];
+    vi.stubGlobal("fetch", (path: string) => {
+      paths.push(path);
+      return validResponse(current!, {});
+    });
+    return paths;
+  }
+
+  it("sends the fixed list filters only when set", async () => {
+    const paths = capture("list_opportunities");
+    const api = newClient();
+    const base = { search: "", decision: "", availability: "" } as const;
+    await api.opportunities({ ...base, recommendation: "recommended", applied: null }, null);
+    await api.opportunities({ ...base, recommendation: "", applied: true }, null);
+    await api.opportunities({ ...base, recommendation: "", applied: false }, null);
+    await api.opportunities({ ...base, recommendation: "", applied: null }, null);
+    expect(paths).toEqual([
+      "/api/v1/opportunities?recommendation=recommended",
+      "/api/v1/opportunities?applied=true",
+      "/api/v1/opportunities?applied=false",
+      "/api/v1/opportunities",
+    ]);
+  });
+
+  it("asks for new jobs only with a known previous visit", async () => {
+    const paths = capture("get_overview");
+    const api = newClient();
+    await api.overview(null);
+    await api.overview(new Date("2026-12-03T18:25:00Z"));
+    expect(paths).toEqual([
+      "/api/v1/overview",
+      `/api/v1/overview?${new URLSearchParams({ new_since: "2026-12-03T18:25:00.000Z" })}`,
+    ]);
   });
 });
 

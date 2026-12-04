@@ -3,13 +3,24 @@ import { ApiClient, ApiError, UnauthorizedError, authMode } from "./api";
 import { AuthScreen } from "./components/AuthScreen";
 import { Icon, type IconName } from "./components/Icon";
 import { JobForm } from "./components/JobForm";
-import { Opportunities } from "./components/Opportunities";
+import { type FixedFilters, Opportunities } from "./components/Opportunities";
+import { OverviewPanel } from "./components/OverviewPanel";
 import { ProfileForm } from "./components/ProfileForm";
 import { Settings } from "./components/Settings";
 import { consumeAuthError, revokeSession } from "./flows";
-import type { AuthMode, Decision, Session } from "./types";
+import { currentVisit } from "./lastVisit";
+import { navCount } from "./overview";
+import type { AuthMode, Overview, Session, SourceStatus } from "./types";
 
-type View = "opportunities" | "saved" | "interested" | "import" | "profile" | "settings";
+type View =
+  | "opportunities"
+  | "recommended"
+  | "saved"
+  | "interested"
+  | "applications"
+  | "import"
+  | "profile"
+  | "settings";
 export type Notify = (message: string, tone?: "info" | "error") => void;
 
 interface NavItem {
@@ -24,8 +35,10 @@ const NAV_GROUPS: Array<[string, NavItem[]]> = [
     "Vagas",
     [
       { view: "opportunities", title: "Oportunidades", icon: "jobs" },
+      { view: "recommended", title: "Recomendadas", icon: "recommended" },
       { view: "saved", title: "Salvas", icon: "saved" },
       { view: "interested", title: "Tenho interesse", icon: "interested" },
+      { view: "applications", title: "Candidaturas", icon: "applications" },
       { view: "import", title: "Importar vaga", icon: "add" },
     ],
   ],
@@ -38,16 +51,27 @@ const NAV_GROUPS: Array<[string, NavItem[]]> = [
   ],
 ];
 
-const DECISION_VIEWS: Partial<Record<View, { decision: Decision; title: string; empty: string }>> = {
+// Lists with fixed filters; their counts come from the real overview (22C).
+const LIST_VIEWS: Partial<Record<View, { fixed: FixedFilters; title: string; empty: string }>> = {
+  recommended: {
+    fixed: { recommendation: "recommended" },
+    title: "Recomendadas",
+    empty: "As vagas que a avaliação recomenda para o seu perfil aparecem aqui.",
+  },
   saved: {
-    decision: "saved",
+    fixed: { decision: "saved" },
     title: "Salvas",
     empty: "Use “Salvar” no detalhe de uma vaga para guardá-la aqui.",
   },
   interested: {
-    decision: "interested",
+    fixed: { decision: "interested" },
     title: "Tenho interesse",
     empty: "Use “Tenho interesse” no detalhe de uma vaga para encontrá-la aqui.",
+  },
+  applications: {
+    fixed: { applied: true },
+    title: "Candidaturas",
+    empty: "Registre uma candidatura no detalhe de uma vaga para encontrá-la aqui.",
   },
 };
 
@@ -62,6 +86,12 @@ export function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [profileDirty, setProfileDirty] = useState(false);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [overviewFailed, setOverviewFailed] = useState(false);
+  const [sources, setSources] = useState<SourceStatus[] | null>(null);
+  const [sourcesFailed, setSourcesFailed] = useState(false);
+  const [countsRevision, setCountsRevision] = useState(0);
+  const refreshCounts = useCallback(() => setCountsRevision((value) => value + 1), []);
 
   const notify = useCallback<Notify>((text, tone = "info") => setMessage({ text, tone }), []);
 
@@ -111,6 +141,41 @@ export function App() {
         setBootError(error instanceof Error ? error.message : "Falha ao carregar."),
       );
   }, [connect]);
+
+  // Real counts and collection state (22C). A failure clears them, so the
+  // screen never shows an old or presumed number; the lists keep working.
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    client
+      .overview(currentVisit().previous())
+      .then((loaded) => {
+        if (!active) return;
+        setOverview(loaded);
+        setOverviewFailed(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setOverview(null);
+        setOverviewFailed(true);
+        if (error instanceof UnauthorizedError) setClient(null);
+      });
+    client
+      .sources()
+      .then((loaded) => {
+        if (!active) return;
+        setSources([...loaded.items]);
+        setSourcesFailed(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSources(null);
+        setSourcesFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, countsRevision]);
 
   const refreshSession = useCallback(async () => {
     if (!client) return;
@@ -187,11 +252,12 @@ export function App() {
   }
 
   const profileReady = session?.active_resume_version != null;
-  const decisionView = DECISION_VIEWS[view];
+  const listView = LIST_VIEWS[view];
   const go = (next: View) => {
     if (next !== view && view === "profile" && !leaveProfile()) return;
     setSelected(null);
     setView(next);
+    refreshCounts();
   };
 
   return (
@@ -220,6 +286,7 @@ export function App() {
                 >
                   <Icon name={item.icon} />
                   <span>{item.title}</span>
+                  <NavCount count={navCount(item.view, overview)} />
                 </button>
               ))}
             </div>
@@ -245,17 +312,29 @@ export function App() {
               </button>
             </div>
           )}
-          {(view === "opportunities" || decisionView) && (
+          {(view === "opportunities" || listView) && (
             <Opportunities
               key={view}
               client={client}
-              title={decisionView?.title ?? "Oportunidades"}
-              decision={decisionView?.decision ?? null}
-              emptyHint={decisionView?.empty ?? null}
+              title={listView?.title ?? "Oportunidades"}
+              fixed={listView?.fixed ?? {}}
+              emptyHint={listView?.empty ?? null}
               selected={selected}
               onSelect={setSelected}
               notify={notify}
               onError={handleError}
+              onChanged={refreshCounts}
+              summary={
+                view === "opportunities" ? (
+                  <OverviewPanel
+                    overview={overview}
+                    overviewFailed={overviewFailed}
+                    sources={sources}
+                    sourcesFailed={sourcesFailed}
+                    knownPreviousVisit={currentVisit().previous() !== null}
+                  />
+                ) : undefined
+              }
             />
           )}
           {view === "profile" && (
@@ -277,6 +356,7 @@ export function App() {
               onImported={(id) => {
                 setView("opportunities");
                 setSelected(id);
+                refreshCounts();
               }}
             />
           )}
@@ -286,5 +366,16 @@ export function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+/** The real count of a list; nothing while it is unknown. */
+function NavCount({ count }: { count: number | null }) {
+  if (count === null) return null;
+  return (
+    <span className="nav-count">
+      {count}
+      <span className="visually-hidden"> {count === 1 ? "vaga" : "vagas"}</span>
+    </span>
   );
 }

@@ -73,6 +73,8 @@ export interface Draft {
   onsite: boolean;
   otherLocationsReview: boolean;
   jobLanguages: string[];
+  /** Policy location group ids, kept as stored (22C: chosen by name). */
+  locationGroups: string[];
   roles: TargetDraft[];
   technologies: TargetDraft[];
   seniorities: Seniority[];
@@ -127,6 +129,7 @@ export function emptyDraft(displayName: string): Draft {
     onsite: true,
     otherLocationsReview: true,
     jobLanguages: ["pt-BR"],
+    locationGroups: [],
     roles: [],
     technologies: [],
     seniorities: [],
@@ -173,6 +176,7 @@ export function toDraft(displayName: string, resume: ResumeContent, prefs: Prefe
     onsite: prefs.onsite_enabled,
     otherLocationsReview: prefs.other_locations_require_review,
     jobLanguages: [...prefs.preferred_job_languages],
+    locationGroups: [...prefs.accepted_location_group_ids],
     roles: prefs.role_targets.map((target) => ({
       key: key(),
       value: target.role,
@@ -348,8 +352,8 @@ export function toPayload(
     remote_brazil: draft.remoteBrazil,
     hybrid_enabled: draft.hybrid,
     onsite_enabled: draft.onsite,
-    // Not shown since 22B: always as loaded (location groups by name come with 22C).
-    accepted_location_group_ids: p?.accepted_location_group_ids ?? [],
+    // Chosen by name since 22C; ids go back exactly as stored or chosen.
+    accepted_location_group_ids: choose((d) => [...d.locationGroups], p && (() => p.accepted_location_group_ids)),
     other_locations_require_review: draft.otherLocationsReview,
     preferred_job_languages: choose((d) => trimmedList(d.jobLanguages), p && (() => p.preferred_job_languages)),
     other_job_languages_auto_exclude: p?.other_job_languages_auto_exclude ?? false,

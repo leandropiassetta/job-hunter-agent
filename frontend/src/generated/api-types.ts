@@ -34,6 +34,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/location-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Location Groups */
+        get: operations["list_location_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/opportunities": {
         parameters: {
             query?: never;
@@ -153,6 +170,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile": {
         parameters: {
             query?: never;
@@ -222,6 +256,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Source States */
+        get: operations["list_source_states"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -253,6 +304,16 @@ export interface components {
             job: components["schemas"]["SourcePostingContent"];
             /** Original Url */
             original_url?: string | null;
+        };
+        /** DashboardOverview */
+        DashboardOverview: {
+            evaluations: components["schemas"]["EvaluationCounts"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            opportunities: components["schemas"]["OpportunityCounts"];
         };
         /**
          * DashboardProfileRequest
@@ -315,6 +376,24 @@ export interface components {
             recommendation: components["schemas"]["MatchRecommendation"];
             /** Score */
             score: number;
+        };
+        /**
+         * EvaluationCounts
+         * @description The user's match state per visible opportunity; no match is `not_evaluated`.
+         */
+        EvaluationCounts: {
+            /** Archived */
+            archived: number;
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** Not Evaluated */
+            not_evaluated: number;
+            /** Pending */
+            pending: number;
+            /** Stale */
+            stale: number;
         };
         /**
          * EvidenceType
@@ -392,6 +471,26 @@ export interface components {
             /** State Code */
             state_code: string | null;
         };
+        /** LocationGroupCatalog */
+        LocationGroupCatalog: {
+            /** Items */
+            items: components["schemas"]["LocationGroupOption"][];
+            /** Policy Id */
+            policy_id: string;
+            /** Revision */
+            revision: number;
+        };
+        /** LocationGroupOption */
+        LocationGroupOption: {
+            /** Country Code */
+            country_code: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** State Code */
+            state_code: string;
+        };
         /** ManualApplicationSummary */
         ManualApplicationSummary: {
             /**
@@ -443,6 +542,26 @@ export interface components {
             impact: number;
             /** Rule Id */
             rule_id: string;
+        };
+        /**
+         * OpportunityCounts
+         * @description Counts over the same visible opportunities as the list (22C).
+         */
+        OpportunityCounts: {
+            /** Applied */
+            applied: number;
+            /** Interested */
+            interested: number;
+            /** New Since */
+            new_since: number | null;
+            /** Open */
+            open: number;
+            /** Recommended */
+            recommended: number;
+            /** Saved */
+            saved: number;
+            /** Total */
+            total: number;
         };
         /**
          * OpportunityDecision
@@ -1141,6 +1260,12 @@ export interface components {
             revision: number;
         };
         /**
+         * SourceErrorCategory
+         * @description Public category of a source's last error; the internal code never leaves.
+         * @enum {string}
+         */
+        SourceErrorCategory: "network" | "http_status" | "access_rejected" | "invalid_response" | "configuration" | "internal" | "unknown";
+        /**
          * SourcePostingContent
          * @description Structured content preserved inside an immutable source observation.
          */
@@ -1179,6 +1304,30 @@ export interface components {
             title: string;
             /** @default unknown */
             work_mode?: components["schemas"]["WorkMode"];
+        };
+        /**
+         * SourceStatus
+         * @description Registered collection state of one source (not a list of enabled sources).
+         */
+        SourceStatus: {
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Last Attempt At */
+            last_attempt_at: string | null;
+            /** Last Data Change At */
+            last_data_change_at: string | null;
+            last_error_category: components["schemas"]["SourceErrorCategory"] | null;
+            /** Last Remote Success At */
+            last_remote_success_at: string | null;
+            /** Next Allowed At */
+            next_allowed_at: string | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /** SourceStatusList */
+        SourceStatusList: {
+            /** Items */
+            items: components["schemas"]["SourceStatus"][];
         };
         /** TechnologyTarget */
         "TechnologyTarget-Input": {
@@ -1289,6 +1438,37 @@ export interface operations {
             };
         };
     };
+    list_location_groups: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationGroupCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_opportunities: {
         parameters: {
             query?: {
@@ -1296,6 +1476,8 @@ export interface operations {
                 decision?: components["schemas"]["OpportunityDecision"] | null;
                 availability?: components["schemas"]["JobAvailability"] | null;
                 analysis_status?: components["schemas"]["MatchAnalysisStatus"] | null;
+                recommendation?: components["schemas"]["MatchRecommendation"] | null;
+                applied?: boolean | null;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -1542,6 +1724,39 @@ export interface operations {
             };
         };
     };
+    get_overview: {
+        parameters: {
+            query?: {
+                new_since?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_profile: {
         parameters: {
             query?: never;
@@ -1697,6 +1912,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_source_states: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceStatusList"];
                 };
             };
             /** @description Validation Error */

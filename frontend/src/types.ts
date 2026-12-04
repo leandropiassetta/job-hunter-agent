@@ -25,6 +25,12 @@ export type OpportunityPage = Schemas["OpportunityPage"];
 export type OpportunitySummary = Schemas["OpportunitySummary"];
 export type OpportunityDetail = Schemas["OpportunityDetail"];
 export type ResumeTextResponse = Schemas["ResumeTextResponse"];
+export type Overview = Schemas["DashboardOverview"];
+export type EvaluationCounts = Schemas["EvaluationCounts"];
+export type SourceStatusList = Schemas["SourceStatusList"];
+export type SourceStatus = Schemas["SourceStatus"];
+export type SourceErrorCategory = Schemas["SourceErrorCategory"];
+export type LocationGroupCatalog = Schemas["LocationGroupCatalog"];
 
 // Requests (validation schemas: defaults may be omitted).
 export type ProfileRequest = Schemas["DashboardProfileRequest"];
@@ -39,4 +45,8 @@ export interface Filters {
   search: string;
   decision: Decision | "";
   availability: Availability | "";
+  /** Fixed by the Recomendadas list (22C); "" means any. */
+  recommendation: Recommendation | "";
+  /** Fixed by the Candidaturas list (22C); null means any. */
+  applied: boolean | null;
 }

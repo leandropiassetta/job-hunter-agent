@@ -5,6 +5,7 @@ import { Field } from "./Field";
 import { FieldError } from "./FieldError";
 import { ChipInput } from "./ChipInput";
 import { LocationFields } from "./LocationFields";
+import { LocationGroupsField } from "./LocationGroupsField";
 import { ResumeUpload } from "./ResumeUpload";
 import { type FieldErrors, errorProps, profileFieldErrors } from "../formErrors";
 import { CONTRACT_TYPES, SENIORITIES, blankToNull, label } from "../labels";
@@ -31,7 +32,14 @@ import {
   toDraft,
   toPayload,
 } from "../profileDraft";
-import type { ContractType, EvidenceType, PriorityLevel, Seniority, Session } from "../types";
+import type {
+  ContractType,
+  EvidenceType,
+  LocationGroupCatalog,
+  PriorityLevel,
+  Seniority,
+  Session,
+} from "../types";
 
 interface Props {
   client: ApiClient;
@@ -78,6 +86,20 @@ export function ProfileForm({ client, session, notify, onError, onSaved, onDirty
   const headingRef = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   const prefix = useId();
+  const [groups, setGroups] = useState<LocationGroupCatalog | null>(null);
+  const [groupsFailed, setGroupsFailed] = useState(false);
+
+  // Location groups of the policy, by name (22C); a failure keeps the choices.
+  useEffect(() => {
+    let active = true;
+    client
+      .locationGroups()
+      .then((loaded) => active && setGroups(loaded))
+      .catch(() => active && setGroupsFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [client]);
 
   useEffect(() => {
     let active = true;
@@ -249,7 +271,7 @@ export function ProfileForm({ client, session, notify, onError, onSaved, onDirty
         />
       )}
       {step === 1 && <StepExperience draft={draft} update={update} errors={fieldErrors} prefix={prefix} />}
-      {step === 2 && <StepGoals draft={draft} update={update} />}
+      {step === 2 && <StepGoals draft={draft} update={update} groups={groups} groupsFailed={groupsFailed} />}
 
       {invalid > 0 && (
         <p className="form-error" role="alert">
@@ -777,7 +799,12 @@ function LanguageRow({
   );
 }
 
-function StepGoals({ draft, update }: StepProps) {
+function StepGoals({
+  draft,
+  update,
+  groups,
+  groupsFailed,
+}: StepProps & { groups: LocationGroupCatalog | null; groupsFailed: boolean }) {
   return (
     <>
       <fieldset className="panel">
@@ -830,6 +857,12 @@ function StepGoals({ draft, update }: StepProps) {
             </label>
           </div>
         </fieldset>
+        <LocationGroupsField
+          catalog={groups}
+          failed={groupsFailed}
+          selected={draft.locationGroups}
+          onChange={(locationGroups) => update({ locationGroups })}
+        />
         <CheckList
           legend="Idiomas aceitos nas vagas"
           hint="Separados dos idiomas que você domina; vagas em outros idiomas continuam na análise."

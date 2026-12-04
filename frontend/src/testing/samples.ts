@@ -140,6 +140,29 @@ export const samples: Record<OperationId, unknown> = {
     text: "Pessoa Ficticia\nBackend Engineer",
   } satisfies Schemas["ResumeTextResponse"],
   list_opportunities: { items: [summary], next_cursor: null } satisfies Schemas["OpportunityPage"],
+  get_overview: {
+    generated_at: AT,
+    opportunities: { total: 3, open: 2, recommended: 1, saved: 1, interested: 0, applied: 1, new_since: null },
+    evaluations: { completed: 1, pending: 1, stale: 0, failed: 0, archived: 0, not_evaluated: 1 },
+  } satisfies Schemas["DashboardOverview"],
+  list_source_states: {
+    items: [
+      {
+        source_id: "fonte-ficticia",
+        last_attempt_at: AT,
+        last_remote_success_at: AT,
+        last_data_change_at: null,
+        next_allowed_at: AT,
+        consecutive_failures: 1,
+        last_error_category: "network",
+      },
+    ],
+  } satisfies Schemas["SourceStatusList"],
+  list_location_groups: {
+    policy_id: "politica-ficticia",
+    revision: 1,
+    items: [{ id: "grupo-ficticio", label: "Grupo Ficticio", country_code: "BR", state_code: "SC" }],
+  } satisfies Schemas["LocationGroupCatalog"],
   get_opportunity: {
     applications: [
       {

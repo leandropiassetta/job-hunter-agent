@@ -139,6 +139,19 @@ describe("exact preservation", () => {
     expect(toPayload(draft, baseline).preferences.preferred_job_languages).toEqual(["pt-BR", "xx-FICT", "en"]);
   });
 
+  it("sends location group ids as loaded until edited, then exactly as chosen", () => {
+    expect(baseline.locationGroups).toEqual(["grupo,com-virgula", " grupo-com-espaco"]);
+    const removed = { ...baseline, locationGroups: [" grupo-com-espaco"] };
+    expect(toPayload(removed, baseline).preferences.accepted_location_group_ids).toEqual([" grupo-com-espaco"]);
+    expect(isDirty(removed, baseline)).toBe(true);
+    const added = { ...baseline, locationGroups: [...baseline.locationGroups, "greater-recife"] };
+    expect(toPayload(added, baseline).preferences.accepted_location_group_ids).toEqual([
+      "grupo,com-virgula",
+      " grupo-com-espaco",
+      "greater-recife",
+    ]);
+  });
+
   it("ignores a row added and left blank", () => {
     const draft = { ...baseline, skills: [...baseline.skills, newSkill()] };
     expect(isDirty(draft, baseline)).toBe(false);
