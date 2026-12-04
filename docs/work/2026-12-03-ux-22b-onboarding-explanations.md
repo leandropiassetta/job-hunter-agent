@@ -1,6 +1,6 @@
 # 22B - Onboarding em tres etapas e explicacoes (UI/UX da 10E)
 
-- Status: `APPROVED` (chamada 5 de 6); publicacao e CI pendentes
+- Status: `DONE` (aprovada na chamada 5 de 6; publicada em `f3a8033` com CI verde: push 47338184075, PR 47338191328)
 - Branch: `agent/saas-mvp`
 - Base: `11f1e9e09a2e2209a6784937f814049ee8926d9f` (22A concluida: ultimo SHA
   aprovado `bbcfba4` mais o commit somente de evidencias, CI verde)
@@ -290,5 +290,5 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 ## Proxima acao
 
-Publicar a branch e verificar o CI; com CI verde, registrar a 22B como
-concluida no primeiro commit da 22C.
+Nenhuma neste incremento; segue a 22C
+([registro](2026-12-04-ux-22c-dashboard-reads.md)).

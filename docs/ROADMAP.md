@@ -32,12 +32,12 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   pontual de UI/UX decorrente do uso real. A intervencao nao muda a sequencia
   do produto; a 10E e retomada em seguida (ver Etapa 10E).
 - Registro ativo:
-  [work/2026-12-03-ux-22b-onboarding-explanations.md](work/2026-12-03-ux-22b-onboarding-explanations.md)
-  (22B); contexto da intervencao e ponto de interrupcao da 10E em
+  [work/2026-12-04-ux-22c-dashboard-reads.md](work/2026-12-04-ux-22c-dashboard-reads.md)
+  (22C); contexto da intervencao e ponto de interrupcao da 10E em
   [work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md); ultimo
   incremento concluido:
-  [work/2026-12-03-ux-22a-visual-language.md](work/2026-12-03-ux-22a-visual-language.md)
-  (22A).
+  [work/2026-12-03-ux-22b-onboarding-explanations.md](work/2026-12-03-ux-22b-onboarding-explanations.md)
+  (22B).
 - Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
   2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
   aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
@@ -49,11 +49,9 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 22B em revisao do delta da correcao do F22B-003 pelo Codex
-  (chamada 5 de 6; a chamada 4 pediu preservacao por item e por campo nas
-  colecoes; a chamada 3 falhou por limite de uso da conta do Codex), com o plano
-  revisado (chamada 2; a chamada 1 foi perdida por `WORKTREE_CHANGED`); a 22A esta concluida
-  (aprovada, publicada, CI verde). Ambas
+- Proxima acao: 22C em revisao do plano pelo Codex (chamada 1 de 4; contrato
+  novo da API, somente leitura). A 22A e a 22B estao concluidas (aprovadas,
+  publicadas, CI verde; a 22B aprovada na chamada 5 de 6). A 22A e a 22B
   ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
   autorizadas pelo Product Owner em 2026-12-03 (Missao 22) com rascunho somente
   em memoria, ate 3 chamadas ao Codex na 22A e ate 4 na 22B (ampliado pelo
