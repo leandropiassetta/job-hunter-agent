@@ -1,6 +1,6 @@
 # 22C - Indicadores e leituras novas na API (UI/UX da 10E)
 
-- Status: `PLANNING` (plano em revisao)
+- Status: `IN_PROGRESS` (plano revisado na chamada 1; findings incorporados)
 - Branch: `agent/saas-mvp`
 - Base: informada no handoff (22B concluida: ultimo SHA aprovado `b4956f7`
   mais o commit somente de evidencias `f3a8033`, CI verde)
@@ -54,14 +54,36 @@ nome, sem contagem ou progresso simulado.
 - "Nova" usa o mesmo campo do selo da 22B (`first_discovered_at` da
   publicacao principal), para que contagem e selo concordem.
 
-### `GET /api/v1/sources` (estado do monitoramento)
+### `GET /api/v1/sources` (estado registrado das coletas)
 
-- Leitura de `source_sync_states`, estado operacional compartilhado de fontes
-  publicas curadas: `source_id`, `last_attempt_at`,
-  `last_remote_success_at`, `last_data_change_at`, `next_allowed_at`,
-  `consecutive_failures` e `last_error_code` (codigo enumerado; nunca
-  mensagem, cursor, ETag, `last_modified` ou id de job).
-- Nao contem dado de usuario; exige autenticacao como as demais.
+- Semantica (F22C-003): lista o estado registrado em `source_sync_states`,
+  ou seja, toda fonte que ja teve coleta registrada neste ambiente, e nao a
+  lista de fontes habilitadas agora. A API nao carrega o registro curado do
+  feed e este incremento nao o conecta a ela (seria configuracao nova da API e
+  do template de deploy). Consequencia: uma fonte removida ou desabilitada
+  continua listada com suas ultimas datas, que deixam de avancar; a interface
+  diz "Coletas registradas por fonte" e "ultima tentativa", nunca
+  "monitorada agora" nem proxima coleta garantida.
+- Campos: `source_id`, `last_attempt_at`, `last_remote_success_at`,
+  `last_data_change_at`, `next_allowed_at` (rotulado "proxima coleta
+  permitida a partir de"), `consecutive_failures` e `last_error_category`.
+  Nunca devolve o codigo interno, mensagem, cursor, ETag, `last_modified` ou
+  id de job.
+- `last_error_category` (F22C-002) e um enum publico com mapeamento total e
+  fechado do codigo interno persistido: `network` (`network_error`,
+  `collection_deadline_exceeded`), `http_status` (`http_status`),
+  `access_rejected` (`redirect_rejected`, `unexpected_host`,
+  `source_not_approved`), `invalid_response` (`invalid_json`,
+  `invalid_envelope`, `invalid_content_length`, `unexpected_content_type`,
+  `response_too_large`, `job_limit_exceeded`, `invalid_source_record`,
+  `partial_source_records`, `unstable_pagination`), `configuration`
+  (`invalid_source_config`, `source_config_mismatch`, `duplicate_source_id`,
+  `curated_sources_invalid`), `internal` (`worker_internal_error`,
+  `lease_expired`, `retryable_import_failure`, `catalog_absence_failed`) e
+  `unknown` para qualquer outro valor nao nulo; `null` quando nao ha erro.
+  Um codigo novo de conector cai em `unknown` sem quebrar a resposta.
+- Ordem por `source_id`. Nao contem dado de usuario; exige autenticacao como
+  as demais.
 
 ### `GET /api/v1/location-groups` (grupos pela fonte canonica)
 
@@ -83,11 +105,16 @@ nome, sem contagem ou progresso simulado.
   item; sem contagem enquanto carrega ou se a leitura falha (nunca zero
   presumido).
 - Painel no topo de Oportunidades: "N novas desde sua ultima visita" (somente
-  com visita anterior conhecida), avaliacoes por estado com rotulos honestos
-  (avaliadas, aguardando nova avaliacao, sem avaliacao, falharam), e
-  monitoramento por fonte (ultima coleta bem-sucedida, proxima permitida,
-  falhas consecutivas com o codigo em "detalhes tecnicos"). Nenhuma barra de
-  progresso ou estimativa.
+  com visita anterior conhecida), avaliacoes por estado e coletas registradas
+  por fonte (ultima tentativa, ultima coleta bem-sucedida, proxima coleta
+  permitida a partir de, falhas consecutivas e categoria do ultimo erro em
+  portugues). Nenhuma barra de progresso ou estimativa.
+- Rotulos dos estados de avaliacao (F22C-001), um por estado, sem agregacao:
+  `completed` -> "Avaliadas"; `pending` -> "Aguardando avaliacao" (inclui a
+  primeira avaliacao: o match nasce `pending`); `stale` -> "Aguardando nova
+  avaliacao"; `failed` -> "Falharam"; `archived` -> "Arquivadas";
+  `not_evaluated` -> "Sem avaliacao". Estado com contagem zero nao aparece;
+  todos os seis rotulos sao testados.
 - Perfil, etapa 3: "Regioes aceitas" por nome a partir de
   `/api/v1/location-groups`. Ids gravados que nao existem na politica atual
   sao preservados e mostrados como "grupo fora da politica atual" com o id em
@@ -108,6 +135,14 @@ nome, sem contagem ou progresso simulado.
   limite (igual nao conta); cada estado de avaliacao e `not_evaluated`;
   filtros `recommendation` e `applied` com paginacao e coerencia entre
   contagem e lista; leitura de fontes sem campos internos.
+- Isolamento dos filtros (F22C-004): oportunidade compartilhada visivel aos
+  dois usuarios com avaliacao `recommended` e candidatura somente do usuario
+  B, mais uma oportunidade privada de B; para A, contagem zero e lista vazia
+  em `recommendation=recommended` e em `applied=true`; para B, contagem e
+  lista com a oportunidade; paginacao (limite 1 e cursor) depois desses
+  filtros.
+- Categorias de erro: codigo conhecido de cada categoria, codigo desconhecido
+  persistido (`unknown`, sem o valor interno na resposta) e ausencia de erro.
 - API: 401 sem principal nas tres leituras; 422 para `new_since` sem fuso;
   grupos iguais aos da politica carregada; schemas no OpenAPI.
 - Frontend: contagem ausente enquanto carrega e apos falha, rotulos dos
@@ -119,18 +154,27 @@ nome, sem contagem ou progresso simulado.
 
 - Os estados de fonte sao globais do ambiente local; num SaaS com fontes por
   usuario a leitura precisara de escopo (fora deste incremento).
+- A leitura de fontes nao distingue fonte habilitada de fonte removida ou
+  desabilitada (F22C-003); distinguir exige expor o registro curado a API, em
+  incremento proprio.
 - Sem indice novo: desempenho medido apenas no volume do piloto.
 
 ## Candidatos e pareceres
 
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
-| 1 (plano) | informado no handoff | `gpt-5.6-sol`, `high` | pendente; ledger `ledger-missao-22c`; limite 4 |
+| 1 (plano) | `f3a8033f7041184febb67d8536fa311ec178b8a6..99f4b102a31e459f369e9d53639b8439f9708389` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: registro da 22B como `DONE` coerente; F22C-001 a F22C-004 (`IMPORTANT`) no plano; ledger `ledger-missao-22c` |
+| 2 (candidato) | informado no handoff | `gpt-5.6-sol`, `high` | pendente; plano corrigido e implementacao; restam delta e reserva (limite 4) |
 
 ## Findings
 
-Nenhum ate o momento.
+| Id | Severidade | Status | Resumo |
+|---|---|---|---|
+| F22C-001 | IMPORTANT | `FIXED` | Rotulos incompletos e `pending` chamado de nova avaliacao: um rotulo por estado, `pending` como "Aguardando avaliacao". |
+| F22C-002 | IMPORTANT | `FIXED` | Codigo de erro "enumerado" sem valores: enum publico de categorias com mapeamento total e `unknown`, sem devolver o codigo interno. |
+| F22C-003 | IMPORTANT | `FIXED` | Fontes atuais versus historicas indefinido: leitura declarada como estado registrado, textos ajustados, limitacao registrada. |
+| F22C-004 | IMPORTANT | `FIXED` | Isolamento dos filtros novos sem teste: cenario PostgreSQL com oportunidade compartilhada e relacoes privadas de outro usuario. |
 
 ## Proxima acao
 
-Revisao do plano pelo Codex (chamada 1 de 4).
+Implementar o plano corrigido e submeter o candidato (chamada 2 de 4).

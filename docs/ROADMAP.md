@@ -49,7 +49,7 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 22C em revisao do plano pelo Codex (chamada 1 de 4; contrato
+- Proxima acao: 22C em implementacao (plano revisado na chamada 1 de 4; contrato
   novo da API, somente leitura). A 22A e a 22B estao concluidas (aprovadas,
   publicadas, CI verde; a 22B aprovada na chamada 5 de 6). A 22A e a 22B
   ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
