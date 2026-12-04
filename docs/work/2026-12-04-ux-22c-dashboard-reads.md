@@ -1,6 +1,6 @@
 # 22C - Indicadores e leituras novas na API (UI/UX da 10E)
 
-- Status: `READY_FOR_REVIEW` (delta das correcoes da chamada 2)
+- Status: `READY_FOR_REVIEW` (delta das correcoes da chamada 2; revisao repetida apos o limite de uso)
 - Branch: `agent/saas-mvp`
 - Base: informada no handoff (22B concluida: ultimo SHA aprovado `b4956f7`
   mais o commit somente de evidencias `f3a8033`, CI verde)
@@ -19,6 +19,19 @@ nome, sem contagem ou progresso simulado.
 - 2026-12-03 (Missao 22, depois da 22A): o Product Owner autorizou a 22C
   depois da 22B aprovada e com CI verde, seguida da retomada da 10E, com o
   orcamento do plano (ate 4 chamadas: plano, candidato, delta e reserva).
+- 2026-12-04 (Missao 22): a chamada 3 falhou antes de concluir
+  (`PROCESS_FAILED`: limite de uso da conta do Codex, liberado as 14:16
+  locais). O Product Owner decidiu repetir a revisao do delta depois desse
+  horario com novo ledger (`ledger-missao-22c-r2`, `prior_calls` 3) e ampliou
+  o limite da 22C de 4 para 5 chamadas, mantendo a reserva.
+- 2026-12-04 (Missao 22): depois da 22C aprovada, publicada e com CI verde, o
+  Product Owner pediu encerrar a intervencao de UI/UX, atualizar a aplicacao
+  local preservando banco e configuracoes do piloto, retomar formalmente a
+  10E, confirmar a saude do feed e as avaliacoes pendentes, comparar as
+  metricas iniciais com as atuais, iniciar o benchmark de relevancia,
+  cobertura e descoberta continua e registrar oportunidades de melhoria para o
+  futuro aprendizado continuo, sem nova reformulacao visual nem incremento
+  funcional e preservando o gate humano da 10E.
 - Gatilho de revisao do plano (secao 5 do workflow): contrato novo da API.
 - Nao muda: matching, politica de scoring e criterios de localizacao, escritas
   no banco, migrations, autenticacao, conectores e feed.
@@ -224,7 +237,8 @@ nome, sem contagem ou progresso simulado.
 |---|---|---|---|
 | 1 (plano) | `f3a8033f7041184febb67d8536fa311ec178b8a6..99f4b102a31e459f369e9d53639b8439f9708389` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: registro da 22B como `DONE` coerente; F22C-001 a F22C-004 (`IMPORTANT`) no plano; ledger `ledger-missao-22c` |
 | 2 (candidato) | `c35d8a2..a5bd2d07ac448a018c77c30435f6bd9974836d14` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: escopo, joins, estados, fontes, grupos e contratos corretos; F22C-004 reaberto (`recommended` nao exercitado de forma deterministica) e F22C-005 (`IMPORTANT`, contagens antigas durante recarga e troca de principal) |
-| 3 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; resta a reserva (limite 4) |
+| 3 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..99c19e1d72375fef424ef99b883f5feea806f03c` | `gpt-5.6-sol`, `high` | `PROCESS_FAILED` em 93 s (limite de uso da conta do Codex), sem parecer; chamada consumida; ledger `ledger-missao-22c` |
+| 4 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente apos 14:16; ledger `ledger-missao-22c-r2`; resta a reserva (limite 5) |
 
 ## Findings
 
@@ -238,4 +252,4 @@ nome, sem contagem ou progresso simulado.
 
 ## Proxima acao
 
-Revisao do delta pelo Codex (chamada 3 de 4); a chamada 4 e a reserva.
+Revisao do delta pelo Codex (chamada 4 de 5), depois das 14:16 locais; a chamada 5 e a reserva.

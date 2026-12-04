@@ -49,7 +49,7 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
   deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
   de candidaturas.
-- Proxima acao: 22C em revisao do delta pelo Codex (chamada 3 de 4; candidato revisado na chamada 2; contrato
+- Proxima acao: 22C em revisao do delta pelo Codex (chamada 4 de 5, depois das 14:16 locais; a chamada 3 falhou por limite de uso da conta do Codex; candidato revisado na chamada 2; contrato
   novo da API, somente leitura). A 22A e a 22B estao concluidas (aprovadas,
   publicadas, CI verde; a 22B aprovada na chamada 5 de 6). A 22A e a 22B
   ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
@@ -60,7 +60,8 @@ de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md)
   `APPROVED`. Em 2026-12-03, depois da 22A, o Product Owner autorizou uma
   consulta unica ao IBGE para o catalogo local de UFs e municipios e a 22C
   depois da 22B aprovada e com CI verde, com o orcamento do plano (ate 4
-  chamadas). Depois da 22C aprovada, publicada e com CI verde, retomar a 10E
+  chamadas, ampliado pelo Product Owner em 2026-12-04 para 5 depois da falha
+  por limite de uso). Depois da 22C aprovada, publicada e com CI verde, retomar a 10E
   pelo roteiro
   "Retomada apos a intervencao de UI/UX". O lote da Missao 20 terminou; a
   Missao 21 nao autoriza incrementos funcionais novos nem ultrapassa o gate

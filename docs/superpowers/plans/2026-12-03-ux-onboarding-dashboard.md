@@ -149,8 +149,8 @@ Somente com autorizacao propria; inclui plano revisado (contrato novo).
 |---|---|---|
 | 22A | nenhum (visual, sem contrato) | ate 3: candidato, delta e reserva |
 | 22B | dados pessoais no rascunho e mudanca na gravacao de evidencia | ate 6 (ampliado de 4 pelo Product Owner em 2026-12-03 apos uma chamada perdida por `WORKTREE_CHANGED` e outra por limite de uso da conta do Codex): plano perdido, plano, candidato perdido, candidato, delta e reserva |
-| 22C | contrato novo da API | ate 4: plano, candidato, delta e reserva |
+| 22C | contrato novo da API | ate 5 (ampliado de 4 pelo Product Owner em 2026-12-04 apos uma chamada perdida por limite de uso da conta do Codex): plano, candidato, delta perdido, delta e reserva |
 
-Total de ate 9 chamadas para 22A e 22B, ou 13 com 22C (22C autorizada pelo
+Total de ate 9 chamadas para 22A e 22B, ou 14 com 22C (22C autorizada pelo
 Product Owner em 2026-12-03, depois da 22B aprovada e com CI verde). Push e CI somente apos
 `APPROVED` de cada incremento, se autorizado pelo Product Owner.
