@@ -1,11 +1,11 @@
 # 22C - Indicadores e leituras novas na API (UI/UX da 10E)
 
-- Status: `READY_FOR_REVIEW` (correcao do F22C-005 reaberto na chamada 4; chamada 5 e a ultima)
+- Status: `APPROVED` (chamada 5 de 5; publicacao e CI pendentes)
 - Branch: `agent/saas-mvp`
 - Base: informada no handoff (22B concluida: ultimo SHA aprovado `b4956f7`
   mais o commit somente de evidencias `f3a8033`, CI verde)
-- Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Candidato atual: `b2142470d3589e10b004b7c36e250464354ce7da`
+- Ultimo SHA aprovado: `b2142470d3589e10b004b7c36e250464354ce7da`
 
 ## Objetivo e autorizacao
 
@@ -248,7 +248,7 @@ nome, sem contagem ou progresso simulado.
 | 2 (candidato) | `c35d8a2..a5bd2d07ac448a018c77c30435f6bd9974836d14` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: escopo, joins, estados, fontes, grupos e contratos corretos; F22C-004 reaberto (`recommended` nao exercitado de forma deterministica) e F22C-005 (`IMPORTANT`, contagens antigas durante recarga e troca de principal) |
 | 3 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..99c19e1d72375fef424ef99b883f5feea806f03c` | `gpt-5.6-sol`, `high` | `PROCESS_FAILED` em 93 s (limite de uso da conta do Codex), sem parecer; chamada consumida; ledger `ledger-missao-22c` |
 | 4 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..664aaf673df89725e98f524ff3b65b863b59bce1` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22C-004 corrigido; implementacao do F22C-005 correta, mas a verificacao do `App` nao protegia as propriedades do painel (F22C-005 reaberto); registros documentais corretos; ledger `ledger-missao-22c-r2` |
-| 5 (delta) | `664aaf673df89725e98f524ff3b65b863b59bce1..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ultima chamada do limite |
+| 5 (delta) | `664aaf673df89725e98f524ff3b65b863b59bce1..b2142470d3589e10b004b7c36e250464354ce7da` | `gpt-5.6-sol`, `high` | `APPROVED` sem findings: somente teste e registro, `App.tsx` identico, mutacoes simuladas quebram os testes novos; ledger `ledger-missao-22c-r2` |
 
 ## Findings
 
@@ -262,5 +262,5 @@ nome, sem contagem ou progresso simulado.
 
 ## Proxima acao
 
-Revisao do delta pelo Codex (chamada 5 de 5, a ultima). Se nao houver
-`APPROVED`, levar a decisao ao Product Owner.
+Publicar a branch e confirmar o CI; depois registrar a 22C como `DONE`,
+encerrar a intervencao de UI/UX e retomar a 10E sem ultrapassar o gate humano.
