@@ -1,6 +1,6 @@
 # 22C - Indicadores e leituras novas na API (UI/UX da 10E)
 
-- Status: `READY_FOR_REVIEW` (delta das correcoes da chamada 2; revisao repetida apos o limite de uso)
+- Status: `READY_FOR_REVIEW` (correcao do F22C-005 reaberto na chamada 4; chamada 5 e a ultima)
 - Branch: `agent/saas-mvp`
 - Base: informada no handoff (22B concluida: ultimo SHA aprovado `b4956f7`
   mais o commit somente de evidencias `f3a8033`, CI verde)
@@ -194,6 +194,11 @@ nome, sem contagem ou progresso simulado.
   descartada. Sem ambiente DOM no projeto (e sem dependencia nova), o ciclo e
   testado com promises controladas no modulo puro, mais uma verificacao do
   codigo do `App` de que contagens e painel so passam por `readFor`.
+  Reaberto na chamada 4: a verificacao nao exigia as propriedades do painel.
+  O teste agora exige que `overviewRead` e `sourcesRead` aparecam somente
+  na declaracao e na chamada a `readFor`, e que `OverviewPanel` receba
+  exatamente `overview.value`, `overview.failed`, `sources.value?.items` e
+  `sources.failed`.
 - `styles.css`: painel, contagens e `.nav-count` posicionado, para que o texto
   oculto da contagem nao escape da faixa de menu rolavel no mobile (achado no
   E2E: 527 px de rolagem horizontal a 360 px; teste de layout incluido).
@@ -214,6 +219,10 @@ nome, sem contagem ou progresso simulado.
   cursor) igual a contagem; o mesmo para `applied=true`.
 - Frontend: `generate` e `export-openapi` com diff somente das tres operacoes
   e dos modelos novos, `typecheck`, 713 testes, `build` e `check:generated`.
+  Depois da chamada 4 (somente teste): 715 testes e `typecheck`. Mutacoes
+  manuais no `App` (painel recebendo `overviewRead?.value`,
+  `sourcesRead?.value?.items` ou `overviewRead?.failed`, e contagem do menu
+  lida de `overviewRead`) fazem os testes novos falharem; o `App` nao mudou.
 - E2E local com dados ficticios (roteiros fora do repositorio): 20B
   `problems: []` (postings=4, decisions=1, applications=1, evaluations=6/6),
   com regiao escolhida por teclado e persistida, contagem da navegacao igual a
@@ -238,7 +247,8 @@ nome, sem contagem ou progresso simulado.
 | 1 (plano) | `f3a8033f7041184febb67d8536fa311ec178b8a6..99f4b102a31e459f369e9d53639b8439f9708389` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: registro da 22B como `DONE` coerente; F22C-001 a F22C-004 (`IMPORTANT`) no plano; ledger `ledger-missao-22c` |
 | 2 (candidato) | `c35d8a2..a5bd2d07ac448a018c77c30435f6bd9974836d14` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: escopo, joins, estados, fontes, grupos e contratos corretos; F22C-004 reaberto (`recommended` nao exercitado de forma deterministica) e F22C-005 (`IMPORTANT`, contagens antigas durante recarga e troca de principal) |
 | 3 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..99c19e1d72375fef424ef99b883f5feea806f03c` | `gpt-5.6-sol`, `high` | `PROCESS_FAILED` em 93 s (limite de uso da conta do Codex), sem parecer; chamada consumida; ledger `ledger-missao-22c` |
-| 4 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente apos 14:16; ledger `ledger-missao-22c-r2`; resta a reserva (limite 5) |
+| 4 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..664aaf673df89725e98f524ff3b65b863b59bce1` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22C-004 corrigido; implementacao do F22C-005 correta, mas a verificacao do `App` nao protegia as propriedades do painel (F22C-005 reaberto); registros documentais corretos; ledger `ledger-missao-22c-r2` |
+| 5 (delta) | `664aaf673df89725e98f524ff3b65b863b59bce1..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; ultima chamada do limite |
 
 ## Findings
 
@@ -248,8 +258,9 @@ nome, sem contagem ou progresso simulado.
 | F22C-002 | IMPORTANT | `FIXED` | Codigo de erro "enumerado" sem valores: enum publico de categorias com mapeamento total e `unknown`, sem devolver o codigo interno. |
 | F22C-003 | IMPORTANT | `FIXED` | Fontes atuais versus historicas indefinido: leitura declarada como estado registrado, textos ajustados, limitacao registrada. |
 | F22C-004 | IMPORTANT | `FIXED` | Isolamento dos filtros novos sem teste: cenario PostgreSQL com oportunidade compartilhada e relacoes privadas de outro usuario. Reaberto na chamada 2 (recomendacao aceita de qualquer valor); corrigido com estado `recommended` preparado, consulta literal e paginacao completa. |
-| F22C-005 | IMPORTANT | `FIXED` | Overview anterior visivel durante recarga e apos troca de principal: leituras escopadas por cliente e revisao (`scopedRead.ts`). |
+| F22C-005 | IMPORTANT | `FIXED` | Overview anterior visivel durante recarga e apos troca de principal: leituras escopadas por cliente e revisao (`scopedRead.ts`). Reaberto na chamada 4 (teste do `App` sem as propriedades do painel); corrigido com teste que exige as propriedades escopadas e proibe leitura direta dos estados brutos. |
 
 ## Proxima acao
 
-Revisao do delta pelo Codex (chamada 4 de 5), depois das 14:16 locais; a chamada 5 e a reserva.
+Revisao do delta pelo Codex (chamada 5 de 5, a ultima). Se nao houver
+`APPROVED`, levar a decisao ao Product Owner.

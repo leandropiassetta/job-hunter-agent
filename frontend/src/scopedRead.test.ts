@@ -94,4 +94,23 @@ describe("App wiring", () => {
     expect(appSource).not.toMatch(/useState<Overview/);
     expect(appSource).toMatch(/navCount\(item\.view, overview\.value\)/);
   });
+
+  // F22C-005 (call 4): the raw states are never read by the render. Each one
+  // appears only in its declaration and in its readFor call; the setters are
+  // separate identifiers.
+  it("never reads the unscoped states outside readFor", () => {
+    expect(appSource.match(/\boverviewRead\b/g)).toHaveLength(2);
+    expect(appSource.match(/\bsourcesRead\b/g)).toHaveLength(2);
+  });
+
+  it("gives the overview panel exactly the scoped values and flags", () => {
+    const panel = /<OverviewPanel\b([^>]*)\/>/.exec(appSource);
+    expect(panel).not.toBeNull();
+    const props = (panel?.[1] ?? "").replace(/\s+/g, " ").trim();
+    expect(props).toBe(
+      "overview={overview.value} overviewFailed={overview.failed} " +
+        "sources={sources.value?.items ?? null} sourcesFailed={sources.failed} " +
+        "knownPreviousVisit={currentVisit().previous() !== null}",
+    );
+  });
 });
