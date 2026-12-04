@@ -68,6 +68,7 @@ def _posting_from_record(record: CatalogSourcePostingRecord) -> SourcePosting:
             last_confirmed_open_at=record.last_confirmed_open_at,
             availability=JobAvailability(record.availability),
             current_observation_id=record.current_observation_id,
+            duplicate_key=record.duplicate_key,
         )
     except (ValidationError, ValueError) as error:
         raise CatalogPersistenceError("stored source posting is invalid") from error
@@ -239,8 +240,14 @@ class SqlAlchemyJobCatalogRepository:
             raise CatalogReferenceError(
                 "source posting references an observation owned by another posting"
             )
-        if observation.observed_at != posting.last_observed_at:
-            raise CatalogConflictError("source posting time must match its current observation")
+        if observation.observed_at != posting.last_observed_at and not (
+            posting.availability is JobAvailability.OPEN
+            and observation.observed_at < posting.last_observed_at
+            and posting.last_confirmed_open_at == posting.last_observed_at
+        ):
+            raise CatalogConflictError(
+                "a source posting time after its current observation requires open confirmation"
+            )
         if JobAvailability(observation.content["availability"]) != posting.availability:
             raise CatalogConflictError(
                 "source posting availability must match its current observation"
@@ -282,6 +289,7 @@ class SqlAlchemyJobCatalogRepository:
                 last_confirmed_open_at=posting.last_confirmed_open_at,
                 availability=posting.availability.value,
                 current_observation_id=posting.current_observation_id,
+                duplicate_key=posting.duplicate_key,
             )
             self._session.add(record)
         else:
@@ -301,7 +309,7 @@ class SqlAlchemyJobCatalogRepository:
                 )
                 if current_observation is None:
                     raise CatalogReferenceError("stored current observation is missing")
-                if observation.observed_at <= current_observation.observed_at:
+                if observation.observed_at <= current.last_observed_at:
                     raise CatalogConflictError(
                         "a new current observation must be later than the previous one"
                     )
@@ -310,6 +318,7 @@ class SqlAlchemyJobCatalogRepository:
             record.last_confirmed_open_at = posting.last_confirmed_open_at
             record.availability = posting.availability.value
             record.current_observation_id = posting.current_observation_id
+            record.duplicate_key = posting.duplicate_key
         self._flush()
 
     def get_posting(
@@ -362,6 +371,50 @@ class SqlAlchemyJobCatalogRepository:
                 CatalogSourcePostingRecord.source_id,
                 CatalogSourcePostingRecord.original_id,
             )
+        )
+        records = _store_call(lambda: self._session.scalars(statement).all())
+        return [_posting_from_record(record) for record in records]
+
+    def lock_duplicate_key(self, scope: CatalogScope, duplicate_key: str) -> None:
+        identity = f"duplicate\x1f{scope.key}\x1f{duplicate_key}"
+        statement = text("SELECT pg_advisory_xact_lock(hashtextextended(:duplicate_identity, 0))")
+        _store_call(lambda: self._session.execute(statement, {"duplicate_identity": identity}))
+
+    def list_postings_by_duplicate_key(
+        self,
+        scope: CatalogScope,
+        duplicate_key: str,
+    ) -> list[SourcePosting]:
+        statement = (
+            select(CatalogSourcePostingRecord)
+            .where(
+                CatalogSourcePostingRecord.scope_key == scope.key,
+                CatalogSourcePostingRecord.duplicate_key == duplicate_key,
+            )
+            .order_by(CatalogSourcePostingRecord.source_id, CatalogSourcePostingRecord.original_id)
+        )
+        records = _store_call(lambda: self._session.scalars(statement).all())
+        return [_posting_from_record(record) for record in records]
+
+    def get_opportunity_for_update(
+        self,
+        scope: CatalogScope,
+        opportunity_id: UUID,
+    ) -> Opportunity | None:
+        return self._opportunity_from_id(scope, opportunity_id, for_update=True)
+
+    def list_postings_by_source(
+        self,
+        scope: CatalogScope,
+        source_id: str,
+    ) -> list[SourcePosting]:
+        statement = (
+            select(CatalogSourcePostingRecord)
+            .where(
+                CatalogSourcePostingRecord.scope_key == scope.key,
+                CatalogSourcePostingRecord.source_id == source_id,
+            )
+            .order_by(CatalogSourcePostingRecord.original_id)
         )
         records = _store_call(lambda: self._session.scalars(statement).all())
         return [_posting_from_record(record) for record in records]
@@ -486,6 +539,7 @@ class SqlAlchemyJobCatalogRepository:
         opportunity_id: UUID,
         *,
         for_share: bool = False,
+        for_update: bool = False,
     ) -> Opportunity | None:
         statement = select(CatalogOpportunityRecord).where(
             CatalogOpportunityRecord.scope_key == scope.key,
@@ -493,6 +547,9 @@ class SqlAlchemyJobCatalogRepository:
         )
         if for_share:
             statement = statement.with_for_update(read=True)
+        if for_update:
+            # Re-read after the row lock: a writer may have committed meanwhile.
+            statement = statement.with_for_update().execution_options(populate_existing=True)
         record = _store_call(lambda: self._session.scalar(statement))
         if record is None:
             return None

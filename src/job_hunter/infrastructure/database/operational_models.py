@@ -301,3 +301,22 @@ class PublicSourceBatchCacheRecord(Base):
     stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     batch: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class SourceSyncRetainedBatchRecord(Base):
+    """Remote listing kept for one job until it is terminal (ADR-0027)."""
+
+    __tablename__ = "source_sync_retained_batches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["job_id"],
+            ["source_sync_jobs.job_id"],
+            name="fk_source_sync_retained_batch_job",
+            ondelete="CASCADE",
+        ),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    batch: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)

@@ -57,7 +57,7 @@ from job_hunter.domain.profile import (
 )
 from job_hunter.scoring.scorer import DeterministicScorer
 
-ALGORITHM_VERSION = "deterministic-scorer-2"
+ALGORITHM_VERSION = "deterministic-scorer-5"
 
 _RECOMMENDATIONS = {
     Recommendation.HIGH_PRIORITY: MatchRecommendation.RECOMMENDED,
@@ -91,6 +91,13 @@ class EvaluateOpportunityCommand(ImmutableMatchingCommand):
         default=None,
         pattern=r"^[a-f0-9]{64}$",
     )
+
+
+class EnsurePendingMatchCommand(ImmutableMatchingCommand):
+    user_id: UUID
+    opportunity_id: UUID
+    opportunity_scope: CatalogScope
+    recorded_at: AwareDatetime
 
 
 class EvaluateOpportunityResult(ImmutableMatchingCommand):
@@ -445,8 +452,43 @@ class MatchingService:
                 created=True,
             )
 
+    def ensure_pending_match(self, command: EnsurePendingMatchCommand) -> UserJobMatch:
+        """Return the user's match, creating it as pending when it does not exist.
+
+        ADR-0027: initial matching jobs reference a match before its first
+        evaluation; an existing match is never changed here.
+        """
+
+        self._validate_scope(command)
+        with self._unit_of_work_factory() as unit_of_work:
+            unit_of_work.matches.lock_identity(command.user_id, command.opportunity_id)
+            match = unit_of_work.matches.get_match(command.user_id, command.opportunity_id)
+            if match is not None:
+                if match.opportunity_scope != command.opportunity_scope:
+                    raise MatchingConflictError("match opportunity scope cannot be changed")
+                return match
+            if (
+                unit_of_work.catalog.get_opportunity(
+                    command.opportunity_scope,
+                    command.opportunity_id,
+                )
+                is None
+            ):
+                raise MatchingNotFoundError("opportunity was not found")
+            match = UserJobMatch(
+                match_id=_match_id(command.user_id, command.opportunity_id),
+                user_id=command.user_id,
+                opportunity_id=command.opportunity_id,
+                opportunity_scope=command.opportunity_scope,
+                created_at=command.recorded_at,
+                updated_at=command.recorded_at,
+            )
+            unit_of_work.matches.save_match(match)
+            unit_of_work.commit()
+            return match
+
     @staticmethod
-    def _validate_scope(command: EvaluateOpportunityCommand) -> None:
+    def _validate_scope(command: EvaluateOpportunityCommand | EnsurePendingMatchCommand) -> None:
         owner = command.opportunity_scope.owner_user_id
         if owner is not None and owner != command.user_id:
             raise MatchingReferenceError(

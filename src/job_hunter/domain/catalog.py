@@ -161,7 +161,11 @@ class SourcePostingObservation(ImmutableDomainModel):
 
 
 class SourcePosting(DomainModel):
-    """Identity and current state of one source-specific publication."""
+    """Identity and current state of one source-specific publication.
+
+    The last sighting can be newer than the current content observation when a
+    remote check confirms an unchanged open publication.
+    """
 
     source_posting_id: UUID = Field(default_factory=uuid4)
     scope: CatalogScope
@@ -173,6 +177,9 @@ class SourcePosting(DomainModel):
     last_confirmed_open_at: AwareDatetime | None = None
     availability: JobAvailability = JobAvailability.UNKNOWN
     current_observation_id: UUID
+    # ADR-0028, decision 6: derived from the current observation by the
+    # catalog use case; compared only by equality.
+    duplicate_key: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
     @model_validator(mode="after")
     def valid_projection(self) -> SourcePosting:

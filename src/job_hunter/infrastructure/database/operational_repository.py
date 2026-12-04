@@ -18,6 +18,7 @@ from job_hunter.application.operational_errors import (
 from job_hunter.application.public_sources import (
     PublicCollectionBatch,
     PublicSourceBatchCacheEntry,
+    RetainedSourceBatch,
 )
 from job_hunter.domain.catalog import SourceSyncState
 from job_hunter.domain.operations import (
@@ -30,6 +31,7 @@ from job_hunter.infrastructure.database.operational_models import (
     PublicSourceBatchCacheRecord,
     SourceSyncAttemptRecord,
     SourceSyncJobRecord,
+    SourceSyncRetainedBatchRecord,
     SourceSyncStateRecord,
 )
 
@@ -458,3 +460,46 @@ class SqlAlchemyPublicSourceCacheRepository:
         )
         _store_call(lambda: self._session.execute(statement))
         return len(keys)
+
+
+class SqlAlchemySourceSyncRetainedBatchRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def save(self, entry: RetainedSourceBatch) -> None:
+        record = _store_call(lambda: self._session.get(SourceSyncRetainedBatchRecord, entry.job_id))
+        batch_json: dict[str, Any] = entry.batch.model_dump(mode="json")
+        if record is None:
+            self._session.add(
+                SourceSyncRetainedBatchRecord(
+                    job_id=entry.job_id,
+                    source_id=entry.source_id,
+                    stored_at=entry.stored_at,
+                    batch=batch_json,
+                )
+            )
+        else:
+            record.source_id = entry.source_id
+            record.stored_at = entry.stored_at
+            record.batch = batch_json
+        _store_call(self._session.flush)
+
+    def get(self, job_id: UUID) -> RetainedSourceBatch | None:
+        record = _store_call(lambda: self._session.get(SourceSyncRetainedBatchRecord, job_id))
+        if record is None:
+            return None
+        try:
+            return RetainedSourceBatch(
+                job_id=record.job_id,
+                source_id=record.source_id,
+                stored_at=record.stored_at,
+                batch=PublicCollectionBatch.model_validate(record.batch),
+            )
+        except ValidationError as error:
+            raise OperationalPersistenceError("stored retained batch is invalid") from error
+
+    def delete(self, job_id: UUID) -> None:
+        statement = delete(SourceSyncRetainedBatchRecord).where(
+            SourceSyncRetainedBatchRecord.job_id == job_id
+        )
+        _store_call(lambda: self._session.execute(statement))

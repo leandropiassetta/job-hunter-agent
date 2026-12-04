@@ -10,6 +10,9 @@ from job_hunter.collectors.location_text import ParsedLocation, parse_location_t
     [
         ("Remote - Brazil", ParsedLocation(country_code="BR", state_code=None, city=None)),
         ("Brasil (Remoto)", ParsedLocation(country_code="BR", state_code=None, city=None)),
+        ("Remoto Brasil", ParsedLocation(country_code="BR", state_code=None, city=None)),
+        ("Remota no Brasil", ParsedLocation(country_code="BR", state_code=None, city=None)),
+        ("Remote within Brazil", ParsedLocation(country_code="BR", state_code=None, city=None)),
         (
             "Florianópolis, SC",
             ParsedLocation(country_code=None, state_code="SC", city="Florianópolis"),
@@ -33,6 +36,8 @@ from job_hunter.collectors.location_text import ParsedLocation, parse_location_t
             ParsedLocation(country_code="US", state_code="SC", city="Charleston"),
         ),
         ("Remote - LATAM", ParsedLocation(country_code=None, state_code=None, city=None)),
+        ("Remote LATAM", ParsedLocation(country_code=None, state_code=None, city=None)),
+        ("Remote outside Brazil", ParsedLocation(country_code=None, state_code=None, city=None)),
         (
             "Cidade Exemplo",
             ParsedLocation(country_code=None, state_code=None, city="Cidade Exemplo"),

@@ -43,7 +43,14 @@ def utc_now() -> datetime:
 
 
 class DomainModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, validate_assignment=True)
+    # Serialization schemas require every field: responses always serialize all
+    # fields, so the generated API contracts reject a missing one.
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        validate_assignment=True,
+        json_schema_serialization_defaults_required=True,
+    )
 
 
 class Location(DomainModel):
@@ -58,16 +65,29 @@ class Location(DomainModel):
         return value.upper() if value is not None else None
 
 
+class TechnologyPreference(DomainModel):
+    technology: NonEmptyString
+    priority: PriorityLevel = PriorityLevel.MEDIUM
+
+
 class CandidatePreferences(DomainModel):
     remote_brazil: bool = True
     hybrid_enabled: bool = True
     onsite_enabled: bool = True
     accepted_seniorities: list[Seniority] = Field(default_factory=list)
-    technology_targets: list[str] = Field(default_factory=list)
+    accepted_contract_types: list[ContractType] = Field(default_factory=list)
+    technology_targets: list[TechnologyPreference] = Field(default_factory=list)
     accepted_location_group_ids: list[str] = Field(default_factory=list)
     other_locations_require_review: bool = True
     preferred_job_languages: list[str] = Field(default_factory=lambda: ["pt-BR"])
     other_job_languages_auto_exclude: bool = False
+
+    @field_validator("technology_targets", mode="before")
+    @classmethod
+    def normalize_legacy_technology_targets(cls, value: object) -> object:
+        if isinstance(value, (list, tuple)):
+            return [{"technology": item} if isinstance(item, str) else item for item in value]
+        return value
 
 
 class SkillEvidence(DomainModel):
@@ -243,7 +263,7 @@ class ScoreEvaluation(DomainModel):
     location_score: float = Field(ge=0, le=100)
     freshness_score: float = Field(ge=0, le=100)
     priority_score: float = Field(ge=0, le=100)
-    interview_potential_heuristic: float = Field(ge=0, le=100)
+    interview_potential_heuristic: float | None = Field(ge=0, le=100)
     reasons: list[ScoreReason] = Field(min_length=1)
     direct_matches: list[str] = Field(default_factory=list)
     transferable_skills: list[str] = Field(default_factory=list)
@@ -282,6 +302,8 @@ class JobPosting(DomainModel):
     status: JobStatus = JobStatus.NEW
     possible_duplicate: bool = False
     human_review_required: bool = False
+    # Structured fields whose sources report divergent known values (ADR-0026).
+    consolidation_conflicts: list[NonEmptyString] = Field(default_factory=list)
     score: ScoreEvaluation | None = None
 
     @model_validator(mode="after")

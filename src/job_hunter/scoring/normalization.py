@@ -5,13 +5,12 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 
 
-def normalize_text(value: str) -> str:
+def normalize_text(value: str, *, preserve_case: bool = False) -> str:
     decomposed = unicodedata.normalize("NFKD", value)
     ascii_value = "".join(
         character for character in decomposed if not unicodedata.combining(character)
     )
-    lowered = ascii_value.casefold()
-    return " ".join(lowered.split())
+    return " ".join((ascii_value if preserve_case else ascii_value.casefold()).split())
 
 
 def contains_term(text: str, term: str) -> bool:

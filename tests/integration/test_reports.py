@@ -34,6 +34,9 @@ def test_markdown_report_exposes_reasons_sources_and_stack_gap(
     assert "Motivos da pontuacao" in report
     assert "Feed Publico Ficticio" in report
     assert "evidencia(s) conflitante(s)" in report
+    # ADR-0026: no interview model exists, so the indicator is never estimated.
+    assert "Potencial de entrevista: nao estimado" in report
+    assert "/100 (heuristica)" not in report
 
 
 def test_csv_report_has_one_row_per_consolidated_job(
@@ -47,6 +50,7 @@ def test_csv_report_has_one_row_per_consolidated_job(
     assert "mock-official-careers" in dotnet["source_ids"]
     closed = next(row for row in rows if row["status"] == "expired")
     assert closed["recommendation"] == "closed"
+    assert {row["interview_potential_heuristic"] for row in rows} == {""}
 
 
 def test_cli_writes_both_reports(tmp_path: Path) -> None:

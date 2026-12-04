@@ -135,6 +135,8 @@ class MatchInvalidationCause(StrEnum):
     SCORING_POLICY_CHANGED = "scoring_policy_changed"
     ALGORITHM_CHANGED = "algorithm_changed"
     FRESHNESS_BAND_CHANGED = "freshness_band_changed"
+    # ADR-0027: the opportunity has never been evaluated for this user.
+    NOT_EVALUATED = "not_evaluated"
 
 
 class MatchDependencySnapshot(ImmutableMatchRecord):
@@ -442,7 +444,7 @@ class MatchEvaluation(ImmutableMatchRecord):
     evaluated_at: AwareDatetime
     overall_score: float = Field(ge=0, le=100)
     score_components: tuple[MatchScoreComponent, ...] = Field(min_length=1)
-    interview_potential_heuristic: float = Field(ge=0, le=100)
+    interview_potential_heuristic: float | None = Field(ge=0, le=100)
     priority: PriorityLevel
     recommendation: MatchRecommendation
     summary: NonEmptyString

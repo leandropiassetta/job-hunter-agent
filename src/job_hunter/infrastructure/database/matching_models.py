@@ -228,7 +228,7 @@ class MatchingEvaluationRecord(Base):
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     overall_score: Mapped[float] = mapped_column(Float, nullable=False)
     score_components: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
-    interview_potential_heuristic: Mapped[float] = mapped_column(Float, nullable=False)
+    interview_potential_heuristic: Mapped[float | None] = mapped_column(Float, nullable=True)
     priority: Mapped[str] = mapped_column(String(32), nullable=False)
     recommendation: Mapped[str] = mapped_column(String(32), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)

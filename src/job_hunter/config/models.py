@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -44,6 +45,9 @@ class WorkModeRules(ConfigModel):
     other_locations_keep_eligible: bool
     other_locations_require_review: bool
     disabled_work_mode_location_score: float = Field(default=30, ge=0, le=100)
+    # ADR-0026: a job in a work mode the candidate disabled stays analyzed and
+    # listed, but asks for human review.
+    disabled_work_mode_requires_review: bool = True
 
 
 class LocationCityRule(ConfigModel):
@@ -120,6 +124,10 @@ class TechnologyScoring(ConfigModel):
     additional_match_points: float = Field(ge=0)
     maximum_direct_technology_points: float = Field(ge=0, le=100)
     different_stack_transferability_base: float = Field(ge=0, le=100)
+    # ADR-0026: matches backed only by non-professional evidence (project,
+    # education, study or unvalidated statements) add to transferability.
+    non_professional_match_points: float = Field(default=5, ge=0, le=100)
+    maximum_non_professional_points: float = Field(default=15, ge=0, le=100)
     aliases: dict[str, list[str]] = Field(min_length=1)
     case_sensitive_aliases: dict[str, list[str]] = Field(default_factory=dict)
 
@@ -164,13 +172,34 @@ class RiskRules(ConfigModel):
         ],
         min_length=1,
     )
+    # ADR-0026: phrases that state the obligation themselves; a clause with a
+    # negation word never counts, so doubt stays unknown instead of negative.
+    mandatory_relocation_terms: list[str] = Field(
+        default_factory=lambda: [
+            "relocation required",
+            "relocation is required",
+            "relocation is mandatory",
+            "mandatory relocation",
+            "must relocate",
+            "realocacao obrigatoria",
+            "mudanca obrigatoria",
+        ],
+    )
+    relocation_negation_terms: list[str] = Field(
+        default_factory=lambda: ["no", "not", "nao", "sem", "without"],
+    )
 
 
 class PreferenceScoring(ConfigModel):
     role_target_bonus: float = Field(default=0, ge=0, le=20)
     technology_target_bonus: float = Field(default=0, ge=0, le=20)
     technology_target_max_bonus: float = Field(default=0, ge=0, le=40)
+    target_priority_factors: dict[PriorityLevel, Annotated[float, Field(ge=0, le=2)]] = Field(
+        default_factory=dict
+    )
     seniority_outside_accepted_adjustment: float = Field(default=0, ge=-40, le=0)
+    contract_outside_accepted_adjustment: float = Field(default=0, ge=-40, le=0)
+    salary_below_expectation_adjustment: float = Field(default=0, ge=-40, le=0)
 
 
 class ScoringRules(ConfigModel):

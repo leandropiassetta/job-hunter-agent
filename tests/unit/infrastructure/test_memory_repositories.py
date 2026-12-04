@@ -280,6 +280,10 @@ def test_catalog_current_projection_must_match_its_observation(
                 }
             )
         )
+    with pytest.raises(CatalogConflictError, match="requires open confirmation"):
+        repository.save_posting(
+            posting.model_copy(update={"last_observed_at": reference_time + timedelta(minutes=1)})
+        )
 
 
 def test_opportunity_groups_channels_without_deleting_postings(

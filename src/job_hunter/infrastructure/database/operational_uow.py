@@ -16,6 +16,7 @@ from job_hunter.application.operational_repositories import (
     PublicSourceCacheRepository,
     SourceSyncAttemptRepository,
     SourceSyncJobRepository,
+    SourceSyncRetainedBatchRepository,
 )
 from job_hunter.application.operational_uow import OperationalUnitOfWork
 from job_hunter.infrastructure.database.matching_operational_repository import (
@@ -27,6 +28,7 @@ from job_hunter.infrastructure.database.operational_repository import (
     SqlAlchemyPublicSourceCacheRepository,
     SqlAlchemySourceSyncAttemptRepository,
     SqlAlchemySourceSyncJobRepository,
+    SqlAlchemySourceSyncRetainedBatchRepository,
 )
 
 
@@ -35,6 +37,7 @@ class SqlAlchemyOperationalUnitOfWork:
     attempts: SourceSyncAttemptRepository
     states: OperationalSourceSyncStateRepository
     cache: PublicSourceCacheRepository
+    retained_batches: SourceSyncRetainedBatchRepository
     match_jobs: MatchReevaluationJobRepository
     match_attempts: MatchReevaluationAttemptRepository
 
@@ -49,6 +52,7 @@ class SqlAlchemyOperationalUnitOfWork:
         self.attempts = SqlAlchemySourceSyncAttemptRepository(self._session)
         self.states = SqlAlchemyOperationalSourceSyncStateRepository(self._session)
         self.cache = SqlAlchemyPublicSourceCacheRepository(self._session)
+        self.retained_batches = SqlAlchemySourceSyncRetainedBatchRepository(self._session)
         self.match_jobs = SqlAlchemyMatchReevaluationJobRepository(self._session)
         self.match_attempts = SqlAlchemyMatchReevaluationAttemptRepository(self._session)
         self._committed = False

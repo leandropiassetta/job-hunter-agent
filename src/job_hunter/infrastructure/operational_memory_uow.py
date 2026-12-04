@@ -16,9 +16,13 @@ from job_hunter.application.operational_repositories import (
     PublicSourceCacheRepository,
     SourceSyncAttemptRepository,
     SourceSyncJobRepository,
+    SourceSyncRetainedBatchRepository,
 )
 from job_hunter.application.operational_uow import OperationalUnitOfWork
-from job_hunter.application.public_sources import PublicSourceBatchCacheEntry
+from job_hunter.application.public_sources import (
+    PublicSourceBatchCacheEntry,
+    RetainedSourceBatch,
+)
 from job_hunter.domain.catalog import SourceSyncState
 from job_hunter.domain.matching_operations import (
     MatchReevaluationAttempt,
@@ -34,6 +38,7 @@ class _OperationalMemoryStore:
         self.attempts: dict[UUID, SourceSyncAttempt] = {}
         self.states: dict[str, SourceSyncState] = {}
         self.cache_entries: dict[str, PublicSourceBatchCacheEntry] = {}
+        self.retained_batches: dict[UUID, RetainedSourceBatch] = {}
         self.match_jobs: dict[UUID, MatchReevaluationJob] = {}
         self.match_job_ids_by_key: dict[str, UUID] = {}
         self.match_attempts: dict[UUID, MatchReevaluationAttempt] = {}
@@ -47,6 +52,7 @@ class _OperationalMemoryStore:
         self.attempts = deepcopy(source.attempts)
         self.states = deepcopy(source.states)
         self.cache_entries = deepcopy(source.cache_entries)
+        self.retained_batches = deepcopy(source.retained_batches)
         self.match_jobs = deepcopy(source.match_jobs)
         self.match_job_ids_by_key = deepcopy(source.match_job_ids_by_key)
         self.match_attempts = deepcopy(source.match_attempts)
@@ -211,6 +217,23 @@ class InMemoryPublicSourceCacheRepository:
         return len(keys)
 
 
+class InMemorySourceSyncRetainedBatchRepository:
+    def __init__(self, store: _OperationalMemoryStore) -> None:
+        self._store = store
+
+    def save(self, entry: RetainedSourceBatch) -> None:
+        if entry.job_id not in self._store.jobs:
+            raise OperationalConflictError("retained batch requires an existing job")
+        self._store.retained_batches[entry.job_id] = entry.model_copy(deep=True)
+
+    def get(self, job_id: UUID) -> RetainedSourceBatch | None:
+        entry = self._store.retained_batches.get(job_id)
+        return entry.model_copy(deep=True) if entry is not None else None
+
+    def delete(self, job_id: UUID) -> None:
+        self._store.retained_batches.pop(job_id, None)
+
+
 class InMemoryMatchReevaluationJobRepository:
     def __init__(self, store: _OperationalMemoryStore) -> None:
         self._store = store
@@ -247,6 +270,14 @@ class InMemoryMatchReevaluationJobRepository:
 
     def get_for_update(self, job_id: UUID) -> MatchReevaluationJob | None:
         return self.get(job_id)
+
+    def list_all(self) -> list[MatchReevaluationJob]:
+        """Inspection helper for tests and local development."""
+
+        return [
+            job.model_copy(deep=True)
+            for job in sorted(self._store.match_jobs.values(), key=lambda item: item.created_at)
+        ]
 
     def get_by_idempotency_key(
         self,
@@ -368,6 +399,7 @@ class InMemoryOperationalUnitOfWork:
     attempts: SourceSyncAttemptRepository
     states: OperationalSourceSyncStateRepository
     cache: PublicSourceCacheRepository
+    retained_batches: SourceSyncRetainedBatchRepository
     match_jobs: MatchReevaluationJobRepository
     match_attempts: MatchReevaluationAttemptRepository
 
@@ -411,6 +443,7 @@ class InMemoryOperationalUnitOfWork:
         self.attempts = InMemorySourceSyncAttemptRepository(self._working_store)
         self.states = InMemoryOperationalSourceSyncStateRepository(self._working_store)
         self.cache = InMemoryPublicSourceCacheRepository(self._working_store)
+        self.retained_batches = InMemorySourceSyncRetainedBatchRepository(self._working_store)
         self.match_jobs = InMemoryMatchReevaluationJobRepository(self._working_store)
         self.match_attempts = InMemoryMatchReevaluationAttemptRepository(self._working_store)
 
@@ -429,6 +462,10 @@ class InMemoryOperationalUnitOfWorkFactory:
     @property
     def attempts(self) -> InMemorySourceSyncAttemptRepository:
         return InMemorySourceSyncAttemptRepository(self._store)
+
+    @property
+    def retained_batches(self) -> InMemorySourceSyncRetainedBatchRepository:
+        return InMemorySourceSyncRetainedBatchRepository(self._store)
 
     @property
     def matching_jobs(self) -> InMemoryMatchReevaluationJobRepository:

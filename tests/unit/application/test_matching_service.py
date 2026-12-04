@@ -191,7 +191,7 @@ def test_backend_job_with_another_stack_remains_eligible(
     assert result.evaluation.recommendation is not MatchRecommendation.NOT_RECOMMENDED
     assert result.evaluation.recommended_despite_stack_difference
     assert any(
-        reason.rule_id == "gap.detected-stack-unproven"
+        reason.rule_id == "gap.required-technology-unproven"
         for reason in result.evaluation.score_reasons
     )
     assert any(

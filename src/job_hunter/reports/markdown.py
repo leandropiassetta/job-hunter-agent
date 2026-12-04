@@ -72,10 +72,7 @@ def render_markdown_report(
                     f"{job.published_at.isoformat() if job.published_at else 'desconhecida'}"
                 ),
                 f"- Prioridade: **{score.priority_score:.2f}/100**",
-                (
-                    "- Potencial de entrevista: "
-                    f"**{score.interview_potential_heuristic:.2f}/100 (heuristica)**"
-                ),
+                "- Potencial de entrevista: " + _interview_indicator(score),
                 f"- Recomendacao: **{score.recommendation.value}**",
                 (
                     "- Recomendada apesar de stack diferente: "
@@ -175,3 +172,10 @@ def _salary_text(reference: SalaryReference) -> str:
         f"`{reference.reference_type.value}`: {_money(salary.minimum)} a "
         f"{_money(salary.maximum)} ({', '.join(context)})"
     )
+
+
+def _interview_indicator(score: ScoreEvaluation) -> str:
+    # ADR-0026: the score is never presented as an interview probability.
+    if score.interview_potential_heuristic is None:
+        return "nao estimado"
+    return f"**{score.interview_potential_heuristic:.2f}/100 (heuristica)**"

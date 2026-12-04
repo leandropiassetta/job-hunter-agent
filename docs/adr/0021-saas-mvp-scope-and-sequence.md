@@ -1,6 +1,7 @@
 # ADR-0021: Escopo e sequencia do MVP SaaS
 
 - Status: Aceito
+- Complementado por: ADR-0023 (upload de curriculo, sequencia 10B2 e 10B3, entregas de valor)
 - Data: 2026-11-27
 - Complementa: ADR-0020
 

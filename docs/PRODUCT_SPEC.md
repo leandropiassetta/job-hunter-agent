@@ -18,10 +18,12 @@ O sistema sera construido como monolito modular por fluxos verticais. Cada incre
 
 Mocks, repositorios em memoria e adaptadores locais continuarao validos para teste e desenvolvimento, mas nao serao tratados como estado operacional de producao. A sequencia aprovada e seus criterios estao em `docs/ROADMAP.md`; as decisoes permanentes estao em `docs/adr/`.
 
-## 2. Estado desta entrega
+## 2. Capacidades implementadas
 
-O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas
-1 a 8. A revisao arquitetural esta formalizada em ADRs:
+Esta secao descreve capacidades do produto, sem acompanhar etapas. O estado, a
+sequencia e as entregas de cada etapa ficam somente em [ROADMAP.md](ROADMAP.md);
+as decisoes arquiteturais estao em `docs/adr/`. O codigo executavel oferece,
+entre outras:
 
 - modelos e invariantes Pydantic;
 - perfil e regras carregados de TOML;
@@ -76,18 +78,13 @@ O codigo executavel implementa a Fase 2, os Incrementos 3.1 e 3.2 e as Etapas
 - revalidacao concorrente das dependencias antes de criar uma avaliacao;
 - testes unitarios, de integracao e de contrato.
 
-A Etapa 10 (MVP SaaS, ADR-0021) esta em andamento, comecando pela 10A. O aceite
-local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou modelos de IA. Ainda nao
-fazem parte desta entrega:
-
-- deduplicacao heuristica entre fontes;
-- fontes reais adicionais;
-- heartbeat de jobs, revalidacao HTTP do cache, metricas e alertas;
-- matching inicial automatico para novas oportunidades;
-- Playwright e navegacao por IA;
-- preenchimento ou envio de candidaturas.
-
-Esses componentes continuam dependentes de autorizacao explicita para um novo incremento.
+O aceite local (10E) continua obrigatorio antes de escolher hospedagem, IdP ou
+modelos de IA. Capacidades futuras, como deduplicacao heuristica entre fontes,
+fontes reais adicionais, heartbeat de jobs, revalidacao HTTP do cache, metricas
+e alertas, matching inicial automatico para novas oportunidades, Playwright,
+navegacao por IA e preenchimento ou envio de candidaturas, seguem a sequencia,
+os criterios e os gates do ROADMAP e dependem de autorizacao explicita para um
+novo incremento.
 
 ## 3. Objetivos funcionais futuros
 
@@ -105,7 +102,8 @@ Esses componentes continuam dependentes de autorizacao explicita para um novo in
 12. Monitorar fontes com agenda, estado de sincronizacao e cache configuraveis.
 13. Aprender com sucessos e falhas de navegacao sem autoalterar politicas persistentes.
 14. Coletar feedback para calibrar futuramente a probabilidade de entrevista.
-15. Apoiar candidaturas de forma controlada somente em fases posteriores.
+15. Apoiar candidaturas de forma controlada somente em fases posteriores: submissao apenas por autorizacao especifica vinculada ao payload exato e revalidada imediatamente antes do envio; envio incerto nunca e repetido; a execucao para e devolve ao usuario diante de CAPTCHA, MFA, login ou outro controle de acesso, que nunca e contornado (ADR-0023, D8 e D9).
+16. Receber curriculo em PDF ou DOCX com extracao local e confirmacao pelo usuario antes de criar uma versao (ADR-0023, D6).
 
 ### 3.1 Modelo SaaS central e multiusuario
 
@@ -240,15 +238,16 @@ Credenciais, cookies e cabecalhos sensiveis nunca fazem parte da chave ou do con
 
 ### 3.5 Navegacao adaptativa por IA
 
-Quando nao houver API ou feed oficial permitido, o sistema deve priorizar navegacao generica assistida por IA para interpretar interfaces graficas e semanticas de paginas publicas autorizadas. O navegador sera executado por Playwright sob uma politica deterministica. Um conector dedicado sera proposto quando trouxer ganho demonstravel de estabilidade, desempenho, confiabilidade, volume, custo ou reutilizacao.
+Quando nao houver API ou feed oficial permitido, o sistema deve preferir extracao deterministica e recipes validadas; a navegacao assistida por IA interpreta interfaces de paginas publicas autorizadas somente quando essas opcoes nao bastarem. O navegador sera executado por Playwright sob uma politica deterministica. Um conector dedicado sera proposto quando trouxer ganho demonstravel de estabilidade, desempenho, confiabilidade, volume, custo ou reutilizacao.
 
-A selecao da estrategia de acesso deve considerar, nesta ordem:
+A selecao da estrategia de acesso deve considerar, nesta ordem (ADR-0023, D2):
 
-1. API oficial ou feed publico permitido.
-2. Navegacao generica por IA em pagina publica permitida.
-3. Conector generico de ATS ou plataforma ja existente.
-4. Novo conector dedicado quando os beneficios justificarem manutencao adicional.
-5. Importacao manual quando nenhuma opcao automatica for segura ou permitida.
+1. API oficial ou feed publico permitido, inclusive conector generico de ATS ja existente.
+2. Extracao deterministica de dados estruturados ou HTML permitido.
+3. Recipe de navegacao validada por replay.
+4. Exploracao por IA em pagina publica permitida, com orcamento.
+5. Novo conector dedicado quando os beneficios justificarem manutencao adicional.
+6. Importacao manual quando nenhuma opcao automatica for segura ou permitida.
 
 A IA podera adaptar-se durante uma sessao a pequenas mudancas, como reorganizacao visual, rotulo alterado, seletor ausente ou paginacao equivalente. Essa adaptacao deve permanecer dentro de uma politica de leitura de baixo risco e validar o resultado por invariantes, como identidade da vaga, dominio esperado e presenca dos campos essenciais.
 
@@ -433,7 +432,7 @@ O produto deve manter tres referencias independentes:
 
 Nenhuma dessas referencias substitui outra. Divergencia ou ausencia salarial nao elimina automaticamente uma vaga.
 
-Estimativas do Glassdoor poderao ser usadas futuramente quando forem acessiveis de forma permitida. O sistema nao deve raspar areas protegidas nem apresentar estimativas como valores oferecidos pela empresa.
+Estimativas de mercado vem somente de fontes permitidas, com proveniencia, moeda, periodo, regime, localidade, data, confianca e incerteza explicitas, e nao bloqueiam o MVP (ADR-0023, D12). O sistema nunca usa coleta protegida, nao deve raspar areas protegidas nem apresentar estimativas como valores oferecidos pela empresa.
 
 Antes de usar pretensoes em formularios, a regra local deve definir pelo menos senioridade, moeda, periodicidade, regime de contratacao e se o valor e bruto ou liquido. Uma resposta sem contexto equivalente exige revisao humana.
 
@@ -477,7 +476,7 @@ O relacionamento inicial entre usuario e oportunidade usara:
 - `INTERESTED`;
 - `IGNORED`.
 
-Uma candidatura manual registrada criara uma `Application` minima com usuario, oportunidade, publicacao utilizada, canal e instante. A interface podera apresentar `APPLIED` como projecao derivada. Nao sera criada agora uma maquina de entrevistas, rejeicoes, propostas ou etapas seletivas.
+Uma candidatura manual registrada criara uma `Application` minima com usuario, oportunidade, publicacao utilizada, canal e instante. A interface podera apresentar `APPLIED` como projecao derivada. Nao sera criada uma maquina de entrevistas, rejeicoes, propostas ou etapas seletivas; o acompanhamento manual simplificado de processos e entregue apos o aceite local (10E) e antes do lancamento comercial amplo (ADR-0023, D5).
 
 Todas as mudancas persistentes devem ser auditaveis e nunca apagar o historico anterior.
 

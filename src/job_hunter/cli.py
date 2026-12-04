@@ -3,7 +3,9 @@
 import asyncio
 import json
 import os
+import signal
 import socket
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -15,6 +17,7 @@ import uvicorn
 from job_hunter.api import create_app
 from job_hunter.api.settings import ApiSettings, AuthenticationMode
 from job_hunter.application.catalog import CatalogService
+from job_hunter.application.feed_worker import FeedCycleResult, FeedWorkerLoop
 from job_hunter.application.identity import BindExternalIdentityCommand, IdentityService
 from job_hunter.application.identity_errors import IdentityError
 from job_hunter.application.matching import (
@@ -49,6 +52,7 @@ from job_hunter.config.environment import environment_value
 from job_hunter.config.loader import (
     load_business_rules,
     load_candidate_profile,
+    load_feed_worker_config,
     load_matching_operations,
     load_source_registry,
 )
@@ -67,6 +71,10 @@ from job_hunter.infrastructure.deployment_preflight import (
     DeploymentPreflightError,
     PrivateDeploymentPreflightCommand,
     PrivateDeploymentPreflightVerifier,
+)
+from job_hunter.infrastructure.feed_runtime import (
+    build_feed_cycle_runner,
+    configured_feed_sources,
 )
 from job_hunter.infrastructure.greenhouse_runtime import build_greenhouse_runtime
 from job_hunter.infrastructure.local_greenhouse_source import load_local_greenhouse_source
@@ -442,6 +450,20 @@ def preflight_private_deployment(
     )
 
 
+@app.command("export-openapi")
+def export_openapi(
+    output: Annotated[
+        Path,
+        typer.Option("--output", help="File that receives the OpenAPI document."),
+    ] = Path("frontend/openapi.json"),
+) -> None:
+    """Write the OpenAPI document used to generate the dashboard contracts."""
+    from job_hunter.api.openapi_export import render_openapi
+
+    output.write_text(render_openapi(), encoding="ascii")
+    typer.echo(f"OpenAPI written to {output}")
+
+
 @app.command("serve")
 def serve(
     port: Annotated[
@@ -514,15 +536,16 @@ def sync_greenhouse(
     typer.echo(f"Created: {result.created_count}")
     typer.echo(f"Updated: {result.updated_count}")
     typer.echo(f"Unchanged: {result.unchanged_count}")
-    typer.echo(f"Errors: {len(result.errors)}")
+    typer.echo(f"Absent: {result.absent_count}")
+    typer.echo(f"Errors: {len(result.all_errors)}")
     typer.echo(f"Response SHA-256: {result.response_sha256}")
-    for collection_error in result.errors:
+    for collection_error in result.all_errors:
         identity = collection_error.original_id or "unknown"
         typer.echo(
             f"Error [{identity}/{collection_error.code}]: {collection_error.message}",
             err=True,
         )
-    if result.errors:
+    if result.all_errors:
         raise typer.Exit(code=2)
 
 
@@ -748,6 +771,94 @@ def run_matching_worker(
     )
     if result.status is MatchingWorkerRunStatus.FAILED:
         raise typer.Exit(code=1)
+
+
+@app.command("run-feed-worker")
+def run_feed_worker(
+    feed_path: Annotated[
+        Path,
+        typer.Option(
+            "--feed",
+            envvar="JOB_HUNTER_FEED_WORKER_PATH",
+            help="Validated feed worker settings TOML listing approved sources.",
+        ),
+    ] = Path("config/local/feed_worker.toml"),
+    allowed_root: Annotated[
+        Path,
+        typer.Option(
+            "--allowed-root",
+            help="Directory boundary for local source configuration.",
+        ),
+    ] = Path("config/local"),
+    rules_path: Annotated[
+        Path,
+        typer.Option("--rules", help="Validated deterministic business-rules TOML."),
+    ] = Path("config/business_rules.example.toml"),
+    operations_path: Annotated[
+        Path,
+        typer.Option(
+            "--operations",
+            envvar="JOB_HUNTER_MATCHING_OPERATIONS_PATH",
+            help="Validated matching worker settings TOML.",
+        ),
+    ] = Path("config/matching_operations.example.toml"),
+    worker_id: Annotated[
+        str | None,
+        typer.Option("--worker-id", help="Stable identity for this worker process."),
+    ] = None,
+    max_cycles: Annotated[
+        int | None,
+        typer.Option("--max-cycles", min=1, help="Stop after this many cycles."),
+    ] = None,
+) -> None:
+    """Synchronize approved sources and match every user until stopped (ADR-0027)."""
+
+    database_url = _required_database_url()
+    config = load_feed_worker_config(feed_path)
+    rules = load_business_rules(rules_path)
+    matching_operations = load_matching_operations(operations_path)
+    effective_worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
+    stop_event = threading.Event()
+
+    def request_stop(signum: int, _frame: object) -> None:
+        _emit_operational_event("feed_worker_stop_requested", signal=signum)
+        stop_event.set()
+
+    previous_handlers = {
+        signum: signal.signal(signum, request_stop) for signum in (signal.SIGTERM, signal.SIGINT)
+    }
+    engine = create_database_engine(database_url)
+    try:
+        runner = build_feed_cycle_runner(
+            engine,
+            config=config,
+            rules=rules,
+            matching_operations=matching_operations,
+            sources=configured_feed_sources(config, allowed_root=allowed_root),
+            worker_id=effective_worker_id,
+            should_stop=stop_event.is_set,
+        )
+        _emit_operational_event(
+            "feed_worker_started",
+            schema_version=config.schema_version,
+            worker_id=effective_worker_id,
+        )
+        cycles = FeedWorkerLoop(
+            runner,
+            interval_seconds=config.cycle_interval_seconds,
+            stop_event=stop_event,
+            max_cycles=max_cycles,
+            on_cycle=_emit_feed_cycle,
+        ).run()
+    finally:
+        engine.dispose()
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
+    _emit_operational_event("feed_worker_stopped", cycles=cycles)
+
+
+def _emit_feed_cycle(result: FeedCycleResult) -> None:
+    _emit_operational_event("feed_cycle_completed", **result.model_dump(mode="json"))
 
 
 if __name__ == "__main__":

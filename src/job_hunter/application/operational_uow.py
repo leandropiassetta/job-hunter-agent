@@ -10,6 +10,7 @@ from job_hunter.application.operational_repositories import (
     PublicSourceCacheRepository,
     SourceSyncAttemptRepository,
     SourceSyncJobRepository,
+    SourceSyncRetainedBatchRepository,
 )
 
 
@@ -18,6 +19,7 @@ class OperationalUnitOfWork(Protocol):
     attempts: SourceSyncAttemptRepository
     states: OperationalSourceSyncStateRepository
     cache: PublicSourceCacheRepository
+    retained_batches: SourceSyncRetainedBatchRepository
     match_jobs: MatchReevaluationJobRepository
     match_attempts: MatchReevaluationAttemptRepository
 

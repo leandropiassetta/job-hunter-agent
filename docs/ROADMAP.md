@@ -21,6 +21,83 @@ Antes de iniciar uma etapa, sua revisao deve responder:
 
 Isolamento por `user_id`, idempotencia, proveniencia, auditoria, privacidade, retencao e expurgo sao requisitos transversais. Nao serao adiados para uma fase final de robustez.
 
+## Execucao atual
+
+Este e o unico lugar que registra a etapa vigente e a proxima acao. O protocolo
+de execucao e revisao esta em [ENGINEERING_WORKFLOW.md](ENGINEERING_WORKFLOW.md).
+
+- Etapa de produto vigente: Etapa 10 (MVP SaaS, ADR-0021). A 10A, a 10B, a
+  10B2, a 10B3, a 10C e a 10D estao concluidas; a 10E esta em andamento
+  (piloto local desde 2026-12-02, Missao 21) e pausada por uma intervencao
+  pontual de UI/UX decorrente do uso real. A intervencao nao muda a sequencia
+  do produto; a 10E e retomada em seguida (ver Etapa 10E).
+- Registro ativo:
+  [work/2026-12-04-ux-22c-dashboard-reads.md](work/2026-12-04-ux-22c-dashboard-reads.md)
+  (22C); contexto da intervencao e ponto de interrupcao da 10E em
+  [work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md); ultimo
+  incremento concluido:
+  [work/2026-12-03-ux-22b-onboarding-explanations.md](work/2026-12-03-ux-22b-onboarding-explanations.md)
+  (22B).
+- Lote vigente (secao 14 do workflow), autorizado pelo Product Owner em
+  2026-11-30 (Missao 20), com push e CI autorizados para cada incremento
+  aprovado, ate 4 chamadas por incremento e 24 no total (ampliado pelo Product
+  Owner em 2026-11-30 para 10 chamadas na 20B e 30 no total e em 2026-12-02
+  para 11 na 20B e 31 no total, para 5 na 20C e 32 no total e para 8 na 20D
+  e 36 no total e para 5 na 20E e 37 no total e para 7 na 20F e 40 no total), em ordem: 20A
+  reconciliacao normativa; 20B API JSON e SPA (10B); 20C upload de curriculo;
+  20D calibracao do matching; 20E feed automatico (10C); 20F Lever, Ashby e
+  registro curado (10D). Termina no gate humano da 10E. Nao autoriza merge,
+  deploy, cobranca, infraestrutura, IA externa com dados pessoais nem envio real
+  de candidaturas.
+- Proxima acao: 22C em revisao do delta pelo Codex (chamada 5 de 5, a ultima; a chamada 4 reabriu o teste do F22C-005; a chamada 3 falhou por limite de uso da conta do Codex; contrato
+  novo da API, somente leitura). A 22A e a 22B estao concluidas (aprovadas,
+  publicadas, CI verde; a 22B aprovada na chamada 5 de 6). A 22A e a 22B
+  ([plano](superpowers/plans/2026-12-03-ux-onboarding-dashboard.md)),
+  autorizadas pelo Product Owner em 2026-12-03 (Missao 22) com rascunho somente
+  em memoria, ate 3 chamadas ao Codex na 22A e ate 4 na 22B (ampliado pelo
+  Product Owner em 2026-12-03 para 5, repondo a chamada perdida, e para 6
+  depois da falha por limite de uso), push e CI apos
+  `APPROVED`. Em 2026-12-03, depois da 22A, o Product Owner autorizou uma
+  consulta unica ao IBGE para o catalogo local de UFs e municipios e a 22C
+  depois da 22B aprovada e com CI verde, com o orcamento do plano (ate 4
+  chamadas, ampliado pelo Product Owner em 2026-12-04 para 5 depois da falha
+  por limite de uso). Depois da 22C aprovada, publicada e com CI verde, retomar a 10E
+  pelo roteiro
+  "Retomada apos a intervencao de UI/UX". O lote da Missao 20 terminou; a
+  Missao 21 nao autoriza incrementos funcionais novos nem ultrapassa o gate
+  humano da 10E.
+- Pendencia menor: F20D-008 (`DEFERRED`) do incremento
+  [work/2026-12-02-matching-calibration.md](work/2026-12-02-matching-calibration.md):
+  separar score absoluto e ajuste em `ScoreReason.impact` na proxima revisao
+  do contrato de motivos do scorer, com nova revisao da politica.
+- Pendencia menor: DOC-001 (`DEFERRED`) do incremento
+  [work/2026-11-30-codex-review-integration.md](work/2026-11-30-codex-review-integration.md),
+  a corrigir no proximo incremento que alterar `src/codex_review/` ou seu
+  plano, com revisao propria.
+
+Proximas acoes planejadas de engenharia. Elas nao alteram a sequencia do
+produto e cada uma inicia por autorizacao do Product Owner:
+
+1. revisao retrospectiva do scoring da 10A pelo Codex, com alvo principal
+   `6aeb6f6..7eae9f1` (concluida: SCORE-001 e SCORE-002);
+2. correcao dos problemas confirmados (concluida: analisador estrutural unico,
+   `deterministic-scorer-4`, publicado com CI verde);
+3. validacao funcional do matching (concluida no lote da Missao 19, 19A, com dados ficticios; validacao com dados reais pendente da 10E);
+4. reconciliacao formal (preparacao no lote da Missao 19, 19B) de
+   [JOB_HUNTER_ARCHITECTURE_V2_PLAN.md](JOB_HUNTER_ARCHITECTURE_V2_PLAN.md) com
+   ADRs e roadmap. Ate essa reconciliacao, o plano V2 e uma proposta e nao
+   altera a sequencia aprovada.
+5. execucao autonoma prolongada da engenharia multiagente (evolucao
+   obrigatoria, requisito do Product Owner de 2026-11-30): protecao contra
+   suspensao durante todo o ciclo da missao e liberada ao fim, prazo e duracao
+   das chamadas tambem por relogio de parede, registro de PIDs, deteccao de
+   interrupcoes e retomada sem duplicar chamadas; avaliar infraestrutura remota
+   persistente para operar com o Mac suspenso, fechado ou desligado, sem
+   provisionar recurso externo antes de ADR e aprovacao humana (ADR-0020).
+   Ate la, a regra operacional de `AGENTS.md` e a secao 15 do workflow valem
+   para cada missao; as evolucoes da ferramenta ficam para o incremento que a
+   alterar, junto com DOC-001.
+
 ## Fundacao concluida
 
 ### Fase 1 - Definicao e estrutura
@@ -622,12 +699,33 @@ Gate obrigatorio antes de retomar qualquer liberacao externa:
 
 ### Etapa 10 - MVP SaaS
 
-**Status:** em andamento (ADR-0021).
+**Status:** em andamento (ADR-0021, complementado pelo ADR-0023).
 
 Transforma o MVP pessoal em um MVP SaaS publico para vagas de engenharia de
 software no Brasil, com cadastro aberto, custo alvo de ate US$ 15 por mes e
 as Etapas 10E e 10G como gates humanos. Nenhuma conta externa e criada antes da
 aprovacao da 10G.
+
+Sequencia (ADR-0023, D1): 10A, 10B, 10B2, 10B3, 10C, 10D, 10E, acompanhamento
+manual (D5), 10F, 10G; validacao manual autorizada pode ser antecipada. A descoberta real de fontes (D11) segue 10D e depende de
+ADR propria.
+
+Entregas de valor (ADR-0023): rotulos sobre estas etapas, cada uma em um unico
+rotulo, sem criar etapas novas.
+
+| Rotulo | Etapas |
+|---|---|
+| Discovery | 10B, 10B2, 10B3, 10C, 10D, 10E, 10F, 10G, descoberta real de fontes, acompanhamento manual |
+| Intelligence | Etapa 11, estimativa de mercado salarial |
+| Agent | Etapa 12, navegador remoto, Etapa 13, Etapa 14 |
+| Pro | Live View, monetizacao |
+
+Beta e lancamento (ADR-0023): beta experimental local apos 10E, somente em
+loopback e sem cobranca; beta hospedado com convidados somente apos 10F e ADR de
+infraestrutura com aprovacao especifica de alternativa, provedor e custos, sem
+cobranca;
+lancamento comercial amplo apos 10G, acompanhamento manual, decisao de preco
+apoiada na pesquisa comercial (D10) e aprovacao especifica de pagamentos.
 
 #### Etapa 10A - Scoring v2
 
@@ -644,24 +742,32 @@ Criterios de aceite:
 
 Entregue:
 
-- politica de scoring revisao 2 e algoritmo `deterministic-scorer-2`;
+- politica de scoring revisao 3 e algoritmo `deterministic-scorer-3`, depois substituido pelo `deterministic-scorer-4` (correcao de SCORE-001 e SCORE-002);
 - grupos de localidade como catalogo versionado (14 regioes), escolhidos por
   usuario, com UF e pais ausentes tratados como desconhecidos;
-- aliases de tecnologia sem ambiguidade, com termos sensiveis a caixa;
+- aliases de tecnologia sensiveis a caixa e tratamento de negacoes e opcionais
+  em formatos reconhecidos;
 - titulos de cargo em portugues, sinais `title_only` e `excluded_terms`;
-- preferencias de cargo, tecnologia e senioridade por usuario, nao eliminatorias;
+- preferencias de cargo, tecnologia, senioridade, contrato e salario comparavel,
+  nao eliminatorias; cargos desejados ficam separados da evidencia curricular;
 - data de publicacao desconhecida com nota neutra configuravel;
 - interpretacao conservadora da localidade do Greenhouse.
 
 Limitacoes conhecidas:
 
-- "go" em minuscula nao e detectado como tecnologia e "Go beyond" ainda e;
+- "go" em minuscula nao e detectado como tecnologia; requisitos em texto livre
+  fora dos formatos reconhecidos precisam de revisao;
 - `default_country_code` por fonte esta adiado, por falta de proveniencia por campo;
-- a lista de cidades cobre regioes selecionadas, nao todo o Brasil.
+- a lista de cidades cobre regioes selecionadas, nao todo o Brasil;
+- (algoritmo 4) cabecalhos da descricao nao se propagam entre linhas, porque a
+  conversao HTML do Greenhouse separa cada elemento, inclusive negrito inline;
+  um cabecalho desconhecido sem `:` em requisitos estruturados mantem o modo
+  anterior; um qualificador positivo separado da lista fica ambiguo e nao gera
+  requisito.
 
 #### Etapa 10B - API JSON e SPA
 
-**Status:** planejada.
+**Status:** concluida (20B, publicada com CI verde em `ac9dc6d`).
 
 Escopo: API JSON autenticada e SPA React + TypeScript + Vite servida pelo
 FastAPI na mesma origem, com formulario de perfil por texto de curriculo colado
@@ -673,9 +779,51 @@ Criterios de aceite:
 - toda operacao privada deriva `user_id` do principal autenticado;
 - nao ha servidor Node em producao.
 
+Backlog do dashboard (limitacoes conhecidas da 10B, fora do escopo atual e
+sem etapa propria ate priorizacao do Product Owner):
+
+- edicao de formacao, de criterios obrigatorios, preferidos e de exclusao e da
+  pretensao salarial pelo formulario (hoje preservados como carregados);
+- visualizacao do historico de avaliacoes de uma oportunidade (hoje somente a
+  avaliacao vigente);
+- validacao do fluxo OIDC no navegador com IdP real (depende da 9C3b).
+
+#### Etapa 10B2 - Upload de curriculo
+
+**Status:** concluida (20C, ADR-0025, publicada com CI verde em `76ec342`).
+
+Escopo: upload PDF e DOCX com extracao local, sem IA externa, e confirmacao e
+correcao pelo usuario antes de criar uma `ResumeVersion`; exige ADR propria
+(biblioteca e licenca, limites de tamanho, tipo e recursos, privacidade e
+retencao) antes da implementacao.
+
+Criterios de aceite:
+
+- documentos invalidos, protegidos, maliciosos ou sem texto sao recusados com
+  seguranca;
+- nenhuma informacao profissional e inventada;
+- isolamento por `user_id`, retencao e versionamento preservados.
+
+#### Etapa 10B3 - Calibracao do matching
+
+**Status:** concluida (20D, ADR-0026, publicada com CI verde em `987a9bc`).
+
+Escopo: F19A-001 (estudo e interesse versus experiencia profissional), F19A-002
+(modalidade e localidade) e o restante de V2-01 da
+[proposta](superpowers/plans/2026-11-30-v2-reconciliation-proposal.md), com nova
+revisao da politica.
+
+Criterios de aceite:
+
+- aderencia direta distingue evidencia profissional, estudo e interesse;
+- campos da projecao somente com valor confirmado e consolidados por evidencia
+  entre publicacoes;
+- o score nao e apresentado como probabilidade de entrevista;
+- testes de sensibilidade e regressao; avaliacoes historicas preservadas.
+
 #### Etapa 10C - Feed automatico e worker continuo
 
-**Status:** planejada.
+**Status:** concluida (20E, ADR-0027, publicada com CI verde em `925723a`).
 
 Escopo: worker continuo que sincroniza as fontes e gera o feed ranqueado por
 usuario, com matching inicial automatico para novas oportunidades.
@@ -683,12 +831,14 @@ usuario, com matching inicial automatico para novas oportunidades.
 Criterios de aceite:
 
 - novas vagas aparecem no feed sem comando manual;
+- disponibilidade distingue confirmacao remota, cache e ausencia em listagem
+  completa e ordenada por fonte;
 - falha de uma fonte nao interrompe as demais;
 - o worker respeita cotas e limites por usuario.
 
 #### Etapa 10D - Lever, Ashby e registro curado de fontes
 
-**Status:** planejada.
+**Status:** concluida (20F, ADR-0028, publicada com CI verde em `f8f18f6`).
 
 Escopo: conectores Lever e Ashby e registro de fontes com lista curada e revisada
 de empresas, validando que o contrato nao depende da primeira plataforma e
@@ -704,16 +854,51 @@ Criterios de aceite:
 
 #### Etapa 10E - Aceite local
 
-**Status:** planejada (gate humano).
+**Status:** em andamento (gate humano). Piloto local iniciado em 2026-12-02
+(Missao 21) com 15 fontes aprovadas pelo Product Owner e feed continuo;
+pausado em 2026-12-03 antes do onboarding do perfil real por uma intervencao
+pontual de UI/UX (registro
+[work/2026-12-03-ux-onboarding-intervention.md](work/2026-12-03-ux-onboarding-intervention.md)).
+Banco, fontes, configuracoes, feed e metricas iniciais do piloto ficam
+preservados fora do Git.
 
 Escopo: o usuario valida o fluxo completo localmente com curriculo e vagas
 reais fora do Git, conforme `docs/LOCAL_MVP_ACCEPTANCE.md`.
 
 Criterios de aceite:
 
-- aceite explicito do usuario sobre o MVP local;
+- aceite explicito do usuario sobre o MVP local, incluindo comparacao da
+  descoberta automatica com a busca habitual;
 - historico preservado apos reinicio;
 - sem aceite, nao ha escolha de hospedagem, IdP ou modelos de IA.
+
+Retomada apos a intervencao de UI/UX (somente depois da implementacao
+aprovada, revisao pelo Codex, publicacao e CI verde):
+
+1. retomar a 10E no ponto registrado no registro ativo;
+2. validar o onboarding com o perfil real do usuario;
+3. confirmar o matching automatico das vagas pelo feed;
+4. executar o benchmark de relevancia do piloto;
+5. medir a descoberta continua de novas oportunidades;
+6. comparar os resultados com a busca habitual;
+7. identificar falsos positivos, falsos negativos e fontes ausentes;
+8. registrar feedback de relevancia como insumo para os futuros mecanismos de
+   aprendizado continuo (sem uso automatico);
+9. cumprir os criterios de aceite da 10E;
+10. retomar a sequencia normativa deste roadmap somente apos o aceite humano.
+
+Coleta periodica (10C) e reavaliacao deterministica (ADR-0012) nao sao
+aprendizado continuo: nao alteram regras, pesos nem estrategias a partir do
+uso.
+
+#### Acompanhamento manual de processos
+
+**Status:** planejada (ADR-0023, D5), apos 10E e antes do lancamento comercial
+amplo.
+
+Escopo: acompanhamento manual simplificado, com registro de retornos e
+entrevistas pelo usuario, sem inferencia automatica e sem maquina detalhada de
+etapas seletivas; entregue antes do lancamento comercial amplo.
 
 #### Etapa 10F - Endurecimento para cadastro aberto
 
@@ -742,7 +927,19 @@ Criterios de aceite:
 - backup e restauracao exercitados no ambiente publicado;
 - o fluxo completo funciona no ambiente publicado.
 
+#### Descoberta real de fontes
+
+**Status:** planejada (ADR-0023, D11), apos 10D.
+
+Escopo: descoberta permitida de novas fontes com propostas persistidas e
+revisadas; o provedor de busca e escolhido por cobertura, permissoes, licenca,
+qualidade e custo em ADR propria; descoberta nunca aprova fonte.
+
 ### Etapa 11 - Porta de IA em shadow mode
+
+Modelo e provedor escolhidos por benchmarks de qualidade, privacidade,
+orcamento e custo, somente apos 10E; a ADR desta etapa define orcamento, cache
+versionado e consentimento antes de enviar dados pessoais (ADR-0023, D7).
 
 Escopo:
 
@@ -778,6 +975,13 @@ Criterios de aceite:
 - memoria relevante influencia decisoes futuras de forma rastreavel;
 - retencao e expurgo respeitam dependencias e geram tombstones sem payload.
 
+### Navegador remoto
+
+**Status:** planejada (ADR-0023, D3), apos as medicoes da Etapa 12.
+
+Escopo: ADR com alternativa, custo e isolamento por usuario de um navegador
+remoto no backend; nenhum provedor antes da aprovacao especifica.
+
 ### Etapa 13 - Preparacao assistida de candidaturas
 
 Escopo:
@@ -793,7 +997,47 @@ Esta etapa nao envia formularios.
 
 ### Etapa 14 - Envio controlado futuro
 
-So sera considerado depois de evidencias operacionais, revisao de seguranca e autorizacao explicita. Devera respeitar termos, exigir confirmacao humana quando aplicavel, impedir respostas criticas nao validadas e manter trilha completa de cada acao.
+So sera considerado depois de evidencias operacionais, revisao de seguranca e autorizacao explicita, vinculada ao payload exato e revalidada antes do envio; envio incerto nunca e repetido, e CAPTCHA, MFA ou login nunca sao contornados (ADR-0023, D8 e D9). Devera respeitar termos, exigir confirmacao humana quando aplicavel, impedir respostas criticas nao validadas e manter trilha completa de cada acao.
+
+### Estimativa de mercado salarial
+
+**Status:** planejada (ADR-0023, D12), sem bloquear o MVP.
+
+Escopo: estimativas de fontes permitidas com proveniencia, moeda, periodo,
+regime, localidade, data, confianca e incerteza; independentes da pretensao e
+do salario anunciado; nunca coleta protegida.
+
+### Live View
+
+**Status:** evolucao posterior ao MVP (ADR-0023, D4), dependente do navegador
+remoto.
+
+### Monetizacao
+
+**Status:** planejada (ADR-0023, D10), apos evidencia de valor. A pesquisa
+comercial esta autorizada desde ja, sem cobranca e sem contato externo nao
+autorizado; pagamentos, contratacao e cobranca exigem aprovacao especifica.
+
+## Objetivos estrategicos preservados
+
+Objetivos de longo prazo do produto, mantidos durante o MVP e a intervencao de
+UI/UX. Cada um entra somente pela etapa indicada, com ADR, plano e aprovacao
+proprios; nenhum e antecipado.
+
+| Objetivo | Onde entra |
+|---|---|
+| Descoberta autonoma de fontes | Descoberta real de fontes (ADR-0023, D11); descoberta nunca aprova fonte |
+| Aprendizado operacional de estrategias de busca | Etapa 12 (memoria operacional versionada, validada por replay ou shadow mode) |
+| Aprendizado de relevancia profissional | Evolucao posterior (calibracao com dados reais), a partir do feedback registrado no piloto e de um feedback explicito por vaga (relevante, parcialmente relevante ou irrelevante, com motivos), separado de interesse e de resultado de candidatura; requisito futuro, sem aprendizado automatico |
+| Aprendizado com resultados de candidaturas | Acompanhamento manual de processos (D5) e Evolucao posterior |
+| Inteligencia semantica | Etapa 11 (porta de IA em shadow mode) |
+| Personalizacao de curriculos | Etapa 13, somente com fatos validados |
+| Navegacao inteligente | Etapa 12 e Navegador remoto |
+| Candidaturas assistidas | Etapas 13 e 14, com autorizacao especifica |
+
+Aprendizado continuo exige validacao e versionamento antes de influenciar
+decisoes e nunca altera regras persistentes sozinho (`AGENTS.md`, Fontes e
+automacao).
 
 ## Evolucao posterior
 

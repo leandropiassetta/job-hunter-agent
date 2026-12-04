@@ -41,6 +41,11 @@ OR
 class CatalogSourcePostingRecord(Base):
     __tablename__ = "catalog_source_postings"
     __table_args__ = (
+        CheckConstraint(
+            "duplicate_key IS NULL OR duplicate_key ~ '^[a-f0-9]{64}$'",
+            name="ck_catalog_posting_duplicate_key",
+        ),
+        Index("ix_catalog_posting_duplicate_key", "scope_key", "duplicate_key"),
         UniqueConstraint(
             "scope_key",
             "source_id",
@@ -111,6 +116,7 @@ class CatalogSourcePostingRecord(Base):
         nullable=True,
     )
     availability: Mapped[str] = mapped_column(String(32), nullable=False)
+    duplicate_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     current_observation_id: Mapped[UUID] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
         nullable=False,

@@ -13,3 +13,5 @@ config/local
 data
 reports/generated
 tests
+src/codex_review
+frontend

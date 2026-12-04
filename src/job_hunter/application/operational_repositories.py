@@ -5,7 +5,10 @@ from uuid import UUID
 
 from pydantic import AwareDatetime
 
-from job_hunter.application.public_sources import PublicSourceBatchCacheEntry
+from job_hunter.application.public_sources import (
+    PublicSourceBatchCacheEntry,
+    RetainedSourceBatch,
+)
 from job_hunter.domain.catalog import SourceSyncState
 from job_hunter.domain.matching_operations import (
     MatchReevaluationAttempt,
@@ -64,6 +67,14 @@ class PublicSourceCacheRepository(Protocol):
     def get(self, cache_key: str) -> PublicSourceBatchCacheEntry | None: ...
 
     def purge_expired(self, now: AwareDatetime, *, limit: int) -> int: ...
+
+
+class SourceSyncRetainedBatchRepository(Protocol):
+    def save(self, entry: RetainedSourceBatch) -> None: ...
+
+    def get(self, job_id: UUID) -> RetainedSourceBatch | None: ...
+
+    def delete(self, job_id: UUID) -> None: ...
 
 
 class MatchReevaluationJobRepository(Protocol):

@@ -67,3 +67,44 @@ reais:
   campo.
 - Manter grupos e pesos de cargo globais: rejeitada, porque sao preferencias de
   um so usuario.
+
+## Revisao 3 da politica
+
+- `deterministic-scorer-3` usa objetivos de cargo somente como preferencias.
+- Requisitos explicitos de tecnologia sem evidencia profissional aparecem como
+  lacunas proprias. Negacoes e opcionais em formatos reconhecidos nao contam
+  como requisitos. A analise continua limitada a sinais deterministicos.
+- A prioridade do usuario ajusta o bonus de cargo e tecnologia. Desacordos em
+  tipos de contrato comparaveis ou salario anunciado comparavel ajustam a
+  prioridade sem excluir a vaga.
+- O Greenhouse passa para `greenhouse-job-board-4` e reconhece pais em rotulos
+  explicitos de remoto Brasil. O scorer reconhece rotulos regionais configurados
+  e aplica as preferencias de remoto e revisao de localidade por usuario.
+- A revisao 2 permanece no historico. A configuracao local deve adotar uma
+  revisao inedita ao incorporar as regras novas.
+
+## Algoritmo 4 (escopo de requisitos)
+
+Corrige SCORE-001 e SCORE-002 da revisao retrospectiva
+([registro](../work/2026-11-30-scoring-retrospective-review.md)), conforme o
+[plano](../superpowers/plans/2026-11-30-scoring-requirement-scope.md).
+
+- Um classificador unico interpreta tecnologias, fundamentos e exigencia de
+  ingles. Cada ocorrencia e excluida (proibicao explicita), sem
+  obrigatoriedade, ambigua, opcional, mencionada ou obrigatoria; somente as
+  tres ultimas sao evidencia, e somente mencao e obrigatoriedade indicam a
+  stack. Um qualificador positivo separado da lista (`Python, required`) torna
+  a ocorrencia ambigua, que nunca e evidencia nem e promovida.
+- Qualificadores alcancam a lista coordenada que abrem ou fecham, nunca outra
+  oracao; o qualificador junto ao termo prevalece sobre o herdado. Em
+  requisitos estruturados, um item de cabecalho define o padrao dos itens
+  seguintes, e cabecalhos neutros conhecidos restauram o padrao obrigatorio.
+- Cada oracao e lida uma unica vez em uma estrutura de segmentos,
+  separadores e qualificadores, a unica interpretacao da lista; o alcance e
+  ilimitado e o custo e linear, sem janela nem limite de itens.
+- O vocabulario de qualificadores e parte do algoritmo, nao regra configuravel:
+  o algoritmo passa a `deterministic-scorer-4` e a politica permanece na
+  revisao 3. A invalidacao por `ALGORITHM_CHANGED` (ADR-0012) reavalia os
+  matches em avaliacoes novas, preservando o historico.
+- Penalizar quem possui uma tecnologia proibida exigiria regra de politica nova
+  e nao faz parte desta decisao.

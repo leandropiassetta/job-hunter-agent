@@ -44,8 +44,9 @@ docker push registry.example/job-hunter-agent:"$(git rev-parse HEAD)"
 Resolva a imagem publicada para `registry/repository@sha256:...` e use esse
 valor em `JOB_HUNTER_IMAGE`. Uma tag isolada nao e uma referencia de release.
 A base Python esta fixada por digest e o fechamento de dependencias de producao
-esta em `deploy/requirements.lock`. Os pacotes ainda nao possuem hashes; isso e
-um endurecimento posterior, nao uma garantia atual.
+esta em `deploy/requirements.lock`, o mesmo usado pelo CI e pelo ambiente de
+desenvolvimento. Os pacotes ainda nao possuem hashes; isso e um endurecimento
+posterior, nao uma garantia atual.
 
 ## Configurar
 

@@ -21,10 +21,11 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from pydantic import SecretStr
+from pydantic import AwareDatetime, SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
@@ -40,13 +41,26 @@ from job_hunter.api.authentication import (
     PersistentSessionAuthenticator,
     SessionAuthenticator,
 )
+from job_hunter.api.payloads import (
+    build_dashboard_job_command,
+    build_dashboard_profile_command,
+    decode_resume_document,
+)
+from job_hunter.api.request_limits import RequestBodyLimitMiddleware
 from job_hunter.api.schemas import (
+    MAX_RESUME_TEXT_REQUEST_BYTES,
+    AuthenticationConfigurationResponse,
+    DashboardJobRequest,
+    DashboardProfileRequest,
+    DashboardProfileResponse,
     EvaluateOpportunityRequest,
     EvaluateOpportunityResponse,
     JobImportResponse,
     ProfileImportResponse,
     RecordManualApplicationRequest,
     RecordManualApplicationResponse,
+    ResumeTextRequest,
+    ResumeTextResponse,
     SetDecisionRequest,
     SetDecisionResponse,
 )
@@ -62,10 +76,14 @@ from job_hunter.application.catalog_errors import (
 )
 from job_hunter.application.dashboard import (
     DashboardFilters,
+    DashboardOverview,
     DashboardQueryService,
     DashboardSession,
+    LocationGroupCatalog,
     OpportunityDetail,
     OpportunityPage,
+    SourceStatusList,
+    location_group_catalog,
 )
 from job_hunter.application.identity import (
     IdentityService,
@@ -116,6 +134,7 @@ from job_hunter.application.opportunity_interactions import (
 )
 from job_hunter.application.profile import ProfileService
 from job_hunter.application.profile_errors import (
+    IncompleteProfileError,
     ProfileConflictError,
     ProfileError,
     ProfileNotFoundError,
@@ -126,8 +145,10 @@ from job_hunter.domain.catalog import CatalogScope
 from job_hunter.domain.enums import (
     JobAvailability,
     MatchAnalysisStatus,
+    MatchRecommendation,
     OpportunityDecision,
 )
+from job_hunter.infrastructure import resume_document
 from job_hunter.infrastructure.authlib_oidc import AuthlibOidcClient
 from job_hunter.infrastructure.database import (
     SqlAlchemyCatalogUnitOfWorkFactory,
@@ -143,19 +164,49 @@ from job_hunter.infrastructure.database.dashboard_query import (
     SqlAlchemyDashboardQueryRepository,
 )
 from job_hunter.infrastructure.local_job_import import (
+    MAX_LOCAL_JOB_BYTES,
     LocalJobFileTooLargeError,
     LocalJobImportError,
     build_manual_job_import_from_toml,
 )
 from job_hunter.infrastructure.local_profile_import import (
+    MAX_LOCAL_PROFILE_BYTES,
     LocalProfileImportError,
     ProfileImportFileTooLargeError,
     build_profile_import_from_toml,
 )
 from job_hunter.infrastructure.oidc_secret_protector import FernetOidcSecretProtector
+from job_hunter.infrastructure.resume_document import (
+    RefusalCode,
+    ResumeDocumentRefusedError,
+)
 
 _bearer = HTTPBearer(auto_error=False)
 _static_root = Path(__file__).with_name("static")
+_max_request_body_bytes = max(MAX_LOCAL_PROFILE_BYTES, MAX_LOCAL_JOB_BYTES)
+_RESUME_TEXT_PATH = "/api/v1/profile/resume-text"
+
+# Fixed refusal details of the resume text extraction; never document content.
+_RESUME_REFUSALS: dict[RefusalCode, tuple[int, str]] = {
+    RefusalCode.INVALID_BASE64: (422, "conteudo do documento invalido"),
+    RefusalCode.UNSUPPORTED_TYPE: (422, "formato nao suportado; envie PDF ou DOCX"),
+    RefusalCode.TYPE_MISMATCH: (422, "o conteudo nao corresponde ao tipo informado"),
+    RefusalCode.ENCRYPTED: (422, "documento protegido por senha"),
+    RefusalCode.MACRO_ENABLED: (422, "documento com macros nao e aceito"),
+    RefusalCode.INVALID_PACKAGE: (422, "documento DOCX invalido"),
+    RefusalCode.TOO_LARGE: (413, "documento acima do tamanho maximo"),
+    RefusalCode.TOO_MANY_PAGES: (422, "documento com paginas demais"),
+    RefusalCode.ARCHIVE_LIMITS: (422, "documento excede os limites de conteudo"),
+    RefusalCode.FORBIDDEN_XML: (422, "documento com estrutura XML nao permitida"),
+    RefusalCode.NO_TEXT: (
+        422,
+        "nenhum texto encontrado; o documento pode ser digitalizado, cole o texto",
+    ),
+    RefusalCode.TEXT_TOO_LONG: (422, "texto extraido acima do tamanho maximo"),
+    RefusalCode.PROCESSING_LIMIT: (422, "documento excedeu o limite de processamento"),
+    RefusalCode.UNREADABLE: (422, "documento nao pode ser lido"),
+    RefusalCode.BUSY: (503, "extracao ocupada; tente novamente em instantes"),
+}
 
 
 class _Container:
@@ -350,8 +401,15 @@ def create_app(
         title="Job Hunter Agent",
         version="0.1.0",
         lifespan=lifespan,
+        # Operation ids are the route function names, stable for generated contracts.
+        generate_unique_id_function=lambda route: route.name,
     )
     application.state.container = container
+    application.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_body_bytes=_max_request_body_bytes,
+        path_limits={_RESUME_TEXT_PATH: MAX_RESUME_TEXT_REQUEST_BYTES},
+    )
     application.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=list(resolved_settings.trusted_hosts),
@@ -385,6 +443,23 @@ def create_app(
                 detail="opportunity not found",
             )
         return opportunity
+
+    @application.exception_handler(RequestValidationError)
+    async def request_validation_handler(
+        _: Request,
+        error: RequestValidationError,
+    ) -> Response:
+        # Only location, message and type: never the submitted input or its
+        # context, which may carry documents or personal data (ADR-0025).
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={
+                "detail": [
+                    {"loc": list(item["loc"]), "msg": item["msg"], "type": item["type"]}
+                    for item in error.errors()
+                ]
+            },
+        )
 
     @application.exception_handler(InvalidDashboardCursorError)
     async def invalid_cursor_handler(
@@ -434,9 +509,12 @@ def create_app(
             return _json_error(status.HTTP_503_SERVICE_UNAVAILABLE, "database is unavailable")
         return JSONResponse(content={"status": "ready"})
 
-    @application.get("/api/v1/auth/config", include_in_schema=False)
-    def authentication_configuration() -> dict[str, str]:
-        return {"mode": resolved_settings.authentication_mode.value}
+    @application.get(
+        "/api/v1/auth/config",
+        response_model=AuthenticationConfigurationResponse,
+    )
+    def authentication_configuration() -> AuthenticationConfigurationResponse:
+        return AuthenticationConfigurationResponse(mode=resolved_settings.authentication_mode)
 
     @application.get("/auth/login", include_in_schema=False)
     async def login() -> RedirectResponse:
@@ -596,6 +674,8 @@ def create_app(
         decision: OpportunityDecision | None = None,
         availability: JobAvailability | None = None,
         analysis_status: MatchAnalysisStatus | None = None,
+        recommendation: MatchRecommendation | None = None,
+        applied: bool | None = None,
         cursor: str | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
     ) -> OpportunityPage:
@@ -606,10 +686,37 @@ def create_app(
                 decision=decision,
                 availability=availability,
                 analysis_status=analysis_status,
+                recommendation=recommendation,
+                applied=applied,
             ),
             cursor=cursor,
             limit=limit,
         )
+
+    @application.get("/api/v1/overview", response_model=DashboardOverview)
+    def get_overview(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+        new_since: AwareDatetime | None = None,
+    ) -> DashboardOverview:
+        return container.dashboard.get_overview(
+            principal.user_id,
+            generated_at=datetime.now(UTC),
+            new_since=new_since,
+        )
+
+    @application.get("/api/v1/sources", response_model=SourceStatusList)
+    def list_source_states(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> SourceStatusList:
+        del principal  # Shared state of curated public sources; still authenticated.
+        return container.dashboard.list_source_states()
+
+    @application.get("/api/v1/location-groups", response_model=LocationGroupCatalog)
+    def list_location_groups(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> LocationGroupCatalog:
+        del principal  # Policy data, same for every user; still authenticated.
+        return location_group_catalog(container.rules)
 
     @application.get(
         "/api/v1/opportunities/{opportunity_id}",
@@ -620,6 +727,80 @@ def create_app(
         principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
     ) -> OpportunityDetail:
         return require_opportunity(principal.user_id, opportunity_id)
+
+    @application.get("/api/v1/profile", response_model=DashboardProfileResponse)
+    def get_profile(
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> DashboardProfileResponse:
+        try:
+            snapshot = container.profile.get_active_profile(principal.user_id)
+        except (ProfileNotFoundError, IncompleteProfileError) as error:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="profile has not been created",
+            ) from error
+        return DashboardProfileResponse(
+            user_id=snapshot.user.user_id,
+            display_name=snapshot.user.display_name,
+            resume_version=snapshot.resume.version_number,
+            preference_version=snapshot.preferences.version_number,
+            resume=snapshot.resume.content,
+            preferences=snapshot.preferences.content,
+        )
+
+    @application.put("/api/v1/profile", response_model=ProfileImportResponse)
+    def save_profile(
+        payload: DashboardProfileRequest,
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> ProfileImportResponse:
+        try:
+            existing_display_name: str | None = container.profile.get_user(
+                principal.user_id
+            ).display_name
+        except ProfileNotFoundError:
+            existing_display_name = None
+        result = container.profile.import_profile(
+            build_dashboard_profile_command(
+                principal.user_id,
+                payload,
+                existing_display_name=existing_display_name,
+                recorded_at=datetime.now(UTC),
+                actor=principal.audit_actor,
+            )
+        )
+        return ProfileImportResponse(
+            user_id=result.user.user_id,
+            resume_version=result.resume_version.version_number,
+            preference_version=result.preference_version.version_number,
+            resume_created=result.resume_created,
+            preference_created=result.preference_created,
+        )
+
+    @application.post(_RESUME_TEXT_PATH, response_model=ResumeTextResponse)
+    def extract_resume_text(
+        payload: ResumeTextRequest,
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> ResumeTextResponse:
+        # Synchronous on purpose: runs in the threadpool, off the event loop.
+        # Nothing is stored; the user reviews the text and saves the profile.
+        del principal
+        try:
+            extracted = resume_document.extract_resume_text(
+                payload.media_type,
+                decode_resume_document(payload.content_base64),
+            )
+        except ResumeDocumentRefusedError as error:
+            status_code, detail = _RESUME_REFUSALS[error.code]
+            raise HTTPException(
+                status_code=status_code,
+                detail=detail,
+                headers={"Retry-After": "5"} if error.code is RefusalCode.BUSY else None,
+            ) from None
+        return ResumeTextResponse(
+            media_type=extracted.media_type,
+            text=extracted.text,
+            page_count=extracted.page_count,
+        )
 
     @application.post(
         "/api/v1/profile/import",
@@ -670,6 +851,24 @@ def create_app(
                 detail="job import user does not match the authenticated user",
             )
         result = container.catalog.import_manual_job(command)
+        return JobImportResponse(
+            opportunity_id=result.opportunity.opportunity_id,
+            source_posting_id=result.posting.source_posting_id,
+            created=result.posting_created,
+        )
+
+    @application.post("/api/v1/opportunities/manual", response_model=JobImportResponse)
+    def import_pasted_opportunity(
+        payload: DashboardJobRequest,
+        principal: Annotated[AuthenticatedPrincipal, Depends(_current_principal)],
+    ) -> JobImportResponse:
+        result = container.catalog.import_manual_job(
+            build_dashboard_job_command(
+                principal.user_id,
+                payload,
+                recorded_at=datetime.now(UTC),
+            )
+        )
         return JobImportResponse(
             opportunity_id=result.opportunity.opportunity_id,
             source_posting_id=result.posting.source_posting_id,
@@ -773,7 +972,7 @@ def create_app(
 
     application.mount(
         "/assets",
-        StaticFiles(directory=_static_root),
+        StaticFiles(directory=_static_root / "assets"),
         name="assets",
     )
 

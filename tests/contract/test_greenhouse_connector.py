@@ -58,8 +58,10 @@ def _collect(
     return asyncio.run(connector.collect(retrieved_at=reference_time))
 
 
+@pytest.mark.parametrize("location", ["Remote - Brazil", "Remoto Brasil"])
 def test_connector_uses_fixed_read_only_endpoint_and_normalizes_conservatively(
     reference_time: datetime,
+    location: str,
 ) -> None:
     def handle(request: httpx.Request) -> httpx.Response:
         assert request.method == "GET"
@@ -73,6 +75,7 @@ def test_connector_uses_fixed_read_only_endpoint_and_normalizes_conservatively(
                 "jobs": [
                     _job(
                         101,
+                        location=location,
                         content=(
                             "<style>hidden-style</style><h2>Role</h2>"
                             "<p>Build reliable APIs.</p><script>hidden-script</script>"
@@ -94,7 +97,7 @@ def test_connector_uses_fixed_read_only_endpoint_and_normalizes_conservatively(
     assert record.content.country_code == "BR"
     assert record.content.city is None
     assert record.content.state_code is None
-    assert record.content.region == "Remote - Brazil"
+    assert record.content.region == location
     assert record.content.work_mode is WorkMode.REMOTE
     assert record.content.seniority is Seniority.SENIOR
     assert record.content.contract_type is ContractType.UNKNOWN
@@ -117,7 +120,7 @@ def test_connector_parses_city_and_state_from_location_text(reference_time: date
     assert content.state_code == "SC"
     assert content.country_code is None
     assert content.region == "Florianópolis, SC"
-    assert batch.adapter_version == "greenhouse-job-board-3"
+    assert batch.adapter_version == "greenhouse-job-board-4"
     assert batch.schema_version == "2"
 
 
@@ -236,3 +239,11 @@ def test_http_status_retry_classification_is_explicit(
 
     assert captured.value.code == "http_status"
     assert captured.value.retryable is retryable
+
+
+def test_board_listing_is_declared_complete(reference_time: datetime) -> None:
+    """The Job Board API lists every published job of the board (ADR-0028)."""
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"jobs": [_job(1)]}))
+
+    assert _collect(transport, reference_time).complete_listing

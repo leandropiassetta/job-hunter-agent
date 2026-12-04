@@ -1,7 +1,7 @@
 """PostgreSQL coverage for shared public-source catalog writes."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from pydantic import AnyHttpUrl
 from sqlalchemy import Engine
@@ -41,14 +41,19 @@ def test_public_import_persists_shared_identity_and_is_idempotent(
     command = _command(reference_time)
 
     first = service.import_public_job(command)
-    second = service.import_public_job(command)
+    checked_again_at = reference_time + timedelta(minutes=1)
+    second = service.import_public_job(_command(checked_again_at))
 
     assert first.posting.scope == CatalogScope.shared()
     assert first.posting_created
     assert not second.posting_created
     assert not second.observation_created
+    assert second.posting.last_observed_at == checked_again_at
+    assert second.posting.last_confirmed_open_at == checked_again_at
+    assert second.posting.current_observation_id == first.posting.current_observation_id
+    assert second.opportunity == first.opportunity
     with SqlAlchemyCatalogUnitOfWorkFactory(postgresql_engine)() as unit_of_work:
-        assert unit_of_work.catalog.list_postings(CatalogScope.shared()) == [first.posting]
+        assert unit_of_work.catalog.list_postings(CatalogScope.shared()) == [second.posting]
         assert unit_of_work.catalog.list_observations(
             CatalogScope.shared(),
             first.posting.source_posting_id,

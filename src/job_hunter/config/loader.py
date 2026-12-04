@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from job_hunter.config.feed_models import FeedWorkerConfig
 from job_hunter.config.greenhouse_models import GreenhouseSourceConfig
 from job_hunter.config.manual_job_models import LocalManualJobDocument
 from job_hunter.config.matching_operations_models import MatchingOperationsConfig
@@ -61,3 +62,7 @@ def load_greenhouse_source(path: Path) -> GreenhouseSourceConfig:
 
 def load_matching_operations(path: Path) -> MatchingOperationsConfig:
     return load_toml_model(path, MatchingOperationsConfig)
+
+
+def load_feed_worker_config(path: Path) -> FeedWorkerConfig:
+    return load_toml_model(path, FeedWorkerConfig)
