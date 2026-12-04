@@ -10,7 +10,8 @@ import { Settings } from "./components/Settings";
 import { consumeAuthError, revokeSession } from "./flows";
 import { currentVisit } from "./lastVisit";
 import { navCount } from "./overview";
-import type { AuthMode, Overview, Session, SourceStatus } from "./types";
+import { type ScopedRead, loadScoped, readFor } from "./scopedRead";
+import type { AuthMode, Overview, Session, SourceStatusList } from "./types";
 
 type View =
   | "opportunities"
@@ -86,10 +87,8 @@ export function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [profileDirty, setProfileDirty] = useState(false);
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const [overviewFailed, setOverviewFailed] = useState(false);
-  const [sources, setSources] = useState<SourceStatus[] | null>(null);
-  const [sourcesFailed, setSourcesFailed] = useState(false);
+  const [overviewRead, setOverviewRead] = useState<ScopedRead<Overview> | null>(null);
+  const [sourcesRead, setSourcesRead] = useState<ScopedRead<SourceStatusList> | null>(null);
   const [countsRevision, setCountsRevision] = useState(0);
   const refreshCounts = useCallback(() => setCountsRevision((value) => value + 1), []);
 
@@ -142,40 +141,29 @@ export function App() {
       );
   }, [connect]);
 
-  // Real counts and collection state (22C). A failure clears them, so the
-  // screen never shows an old or presumed number; the lists keep working.
+  // Real counts and collection state (22C). Each read belongs to the client
+  // and revision that asked for it (F22C-005): while reloading, after a
+  // failure or after a session change nothing is shown, never an older or
+  // another user's number; the lists keep working.
   useEffect(() => {
     if (!client) return;
-    let active = true;
-    client
-      .overview(currentVisit().previous())
-      .then((loaded) => {
-        if (!active) return;
-        setOverview(loaded);
-        setOverviewFailed(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setOverview(null);
-        setOverviewFailed(true);
+    const stopOverview = loadScoped(
+      client,
+      countsRevision,
+      client.overview(currentVisit().previous()),
+      setOverviewRead,
+      (error) => {
         if (error instanceof UnauthorizedError) setClient(null);
-      });
-    client
-      .sources()
-      .then((loaded) => {
-        if (!active) return;
-        setSources([...loaded.items]);
-        setSourcesFailed(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setSources(null);
-        setSourcesFailed(true);
-      });
+      },
+    );
+    const stopSources = loadScoped(client, countsRevision, client.sources(), setSourcesRead);
     return () => {
-      active = false;
+      stopOverview();
+      stopSources();
     };
   }, [client, countsRevision]);
+  const overview = readFor(overviewRead, client, countsRevision);
+  const sources = readFor(sourcesRead, client, countsRevision);
 
   const refreshSession = useCallback(async () => {
     if (!client) return;
@@ -286,7 +274,7 @@ export function App() {
                 >
                   <Icon name={item.icon} />
                   <span>{item.title}</span>
-                  <NavCount count={navCount(item.view, overview)} />
+                  <NavCount count={navCount(item.view, overview.value)} />
                 </button>
               ))}
             </div>
@@ -327,10 +315,10 @@ export function App() {
               summary={
                 view === "opportunities" ? (
                   <OverviewPanel
-                    overview={overview}
-                    overviewFailed={overviewFailed}
-                    sources={sources}
-                    sourcesFailed={sourcesFailed}
+                    overview={overview.value}
+                    overviewFailed={overview.failed}
+                    sources={sources.value?.items ?? null}
+                    sourcesFailed={sources.failed}
                     knownPreviousVisit={currentVisit().previous() !== null}
                   />
                 ) : undefined

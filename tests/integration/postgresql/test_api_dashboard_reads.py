@@ -96,28 +96,45 @@ def _import_private_job(client: TestClient, user_id: UUID, token: str, key: str)
     return payload
 
 
-def _import_shared_job(engine: Engine, discovered_at: datetime) -> tuple[str, str]:
+def _import_shared_job(
+    engine: Engine, discovered_at: datetime, original_id: str
+) -> tuple[str, str]:
     result = CatalogService(SqlAlchemyCatalogUnitOfWorkFactory(engine)).import_public_job(
         ImportPublicJobCommand(
             source_id="greenhouse-empresa-ficticia",
-            original_id="2201",
+            original_id=original_id,
             recorded_at=discovered_at,
-            original_url=AnyHttpUrl("https://jobs.example.test/jobs/2201"),
+            original_url=AnyHttpUrl(f"https://jobs.example.test/jobs/{original_id}"),
             source_reference="https://boards-api.greenhouse.io/fictitious",
-            payload_sha256="c" * 64,
+            payload_sha256=original_id[-1] * 64,
             artifact_sha256="d" * 64,
             ingestion_method=SourceAccessMethod.OFFICIAL_API,
             adapter_version="greenhouse-job-board-1",
             schema_version="1",
             content=SourcePostingContent(
                 availability=JobAvailability.OPEN,
-                title="Backend Engineer Compartilhada Ficticia",
+                title=f"Backend Engineer Compartilhada Ficticia {original_id}",
                 company="Empresa Ficticia",
                 description="Descricao publica inteiramente ficticia.",
             ),
         )
     )
     return str(result.opportunity.opportunity_id), str(result.posting.source_posting_id)
+
+
+def _set_recommendation(engine: Engine, user_id: UUID, opportunity_id: str, value: str) -> None:
+    """Explicit state preparation: the scorer's own output is not the subject here."""
+    with engine.begin() as connection:
+        updated = connection.execute(
+            text(
+                "UPDATE matching_evaluations SET recommendation = :value "
+                "WHERE evaluation_id = (SELECT current_evaluation_id "
+                "FROM matching_user_job_matches "
+                "WHERE user_id = :user_id AND opportunity_id = :opportunity_id)"
+            ),
+            {"value": value, "user_id": user_id, "opportunity_id": opportunity_id},
+        )
+        assert updated.rowcount == 1
 
 
 def _evaluate(client: TestClient, token: str, opportunity_id: str) -> str:
@@ -153,19 +170,45 @@ def _overview(client: TestClient, token: str, **params: str) -> dict[str, Any]:
     return payload
 
 
+def _page(client: TestClient, token: str, **params: str) -> dict[str, Any]:
+    response = client.get("/api/v1/opportunities", headers=_auth(token), params=params)
+    assert response.status_code == 200, response.text
+    payload: dict[str, Any] = response.json()
+    return payload
+
+
+def _all_pages(client: TestClient, token: str, **params: str) -> list[str]:
+    """Every id of a filtered list, one item per page, following the cursor."""
+    ids: list[str] = []
+    cursor: str | None = None
+    while True:
+        page = _page(client, token, limit="1", **params, **({"cursor": cursor} if cursor else {}))
+        ids.extend(item["opportunity_id"] for item in page["items"])
+        cursor = page["next_cursor"]
+        if cursor is None:
+            return ids
+
+
 def test_counts_and_new_filters_never_include_another_users_relations(
     postgresql_engine: Engine,
 ) -> None:
     shared_discovered_at = datetime.now(UTC) - timedelta(days=1)
-    shared_id, shared_posting = _import_shared_job(postgresql_engine, shared_discovered_at)
+    shared_id, shared_posting = _import_shared_job(postgresql_engine, shared_discovered_at, "2201")
+    other_shared_id, _ = _import_shared_job(postgresql_engine, shared_discovered_at, "2202")
     with _client(postgresql_engine) as client:
         _import_profile(client, _FIRST, _FIRST_TOKEN)
         _import_profile(client, _SECOND, _SECOND_TOKEN)
         first_private = _import_private_job(client, _FIRST, _FIRST_TOKEN, "tenant-a-001")
         second_private = _import_private_job(client, _SECOND, _SECOND_TOKEN, "tenant-b-001")
 
-        # Only the second user evaluates, saves and applies, on the shared one and its own.
-        recommendation = _evaluate(client, _SECOND_TOKEN, shared_id)
+        # The second user's evaluations of both shared opportunities are
+        # recommended; the first user's own evaluation of one is not.
+        for opportunity_id in (shared_id, other_shared_id):
+            _evaluate(client, _SECOND_TOKEN, opportunity_id)
+            _set_recommendation(postgresql_engine, _SECOND, opportunity_id, "recommended")
+        _evaluate(client, _FIRST_TOKEN, shared_id)
+        _set_recommendation(postgresql_engine, _FIRST, shared_id, "low_priority")
+        # Only the second user saves and applies.
         decision = client.put(
             f"/api/v1/opportunities/{shared_id}/decision",
             headers=_auth(_SECOND_TOKEN),
@@ -182,20 +225,15 @@ def test_counts_and_new_filters_never_include_another_users_relations(
 
         first = _overview(client, _FIRST_TOKEN)
         second = _overview(client, _SECOND_TOKEN)
-        first_recommended = _ids(client, _FIRST_TOKEN, recommendation=recommendation)
-        second_recommended = _ids(client, _SECOND_TOKEN, recommendation=recommendation)
-        first_applied = _ids(client, _FIRST_TOKEN, applied="true")
+        first_recommended = _page(client, _FIRST_TOKEN, recommendation="recommended")
+        first_low = _ids(client, _FIRST_TOKEN, recommendation="low_priority")
+        second_recommended_page = _page(
+            client, _SECOND_TOKEN, recommendation="recommended", limit="1"
+        )
+        second_recommended = _all_pages(client, _SECOND_TOKEN, recommendation="recommended")
+        first_applied = _page(client, _FIRST_TOKEN, applied="true")
         first_not_applied = _ids(client, _FIRST_TOKEN, applied="false")
-        second_applied_page = client.get(
-            "/api/v1/opportunities",
-            headers=_auth(_SECOND_TOKEN),
-            params={"applied": "true", "limit": 1},
-        ).json()
-        second_applied_rest = client.get(
-            "/api/v1/opportunities",
-            headers=_auth(_SECOND_TOKEN),
-            params={"applied": "true", "limit": 1, "cursor": second_applied_page["next_cursor"]},
-        ).json()
+        second_applied = _all_pages(client, _SECOND_TOKEN, applied="true")
         second_not_applied = _ids(client, _SECOND_TOKEN, applied="false")
         first_new = _overview(client, _FIRST_TOKEN, new_since=shared_discovered_at.isoformat())
         first_new_past = _overview(
@@ -204,42 +242,39 @@ def test_counts_and_new_filters_never_include_another_users_relations(
             new_since=(shared_discovered_at - timedelta(seconds=1)).isoformat(),
         )
 
-    # The first user sees the shared opportunity and its own, with none of the
-    # second user's evaluation, decision or applications.
-    assert first["opportunities"] == {
-        "total": 2,
-        "open": first["opportunities"]["open"],
-        "recommended": 0,
-        "saved": 0,
-        "interested": 0,
-        "applied": 0,
-        "new_since": None,
-    }
-    assert first["evaluations"]["completed"] == 0
-    assert sum(first["evaluations"].values()) == 2
-    assert first_recommended == []
-    assert first_applied == []
-    assert sorted(first_not_applied) == sorted([shared_id, first_private["opportunity_id"]])
+    # The first user sees both shared opportunities and its own, with none of
+    # the second user's evaluations, decision or applications.
+    assert first["opportunities"]["total"] == 3
+    assert first["opportunities"]["recommended"] == 0
+    assert first["opportunities"]["saved"] == 0
+    assert first["opportunities"]["applied"] == 0
+    assert first["opportunities"]["new_since"] is None
+    assert first["evaluations"]["completed"] == 1
+    assert first["evaluations"]["not_evaluated"] == 2
+    assert first_recommended == {"items": [], "next_cursor": None}
+    assert first_low == [shared_id]
+    assert first_applied == {"items": [], "next_cursor": None}
+    assert sorted(first_not_applied) == sorted(
+        [shared_id, other_shared_id, first_private["opportunity_id"]]
+    )
 
-    assert second["opportunities"]["total"] == 2
+    assert second["opportunities"]["total"] == 3
+    assert second["opportunities"]["recommended"] == 2
     assert second["opportunities"]["saved"] == 1
     assert second["opportunities"]["applied"] == 2
-    assert second["opportunities"]["recommended"] == (1 if recommendation == "recommended" else 0)
-    assert second["evaluations"]["completed"] == 1
-    assert second_recommended == [shared_id]
-    assert len(second_applied_page["items"]) == 1
-    assert second_applied_page["next_cursor"]
-    assert len(second_applied_rest["items"]) == 1
-    assert second_applied_rest["next_cursor"] is None
-    assert {
-        second_applied_page["items"][0]["opportunity_id"],
-        second_applied_rest["items"][0]["opportunity_id"],
-    } == {shared_id, second_private["opportunity_id"]}
-    assert second_not_applied == []
+    assert second["evaluations"]["completed"] == 2
+    assert len(second_recommended_page["items"]) == 1
+    assert second_recommended_page["next_cursor"]
+    assert sorted(second_recommended) == sorted([shared_id, other_shared_id])
+    assert sorted(second_applied) == sorted([shared_id, second_private["opportunity_id"]])
+    assert second_not_applied == [other_shared_id]
+    # Counts and filtered lists agree.
+    assert len(second_recommended) == second["opportunities"]["recommended"]
+    assert len(second_applied) == second["opportunities"]["applied"]
 
     # "New" is strictly after the given time, on the primary posting discovery.
     assert first_new["opportunities"]["new_since"] == 1
-    assert first_new_past["opportunities"]["new_since"] == 2
+    assert first_new_past["opportunities"]["new_since"] == 3
 
 
 def test_evaluation_counts_cover_every_state(postgresql_engine: Engine) -> None:

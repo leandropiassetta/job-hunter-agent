@@ -1,6 +1,6 @@
 # 22C - Indicadores e leituras novas na API (UI/UX da 10E)
 
-- Status: `READY_FOR_REVIEW` (candidato da 22C)
+- Status: `READY_FOR_REVIEW` (delta das correcoes da chamada 2)
 - Branch: `agent/saas-mvp`
 - Base: informada no handoff (22B concluida: ultimo SHA aprovado `b4956f7`
   mais o commit somente de evidencias `f3a8033`, CI verde)
@@ -173,6 +173,14 @@ nome, sem contagem ou progresso simulado.
   "Candidaturas" na navegacao com contagem real, contagens recarregadas a cada
   troca de lista e apos decisao, avaliacao, candidatura ou importacao, e
   `accepted_location_group_ids` com preservacao exata (`choose`).
+- `scopedRead.ts` (F22C-005): cada leitura do overview e das fontes guarda o
+  cliente (principal) e a revisao que a pediram; o `App` so mostra o valor
+  que pertence ao cliente e a revisao atuais (`readFor`), de modo que durante
+  uma recarga, apos falha e apos troca de sessao nenhuma contagem antiga ou
+  de outro usuario aparece; resposta tardia de leitura interrompida e
+  descartada. Sem ambiente DOM no projeto (e sem dependencia nova), o ciclo e
+  testado com promises controladas no modulo puro, mais uma verificacao do
+  codigo do `App` de que contagens e painel so passam por `readFor`.
 - `styles.css`: painel, contagens e `.nav-count` posicionado, para que o texto
   oculto da contagem nao escape da faixa de menu rolavel no mobile (achado no
   E2E: 527 px de rolagem horizontal a 360 px; teste de layout incluido).
@@ -181,10 +189,18 @@ nome, sem contagem ou progresso simulado.
 
 - Python: `ruff check src tests`, `ruff format --check src tests`, `mypy`
   (259 arquivos) e `pytest` com PostgreSQL obrigatorio: 1056 aprovados, 4
-  ignorados. Mutacao manual: trocar `own_application.user_id = :user_id` por
-  `TRUE` faz o teste de isolamento falhar (a candidatura de B aparece para A).
+  ignorados. Mutacoes manuais: trocar `own_application.user_id = :user_id` por
+  `TRUE` faz o teste de isolamento falhar (a candidatura de B aparece para A);
+  trocar o filtro de recomendacao por qualquer avaliacao da oportunidade, de
+  qualquer usuario, tambem falha (A passa a ver a vaga recomendada por B).
+- Isolamento do filtro de recomendacao (F22C-004, chamada 2): duas
+  oportunidades compartilhadas com avaliacao de B preparada explicitamente
+  como `recommended` e avaliacao de A na mesma oportunidade como
+  `low_priority`; consulta literal `recommendation=recommended` com contagem
+  e lista vazias para A, contagem 2 para B e paginacao completa (limite 1 e
+  cursor) igual a contagem; o mesmo para `applied=true`.
 - Frontend: `generate` e `export-openapi` com diff somente das tres operacoes
-  e dos modelos novos, `typecheck`, 708 testes, `build` e `check:generated`.
+  e dos modelos novos, `typecheck`, 713 testes, `build` e `check:generated`.
 - E2E local com dados ficticios (roteiros fora do repositorio): 20B
   `problems: []` (postings=4, decisions=1, applications=1, evaluations=6/6),
   com regiao escolhida por teclado e persistida, contagem da navegacao igual a
@@ -207,7 +223,8 @@ nome, sem contagem ou progresso simulado.
 | Chamada | Intervalo | Modelo e esforco | Resultado |
 |---|---|---|---|
 | 1 (plano) | `f3a8033f7041184febb67d8536fa311ec178b8a6..99f4b102a31e459f369e9d53639b8439f9708389` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: registro da 22B como `DONE` coerente; F22C-001 a F22C-004 (`IMPORTANT`) no plano; ledger `ledger-missao-22c` |
-| 2 (candidato) | `c35d8a2..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; plano corrigido e implementacao; restam delta e reserva (limite 4) |
+| 2 (candidato) | `c35d8a2..a5bd2d07ac448a018c77c30435f6bd9974836d14` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: escopo, joins, estados, fontes, grupos e contratos corretos; F22C-004 reaberto (`recommended` nao exercitado de forma deterministica) e F22C-005 (`IMPORTANT`, contagens antigas durante recarga e troca de principal) |
+| 3 (delta) | `a5bd2d07ac448a018c77c30435f6bd9974836d14..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; resta a reserva (limite 4) |
 
 ## Findings
 
@@ -216,8 +233,9 @@ nome, sem contagem ou progresso simulado.
 | F22C-001 | IMPORTANT | `FIXED` | Rotulos incompletos e `pending` chamado de nova avaliacao: um rotulo por estado, `pending` como "Aguardando avaliacao". |
 | F22C-002 | IMPORTANT | `FIXED` | Codigo de erro "enumerado" sem valores: enum publico de categorias com mapeamento total e `unknown`, sem devolver o codigo interno. |
 | F22C-003 | IMPORTANT | `FIXED` | Fontes atuais versus historicas indefinido: leitura declarada como estado registrado, textos ajustados, limitacao registrada. |
-| F22C-004 | IMPORTANT | `FIXED` | Isolamento dos filtros novos sem teste: cenario PostgreSQL com oportunidade compartilhada e relacoes privadas de outro usuario. |
+| F22C-004 | IMPORTANT | `FIXED` | Isolamento dos filtros novos sem teste: cenario PostgreSQL com oportunidade compartilhada e relacoes privadas de outro usuario. Reaberto na chamada 2 (recomendacao aceita de qualquer valor); corrigido com estado `recommended` preparado, consulta literal e paginacao completa. |
+| F22C-005 | IMPORTANT | `FIXED` | Overview anterior visivel durante recarga e apos troca de principal: leituras escopadas por cliente e revisao (`scopedRead.ts`). |
 
 ## Proxima acao
 
-Revisao do candidato pelo Codex (chamada 2 de 4).
+Revisao do delta pelo Codex (chamada 3 de 4); a chamada 4 e a reserva.
