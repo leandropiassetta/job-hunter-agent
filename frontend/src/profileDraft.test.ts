@@ -146,6 +146,144 @@ describe("exact preservation", () => {
   });
 });
 
+// F22B-003 (call 4): preservation is per item and per field inside collections.
+describe("exact preservation inside collections", () => {
+  // Loaded values the form would normalize, plus keys the form does not know.
+  const loadedResume = {
+    ...resume,
+    experiences: [
+      {
+        ...resume.experiences[0]!,
+        employer: "  Empresa Ficticia  ",
+        role: " Backend Engineer",
+        summary: "  Resumo da experiencia  ",
+        achievements: ["  Resultado ficticio  "],
+        skills: [" Python "],
+        extra_fict: "chave desconhecida",
+      },
+      {
+        ...resume.experiences[0]!,
+        experience_id: "fictional-2",
+        employer: "Outra Empresa Ficticia ",
+        current: false,
+        ended_at: { year: 2020, month: null },
+      },
+    ],
+    skills: [
+      { skill: " Python ", evidence_type: "professional", professionally_validated: true, years_of_experience: 3, extra_fict: 1 },
+      { skill: "Kotlin ", evidence_type: "study", professionally_validated: false, years_of_experience: null },
+    ],
+    languages: [
+      { language: " Ingles", proficiency: "conversational", validated: false, extra_fict: true },
+      { language: "Espanhol ", proficiency: "basic", validated: false },
+    ],
+  } as unknown as ResumeContent;
+  const loadedPreferences = {
+    ...preferences,
+    role_targets: [
+      { role: " Backend Engineer ", priority: "very_high", extra_fict: "x" },
+      { role: "Platform Engineer ", priority: "medium" },
+    ],
+    technology_targets: [
+      { technology: " Python", priority: "medium", extra_fict: "y" },
+      { technology: "Go ", priority: "high" },
+    ],
+  } as unknown as PreferenceContent;
+  const baseline = toDraft("Pessoa Ficticia", loadedResume, loadedPreferences);
+  const loadedExperience = loadedResume.experiences[0]!;
+
+  it("sends every collection unchanged when nothing was edited", () => {
+    const payload = toPayload(baseline, baseline);
+    expect(payload.resume).toEqual(loadedResume);
+    expect(payload.preferences).toEqual(loadedPreferences);
+  });
+
+  it("changes only the edited field of one experience", () => {
+    const draft = {
+      ...baseline,
+      experiences: baseline.experiences.map((item, index) =>
+        index === 0 ? { ...item, summary: "  Novo resumo  " } : item,
+      ),
+    };
+    const payload = toPayload(draft, baseline);
+    expect(payload.resume.experiences).toEqual([
+      { ...loadedExperience, summary: "Novo resumo" },
+      loadedResume.experiences[1],
+    ]);
+    expect(payload.resume.skills).toEqual(loadedResume.skills);
+  });
+
+  it("changes only the edited dates of one experience", () => {
+    const draft = {
+      ...baseline,
+      experiences: baseline.experiences.map((item, index) =>
+        index === 0 ? { ...item, startMonth: "4" } : item,
+      ),
+    };
+    expect(toPayload(draft, baseline).resume.experiences?.[0]).toEqual({
+      ...loadedExperience,
+      started_at: { year: 2021, month: 4 },
+    });
+  });
+
+  it("changes only the edited field of one skill", () => {
+    const draft = {
+      ...baseline,
+      skills: baseline.skills.map((item, index) => (index === 0 ? { ...item, years: "4" } : item)),
+    };
+    expect(toPayload(draft, baseline).resume.skills).toEqual([
+      { ...loadedResume.skills[0], years_of_experience: 4 },
+      loadedResume.skills[1],
+    ]);
+  });
+
+  it("changes only the edited field of one language", () => {
+    const draft = {
+      ...baseline,
+      languages: baseline.languages.map((item, index) => (index === 0 ? { ...item, validated: true } : item)),
+    };
+    expect(toPayload(draft, baseline).resume.languages).toEqual([
+      { ...loadedResume.languages[0], validated: true },
+      loadedResume.languages[1],
+    ]);
+  });
+
+  it("changes only the edited field of one objective", () => {
+    const draft = {
+      ...baseline,
+      technologies: baseline.technologies.map((item, index) =>
+        index === 0 ? { ...item, priority: "high" as const } : item,
+      ),
+    };
+    const payload = toPayload(draft, baseline);
+    expect(payload.preferences.technology_targets).toEqual([
+      { ...loadedPreferences.technology_targets[0], priority: "high" },
+      loadedPreferences.technology_targets[1],
+    ]);
+    expect(payload.preferences.role_targets).toEqual(loadedPreferences.role_targets);
+  });
+
+  it("keeps loaded items when another is removed and normalizes only a new one", () => {
+    const draft = {
+      ...baseline,
+      skills: [baseline.skills[1]!, { ...newSkill(), skill: "  Rust  ", evidence_type: "study" as const }],
+    };
+    expect(toPayload(draft, baseline).resume.skills).toEqual([
+      loadedResume.skills[1],
+      { skill: "Rust", evidence_type: "study", professionally_validated: false, years_of_experience: null },
+    ]);
+  });
+
+  it("is clean again when an edit inside a collection is undone", () => {
+    const edited = {
+      ...baseline,
+      languages: baseline.languages.map((item, index) => (index === 1 ? { ...item, proficiency: "fluent" } : item)),
+    };
+    expect(isDirty(edited, baseline)).toBe(true);
+    expect(isDirty({ ...edited, languages: baseline.languages }, baseline)).toBe(false);
+  });
+});
+
 // Correction 1: professional experience is never assumed.
 describe("skill evidence", () => {
   it("starts without an answer", () => {

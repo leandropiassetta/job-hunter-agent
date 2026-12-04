@@ -70,9 +70,21 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
   carregado: conquistas, educacao, `validated` dos idiomas, pretensao salarial,
   `accepted_location_group_ids` (deixa de ser exibido), `other_job_languages_auto_exclude`
   e campos desconhecidos do contrato.
+- Nas colecoes (competencias, experiencias, idiomas e objetivos) a regra vale
+  por item e por campo (chamada 4): cada linha do rascunho e ligada ao item
+  carregado pela chave da linha correspondente no `baseline`; linha inalterada
+  volta como carregada; linha editada parte do item carregado (inclusive
+  chaves desconhecidas) e substitui somente os campos cujo valor normalizado
+  difere do `baseline`; somente linhas novas sao normalizadas por inteiro;
+  remover uma linha nao altera as demais.
 - Testes de igualdade profunda: sem edicao, payload igual ao conteudo carregado;
   editando um campo, todos os outros iguais ao carregado; resumo com espacos
-  nas bordas; ids de grupo de localidade que a ida e volta por texto alteraria.
+  nas bordas; ids de grupo de localidade que a ida e volta por texto alteraria;
+  edicao de um unico campo aninhado (resumo e datas de experiencia, anos de
+  competencia, idioma validado, prioridade de objetivo) com espacos nas bordas,
+  valores fora das listas e chaves desconhecidas nos demais campos e itens;
+  remocao de item com item novo normalizado; edicao desfeita volta a "Sem
+  alteracoes".
 
 ### Catalogo de localidades (IBGE)
 
@@ -199,7 +211,8 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 ## Implementacao
 
-- `profileDraft.ts`: `toPayload(draft, baseline)` com preservacao exata,
+- `profileDraft.ts`: `toPayload(draft, baseline)` com preservacao exata
+  (campos simples por `choose`, colecoes por `rowsOf` com mapa de campos),
   `isDirty`, `newSkill`, `setEvidenceType` e `confirmProfessional`; idiomas
   das vagas e tecnologias da experiencia como listas; `accepted_location_group_ids`
   e educacao sempre como carregados.
@@ -224,7 +237,7 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 ## Gates
 
-- Frontend: `generate` e `export-openapi` sem diff, `typecheck`, 602 testes,
+- Frontend: `generate` e `export-openapi` sem diff, `typecheck`, 610 testes,
   `build` (bundle versionado atualizado, catalogo em chunk proprio) e
   `check:generated`.
 - Python: `ruff check src tests`, `mypy src tests` (257 arquivos) e `pytest` com
@@ -252,7 +265,8 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 | 1 (plano) | `bbcfba487807b8145b698eff88fd80506deceaff..5add84aa90ab52a9a872d6685bf64a7f832f0f7b` | `gpt-5.6-sol`, `high` | `WORKTREE_CHANGED`: o executor criou arquivos na worktree durante a chamada; veredito descartado pela ferramenta e chamada consumida. A resposta bruta foi lida somente como informacao e seus cinco pontos (F22B-001 a F22B-005) foram adotados neste plano. O candidato 5add84a nao foi publicado e saiu do historico local |
 | 2 (plano) | `11f1e9e09a2e2209a6784937f814049ee8926d9f..c0d6722655c1787c83808bd3a83f4626657e405b` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22B-001 a F22B-005 contemplados, modulos puros sem defeito material; F22B-006 (`IMPORTANT`); ledger `ledger-missao-22b-r2`; restam candidato, delta e reserva (limite 5) |
 | 3 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..6babec3038b8197fc5d8b6f7c715e594dda823f1` | `gpt-5.6-sol`, `high` | `PROCESS_FAILED` em 4 s (limite de uso da conta do Codex), sem parecer; chamada consumida; ledger `ledger-missao-22b-r2` |
-| 4 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente apos 19:10; ledger `ledger-missao-22b-r3`; restam delta e reserva (limite 6) |
+| 4 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..823db7123db720fd1958fa83a3e346cb2cb4abc3` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: competencia explicita, traducoes, rascunho em memoria, catalogo local, acessibilidade, CSP e matching sem mudanca coerentes; F22B-003 reaberto (`IMPORTANT`, preservacao por colecao inteira); ledger `ledger-missao-22b-r3` |
+| 5 (delta) | `823db7123db720fd1958fa83a3e346cb2cb4abc3..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; resta a reserva (limite 6) |
 
 ## Findings
 
@@ -260,7 +274,7 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 |---|---|---|---|
 | F22B-001 | BLOCKING | `FIXED` | O commit do registro da aprovacao da 22A tambem alterou o `ROADMAP.md`; o delta `dfc2f9a..bbcfba4` foi revisado com a chamada 3 de 3 da 22A (`APPROVED`) e registrado em commit somente de evidencias. |
 | F22B-002 | IMPORTANT | `FIXED` | "Versoes" nos detalhes tecnicos sem dado no contrato: retiradas do plano e deste registro. |
-| F22B-003 | IMPORTANT | `FIXED` | `toPayload` normalizava campos nao editados: especificada a serializacao exata (secao "Preservacao exata"). |
+| F22B-003 | IMPORTANT | `FIXED` | `toPayload` normalizava campos nao editados: especificada a serializacao exata (secao "Preservacao exata"). Reaberto na chamada 4: nas colecoes a preservacao era da colecao inteira; corrigido por item e por campo, com testes de campo aninhado. |
 | F22B-004 | IMPORTANT | `FIXED` | Frase composta a partir de `recommended_despite_stack_difference`: removida no plano, com teste de componente. |
 | F22B-005 | IMPORTANT | `FIXED` | Marcador de visita sujeito a remontagem: estado unico por carga da pagina, gravado uma vez apos sucesso. |
 | F22B-006 | IMPORTANT | `FIXED` | Orcamento inconsistente (2 de 4 e totais antigos): registro, ROADMAP e plano reconciliados com o limite de 5 e a chamada 1 consumida (`prior_calls` 1). |
@@ -271,7 +285,10 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
   novo nao rastreado (custou a chamada 1).
 - O commit que registra `APPROVED` altera somente o registro do incremento;
   `ROADMAP.md` vai no commit seguinte (custou a chamada de reserva da 22A).
+- Preservacao exata precisa de teste no nivel mais fino editavel (campo de um
+  item de colecao), nao so em campos de topo (custou a chamada 4).
 
 ## Proxima acao
 
-Revisao do candidato pelo Codex (chamada 4 de 6), depois das 19:10 locais.
+Revisao do delta da correcao do F22B-003 pelo Codex (chamada 5 de 6); a
+chamada 6 e a reserva.

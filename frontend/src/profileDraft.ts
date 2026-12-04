@@ -2,9 +2,11 @@
 //
 // F22B-003: a field the person did not edit is serialized from the loaded
 // version exactly as it came, never through its editable representation;
-// only edited fields are normalized. Fields the form does not show always go
-// back as loaded. Saving without edits therefore sends the loaded content and
-// the server keeps the active version.
+// only edited fields are normalized. Inside collections this holds per item
+// and per field: an edited row starts from its loaded item (unknown keys
+// included) and replaces only the fields that changed. Fields the form does
+// not show always go back as loaded. Saving without edits therefore sends the
+// loaded content and the server keeps the active version.
 import { blankToNull } from "./labels";
 import type {
   ContractType,
@@ -201,50 +203,101 @@ function trimmedList(values: string[]): string[] {
   return values.map((value) => value.trim()).filter(Boolean);
 }
 
-function skillsOf(draft: Draft): ResumeContentInput["skills"] {
-  return draft.skills
-    .filter((skill) => skill.skill.trim())
-    .map((skill) => {
-      if (skill.evidence_type === "") {
-        throw new Error(`Onde você usou "${skill.skill.trim()}"? Escolha uma opção antes de salvar.`);
+type Fields<R, T> = { [K in keyof T]-?: (row: R) => T[K] };
+
+/**
+ * Serializes the rows of one collection. A row that came from the loaded
+ * version (same key as a baseline row) goes back exactly as loaded while it is
+ * unchanged; once edited, it keeps the loaded item and replaces only the fields
+ * whose normalized value differs from the baseline row. New rows are built
+ * from their normalized fields. `keep` drops rows edited or added blank.
+ */
+function rowsOf<R extends { key: string }, T extends object>(
+  rows: readonly R[],
+  baseRows: readonly R[] | null,
+  loaded: readonly T[] | null | undefined,
+  keep: (row: R) => boolean,
+  fields: Fields<R, T>,
+): T[] {
+  const names = Object.keys(fields) as (keyof T)[];
+  const linked = baseRows !== null && loaded != null && baseRows.length === loaded.length;
+  const result: T[] = [];
+  for (const row of rows) {
+    const index = linked ? baseRows.findIndex((base) => base.key === row.key) : -1;
+    if (index >= 0) {
+      const base = baseRows![index]!;
+      const item = loaded![index]!;
+      if (content(row) === content(base)) {
+        result.push(item);
+        continue;
       }
-      return {
-        skill: skill.skill.trim(),
-        evidence_type: skill.evidence_type,
-        professionally_validated: skill.professionally_validated,
-        years_of_experience: skill.years.trim() ? Number(skill.years) : null,
-      };
-    });
+      if (!keep(row)) continue;
+      const merged = { ...item };
+      for (const name of names) {
+        const value = fields[name](row);
+        if (content(value) !== content(fields[name](base))) merged[name] = value;
+      }
+      result.push(merged);
+      continue;
+    }
+    if (!keep(row)) continue;
+    const built = {} as T;
+    for (const name of names) built[name] = fields[name](row);
+    result.push(built);
+  }
+  return result;
 }
 
-function experiencesOf(draft: Draft): ResumeContentInput["experiences"] {
-  return draft.experiences
-    .filter((experience) => experience.employer.trim() || experience.role.trim())
-    .map((experience) => ({
-      experience_id: experience.experience_id,
-      employer: experience.employer.trim(),
-      role: experience.role.trim(),
-      started_at: yearMonth(experience.startYear, experience.startMonth),
-      ended_at:
-        experience.current || !experience.endYear ? null : yearMonth(experience.endYear, experience.endMonth),
-      current: experience.current,
-      summary: blankToNull(experience.summary),
-      achievements: experience.achievements,
-      skills: trimmedList(experience.skills),
-    }));
-}
+type SkillInput = NonNullable<ResumeContentInput["skills"]>[number];
+type ExperienceInput = NonNullable<ResumeContentInput["experiences"]>[number];
+type LanguageInput = NonNullable<ResumeContentInput["languages"]>[number];
+type RoleTargetInput = NonNullable<PreferenceContentInput["role_targets"]>[number];
+type TechnologyTargetInput = NonNullable<PreferenceContentInput["technology_targets"]>[number];
 
-function languagesOf(draft: Draft): ResumeContentInput["languages"] {
-  return draft.languages
-    .filter((language) => language.language.trim())
-    .map(({ language, proficiency, validated }) => ({ language: language.trim(), proficiency, validated }));
-}
+const skillFields: Fields<SkillDraft, SkillInput> = {
+  skill: (row) => row.skill.trim(),
+  evidence_type: (row) => {
+    if (row.evidence_type === "") {
+      throw new Error(`Onde você usou "${row.skill.trim()}"? Escolha uma opção antes de salvar.`);
+    }
+    return row.evidence_type;
+  },
+  professionally_validated: (row) => row.professionally_validated,
+  years_of_experience: (row) => (row.years.trim() ? Number(row.years) : null),
+};
 
-function targetsOf(items: TargetDraft[]) {
-  return items
-    .filter((target) => target.value.trim())
-    .map((target) => ({ value: target.value.trim(), priority: target.priority }));
-}
+const experienceFields: Fields<ExperienceDraft, ExperienceInput> = {
+  experience_id: (row) => row.experience_id,
+  employer: (row) => row.employer.trim(),
+  role: (row) => row.role.trim(),
+  started_at: (row) => yearMonth(row.startYear, row.startMonth),
+  ended_at: (row) => (row.current || !row.endYear ? null : yearMonth(row.endYear, row.endMonth)),
+  current: (row) => row.current,
+  summary: (row) => blankToNull(row.summary),
+  achievements: (row) => row.achievements,
+  skills: (row) => trimmedList(row.skills),
+};
+
+const languageFields: Fields<LanguageDraft, LanguageInput> = {
+  language: (row) => row.language.trim(),
+  proficiency: (row) => row.proficiency,
+  validated: (row) => row.validated,
+};
+
+const roleTargetFields: Fields<TargetDraft, RoleTargetInput> = {
+  role: (row) => row.value.trim(),
+  priority: (row) => row.priority,
+};
+
+const technologyTargetFields: Fields<TargetDraft, TechnologyTargetInput> = {
+  technology: (row) => row.value.trim(),
+  priority: (row) => row.priority,
+};
+
+const named = (row: { skill: string }) => Boolean(row.skill.trim());
+const hasEmployerOrRole = (row: ExperienceDraft) => Boolean(row.employer.trim() || row.role.trim());
+const hasLanguage = (row: LanguageDraft) => Boolean(row.language.trim());
+const hasValue = (row: TargetDraft) => Boolean(row.value.trim());
 
 export function toPayload(
   draft: Draft,
@@ -258,6 +311,9 @@ export function toPayload(
   // the normalized baseline value goes back exactly as loaded.
   const r = draft.preservedResume;
   const p = draft.preserved;
+  // Collection rows are linked to the loaded items through the baseline rows.
+  const br = baseline?.preservedResume ?? null;
+  const bp = baseline?.preserved ?? null;
   const choose = <T,>(edited: (from: Draft) => T, loaded: (() => T) | null): T => {
     const value = edited(draft);
     if (baseline !== null && loaded !== null && content(value) === content(edited(baseline))) return loaded();
@@ -275,9 +331,15 @@ export function toPayload(
     },
     professional_summary: choose((d) => blankToNull(d.summary), r && (() => r.professional_summary)),
     normalized_text: choose((d) => blankToNull(d.resumeText), r && (() => r.normalized_text)),
-    skills: choose(skillsOf, r && (() => r.skills)),
-    experiences: choose(experiencesOf, r && (() => r.experiences)),
-    languages: choose(languagesOf, r && (() => r.languages)),
+    skills: rowsOf(draft.skills, baseline?.skills ?? null, br?.skills, named, skillFields),
+    experiences: rowsOf(
+      draft.experiences,
+      baseline?.experiences ?? null,
+      br?.experiences,
+      hasEmployerOrRole,
+      experienceFields,
+    ),
+    languages: rowsOf(draft.languages, baseline?.languages ?? null, br?.languages, hasLanguage, languageFields),
     // Not shown: always as loaded.
     education: r?.education ?? [],
   };
@@ -291,13 +353,13 @@ export function toPayload(
     other_locations_require_review: draft.otherLocationsReview,
     preferred_job_languages: choose((d) => trimmedList(d.jobLanguages), p && (() => p.preferred_job_languages)),
     other_job_languages_auto_exclude: p?.other_job_languages_auto_exclude ?? false,
-    role_targets: choose(
-      (d) => targetsOf(d.roles).map(({ value, priority }) => ({ role: value, priority })),
-      p && (() => p.role_targets),
-    ),
-    technology_targets: choose(
-      (d) => targetsOf(d.technologies).map(({ value, priority }) => ({ technology: value, priority })),
-      p && (() => p.technology_targets),
+    role_targets: rowsOf(draft.roles, baseline?.roles ?? null, bp?.role_targets, hasValue, roleTargetFields),
+    technology_targets: rowsOf(
+      draft.technologies,
+      baseline?.technologies ?? null,
+      bp?.technology_targets,
+      hasValue,
+      technologyTargetFields,
     ),
     accepted_seniorities: draft.seniorities,
     accepted_contract_types: draft.contracts,
