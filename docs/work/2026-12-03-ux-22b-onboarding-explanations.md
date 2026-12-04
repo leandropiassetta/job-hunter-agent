@@ -1,11 +1,11 @@
 # 22B - Onboarding em tres etapas e explicacoes (UI/UX da 10E)
 
-- Status: `READY_FOR_REVIEW` (candidato da 22B)
+- Status: `APPROVED` (chamada 5 de 6); publicacao e CI pendentes
 - Branch: `agent/saas-mvp`
 - Base: `11f1e9e09a2e2209a6784937f814049ee8926d9f` (22A concluida: ultimo SHA
   aprovado `bbcfba4` mais o commit somente de evidencias, CI verde)
-- Candidato atual: informado no handoff
-- Ultimo SHA aprovado: nenhum neste incremento
+- Candidato atual: `b4956f739fe7ab9069b6427c458ee7b45e913767`
+- Ultimo SHA aprovado: `b4956f739fe7ab9069b6427c458ee7b45e913767`
 
 ## Objetivo e autorizacao
 
@@ -266,7 +266,7 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 | 2 (plano) | `11f1e9e09a2e2209a6784937f814049ee8926d9f..c0d6722655c1787c83808bd3a83f4626657e405b` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: F22B-001 a F22B-005 contemplados, modulos puros sem defeito material; F22B-006 (`IMPORTANT`); ledger `ledger-missao-22b-r2`; restam candidato, delta e reserva (limite 5) |
 | 3 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..6babec3038b8197fc5d8b6f7c715e594dda823f1` | `gpt-5.6-sol`, `high` | `PROCESS_FAILED` em 4 s (limite de uso da conta do Codex), sem parecer; chamada consumida; ledger `ledger-missao-22b-r2` |
 | 4 (candidato) | `c0d6722655c1787c83808bd3a83f4626657e405b..823db7123db720fd1958fa83a3e346cb2cb4abc3` | `gpt-5.6-sol`, `high` | `CHANGES_REQUESTED`: competencia explicita, traducoes, rascunho em memoria, catalogo local, acessibilidade, CSP e matching sem mudanca coerentes; F22B-003 reaberto (`IMPORTANT`, preservacao por colecao inteira); ledger `ledger-missao-22b-r3` |
-| 5 (delta) | `823db7123db720fd1958fa83a3e346cb2cb4abc3..<candidato do handoff>` | `gpt-5.6-sol`, `high` | pendente; resta a reserva (limite 6) |
+| 5 (delta) | `823db7123db720fd1958fa83a3e346cb2cb4abc3..b4956f739fe7ab9069b6427c458ee7b45e913767` | `gpt-5.6-sol`, `high` | `APPROVED`, sem findings; F22B-003 confirmado corrigido nas cinco colecoes; limitacao: sandbox somente leitura, gates verificados pelas evidencias versionadas e inspecao estatica; ledger `ledger-missao-22b-r3`; a chamada 6 (reserva) nao foi usada |
 
 ## Findings
 
@@ -290,5 +290,5 @@ politica de scoring, criterios de localizacao, seguranca e backend inalterados.
 
 ## Proxima acao
 
-Revisao do delta da correcao do F22B-003 pelo Codex (chamada 5 de 6); a
-chamada 6 e a reserva.
+Publicar a branch e verificar o CI; com CI verde, registrar a 22B como
+concluida no primeiro commit da 22C.
